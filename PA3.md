@@ -61,8 +61,9 @@ vì chỉ bài nộp cuối của mỗi sinh viên được tính (FAQ-02).
   [#22 pacing/retry 429](https://github.com/tinphan247/2026-AWAD-PA02/pull/22),
   [#23 dev run](https://github.com/tinphan247/2026-AWAD-PA02/pull/23),
   [#24 tài liệu PA#3](https://github.com/tinphan247/2026-AWAD-PA02/pull/24).
-- Tag `pa3`: [CI run #46001759926](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46001759926)
-  (xanh cả `ci` và `sandbox` với 9 attack).
+- Tag `pa3`: [CI run của tag](https://github.com/tinphan247/2026-AWAD-PA02/actions?query=branch%3Apa3)
+  (xanh cả `ci` và `sandbox` với 9 attack). Link dạng truy vấn để còn đúng sau
+  khi tag được move sang commit cuối; run cũ của tag trước là #46001759926.
 - `npm test`: unit test offline, không cần Docker/Neon/mạng.
 - `npm run test:sandbox`: 9 attack + compile trong Docker (Tùng).
 
@@ -114,7 +115,7 @@ trả lời được ghi log; 11 cặp còn lại nhiều khả năng là lời 
 
 ## 6. Video
 
-Video ≤5 phút, quyền "anyone with the link":
+Video quay luồng của criterion 1 trên deployment, quyền "anyone with the link":
 <https://drive.google.com/file/d/1cf2famtwMWCDJZ-A-vUSR-VqzKmfeh4O/view>
 
 Nội dung: TA tạo lab qua UI → 3 sinh viên nộp 3 bài → worker chấm → TA review

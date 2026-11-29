@@ -386,7 +386,7 @@
   workspace, and could not see the CI status of `feat/pa3-scaffold`.
 - Evidence: [PR #13](https://github.com/tinphan247/2026-AWAD-PA02/pull/13).
 
-## 2026-11-22 — Tín — Claude (DeepSeek V4.1 Flash): PA#3 model and TA/student flow
+## 2026-11-22 — Tín — OpenCode (DeepSeek V4.1 Flash): PA#3 model and TA/student flow
 
 - Task: implement Tín's PA#3 share: the anonymised prompt and one-call-per-
   constraint model path (C4), plus the TA create-lab, student submit and TA
@@ -418,7 +418,7 @@
   `npm run typecheck`; `test/web/flow.test.js`, `test/unit/model-*.test.js`,
   `test/unit/review-queue.test.js`.
 
-## 2026-11-22 — Tín — Claude (DeepSeek V4.1 Flash): model judge pipeline and README
+## 2026-11-22 — Tín — OpenCode (DeepSeek V4.1 Flash): model judge pipeline and README
 
 - Task: finish the C4 integration point the worker will call, and document the
   PA#3 prototype in the README.
@@ -448,7 +448,7 @@
   machine with Docker started.
 - Evidence: `test/unit/model-judge.test.js`; `npm test` 153/153.
 
-## 2026-11-22 — Tín — Claude (DeepSeek V4.1 Flash): Oracle VM runbook and worker unit
+## 2026-11-22 — Tín — OpenCode (DeepSeek V4.1 Flash): Oracle VM runbook and worker unit
 
 - Task: turn the one-paragraph Oracle step in `docs/deploy.md` into something
   Tín can follow while signing up, and make the VM reproducible.
@@ -699,7 +699,7 @@
   tests skipped); the 9 model-off checker tests still pass with the wider
   block.
 
-## 2026-11-24 — Tín — Claude (DeepSeek V4.1 Flash Free): merge main, wire the worker judge
+## 2026-11-24 — Tín — OpenCode (DeepSeek V4.1 Flash Free): merge main, wire the worker judge
 
 - Task: bring `main` (sandbox, schema, queue, hard rules, checker) into
   `feat/pa3-scaffold`, then replace the `worker/index.js` judge stub with the
@@ -731,7 +731,7 @@
 - Evidence: `npm test` 277 tests (265 pass, 12 Docker-only skipped), `npm run
   lint`, `npm run format:check`, `npm run typecheck`; merge commit `554d7bf`.
 
-## 2026-11-26 — Tín — Claude (DeepSeek V4.1 Flash Free): Postgres-backed web store
+## 2026-11-26 — Tín — OpenCode (DeepSeek V4.1 Flash Free): Postgres-backed web store
 
 - Task: the web UI wrote labs, submissions and verdicts to an in-memory store,
   so nothing reached `submissions`/`jobs` and the deployed worker had nothing to
@@ -756,7 +756,7 @@
 - Evidence: `test/web/postgres-store.test.js` (7 tests), `npm run lint`,
   `npm run typecheck`.
 
-## 2026-11-26 — Tín — Claude (DeepSeek V4.1 Flash Free): Azure runbook after Oracle capacity
+## 2026-11-26 — Tín — OpenCode (DeepSeek V4.1 Flash Free): Azure runbook after Oracle capacity
 
 - Task: Oracle Always Free refused A1 capacity in AD-1 and Tín can sign in to
   Azure for Students. Add a runbook for the same worker + sandbox on Azure
@@ -776,7 +776,7 @@
 - Evidence: docs and script only; the four checks are unaffected.
 
 
-## 2026-11-26 — Tín — Claude (DeepSeek V4.1 Flash Free): review fixes before merge
+## 2026-11-26 — Tín — OpenCode (DeepSeek V4.1 Flash Free): review fixes before merge
 
 - Task: address Tùng's two blocking comments on PR feat/pa3-scaffold (c36328c):
   anonymise identity in string literals, and repair the double-encoded doc files.
@@ -885,7 +885,7 @@
   3 model calls, 2,079 tokens in, 408 out.
 - Evidence: PR #22, PR #23, `runs/pa3-dev/`.
 
-## 2026-11-27 — Tín — Claude (DeepSeek V4.1 Flash Free): Azure worker, checker model path, demo files
+## 2026-11-27 — Tín — OpenCode (DeepSeek V4.1 Flash Free): Azure worker, checker model path, demo files
 
 - Task: stand the worker up on the Azure VM, wire the semantic model into the
   checker command (criterion 6), and prove the deployment end to end before
@@ -922,7 +922,7 @@
 - Evidence: PR #20, PR #21, `runs/pa3-dev-model-off/`, the review queue of lab
   #2 on the deployment.
 
-## 2026-11-28 — Tín — Claude (DeepSeek V4.1 Flash Free): pre-submission check
+## 2026-11-28 — Tín — OpenCode (DeepSeek V4.1 Flash Free): pre-submission check
 
 - Task: check the deployment and the repository the day before the deadline.
 - Found: the worker VM was still on `f81554b`, three PRs behind `main`, so it
@@ -943,3 +943,20 @@
   self-score and therefore the zip name. The tag is a lightweight tag on
   `a859d61`; if the video commit lands after it, the tag has to be moved to the
   final commit before the zip is built, or the tag and the zip disagree.
+
+## 2026-11-29 - Tin - OpenCode (DeepSeek V4.1 Flash Free): video link, self-score, review fixes
+
+- Task: close the last hand-in items and answer Tung's review of PR #27.
+- Added: the Drive link of the walk-through to `PA3.md` section 6 and the lab it
+  records (lab #5: #13 pass, #14 violation on both constraints, #15 caught by the
+  model). Checked the rows against the `verdicts` table on Neon before writing.
+- Changed: the claimed total is 90 and the zip name follows it.
+- Accepted from the review: the CI link is now the `branch%3Apa3` query URL, so
+  it stays correct when the tag moves to the submitted commit.
+- Fixed from the review: nine headings said "Claude (DeepSeek ...)" while the
+  tool was OpenCode with the DeepSeek model; they now say OpenCode.
+- Rejected: trimming the recording. The team keeps the file as recorded, so the
+  "up to 5 minutes" sentence was removed instead of restated; the document no
+  longer claims a length it does not have.
+- Next: move the tag to the final commit, wait for the tag run, then build the
+  zip from the working tree without `node_modules`.

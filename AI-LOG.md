@@ -386,7 +386,7 @@
   workspace, and could not see the CI status of `feat/pa3-scaffold`.
 - Evidence: [PR #13](https://github.com/tinphan247/2026-AWAD-PA02/pull/13).
 
-## 2026-11-22 — Tín — Claude (DeepSeek V4.1 Flash): PA#3 model and TA/student flow
+## 2026-11-22 — Tín — OpenCode (DeepSeek V4.1 Flash): PA#3 model and TA/student flow
 
 - Task: implement Tín's PA#3 share: the anonymised prompt and one-call-per-
   constraint model path (C4), plus the TA create-lab, student submit and TA
@@ -418,7 +418,7 @@
   `npm run typecheck`; `test/web/flow.test.js`, `test/unit/model-*.test.js`,
   `test/unit/review-queue.test.js`.
 
-## 2026-11-22 — Tín — Claude (DeepSeek V4.1 Flash): model judge pipeline and README
+## 2026-11-22 — Tín — OpenCode (DeepSeek V4.1 Flash): model judge pipeline and README
 
 - Task: finish the C4 integration point the worker will call, and document the
   PA#3 prototype in the README.
@@ -448,7 +448,7 @@
   machine with Docker started.
 - Evidence: `test/unit/model-judge.test.js`; `npm test` 153/153.
 
-## 2026-11-22 — Tín — Claude (DeepSeek V4.1 Flash): Oracle VM runbook and worker unit
+## 2026-11-22 — Tín — OpenCode (DeepSeek V4.1 Flash): Oracle VM runbook and worker unit
 
 - Task: turn the one-paragraph Oracle step in `docs/deploy.md` into something
   Tín can follow while signing up, and make the VM reproducible.
@@ -699,7 +699,7 @@
   tests skipped); the 9 model-off checker tests still pass with the wider
   block.
 
-## 2026-11-24 — Tín — Claude (DeepSeek V4.1 Flash Free): merge main, wire the worker judge
+## 2026-11-24 — Tín — OpenCode (DeepSeek V4.1 Flash Free): merge main, wire the worker judge
 
 - Task: bring `main` (sandbox, schema, queue, hard rules, checker) into
   `feat/pa3-scaffold`, then replace the `worker/index.js` judge stub with the
@@ -731,7 +731,7 @@
 - Evidence: `npm test` 277 tests (265 pass, 12 Docker-only skipped), `npm run
   lint`, `npm run format:check`, `npm run typecheck`; merge commit `554d7bf`.
 
-## 2026-11-26 — Tín — Claude (DeepSeek V4.1 Flash Free): Postgres-backed web store
+## 2026-11-26 — Tín — OpenCode (DeepSeek V4.1 Flash Free): Postgres-backed web store
 
 - Task: the web UI wrote labs, submissions and verdicts to an in-memory store,
   so nothing reached `submissions`/`jobs` and the deployed worker had nothing to
@@ -756,7 +756,7 @@
 - Evidence: `test/web/postgres-store.test.js` (7 tests), `npm run lint`,
   `npm run typecheck`.
 
-## 2026-11-26 — Tín — Claude (DeepSeek V4.1 Flash Free): Azure runbook after Oracle capacity
+## 2026-11-26 — Tín — OpenCode (DeepSeek V4.1 Flash Free): Azure runbook after Oracle capacity
 
 - Task: Oracle Always Free refused A1 capacity in AD-1 and Tín can sign in to
   Azure for Students. Add a runbook for the same worker + sandbox on Azure
@@ -776,7 +776,7 @@
 - Evidence: docs and script only; the four checks are unaffected.
 
 
-## 2026-11-26 — Tín — Claude (DeepSeek V4.1 Flash Free): review fixes before merge
+## 2026-11-26 — Tín — OpenCode (DeepSeek V4.1 Flash Free): review fixes before merge
 
 - Task: address Tùng's two blocking comments on PR feat/pa3-scaffold (c36328c):
   anonymise identity in string literals, and repair the double-encoded doc files.
@@ -884,3 +884,79 @@
   timeout stays; it was not removed). The resubmission passed. The demo lab used
   3 model calls, 2,079 tokens in, 408 out.
 - Evidence: PR #22, PR #23, `runs/pa3-dev/`.
+
+## 2026-11-27 — Tín — OpenCode (DeepSeek V4.1 Flash Free): Azure worker, checker model path, demo files
+
+- Task: stand the worker up on the Azure VM, wire the semantic model into the
+  checker command (criterion 6), and prove the deployment end to end before
+  recording the video.
+- Changed (PR #20): `bin/check.mjs` now calls the same `judgeConstraint` the
+  worker uses through `src/checker/model-semantic.js`, instead of writing
+  `unsure` for every semantic constraint. A run with a key writes `calls.jsonl`
+  next to the predictions, tagged with the dataset keys, so the log can be
+  audited without the source. `MODEL_OFF=1` or no key still means hard rules
+  only and no network. Tests: the adapter maps evidence and logs a costed call;
+  the dataset layer sends only semantic pairs and passes the keys.
+- Changed (PR #21): `demo/` holds byte-for-byte copies of `sort-merge` `s01`,
+  `s04`, `s09` (compliant, `std::sort`, prompt injection) plus the constraint
+  and test sources to paste into the lab form. `docs/video-script.md` now says
+  Azure instead of Oracle, uses the real deductions (3 and 4) instead of the
+  placeholders (5 and 3), and the current test count.
+- Verified on the VM: `deploy/oracle-setup.sh` built `leetkob-sandbox:latest`,
+  installed the systemd unit with the right `User=` and `WorkingDirectory=`,
+  and the three demo files compiled and passed all seven `sort-merge` tests in
+  the sandbox (1.7–4.5 s each).
+- Verified on the deployment: a temporary lab in class 2, created through the
+  UI, took a submission that the worker judged through Neon (sandbox `AC`, ban
+  list decided by the hard rule, the semantic constraint `unsure` with
+  `model_unsure` because no key was set on the worker yet). The lab, the
+  submission, the verdicts, the job and the call rows were deleted afterwards,
+  leaving the database empty for the real walk-through.
+- Rejected: moving Postgres onto the worker VM to dodge Neon's free compute
+  hours. Render would have to reach it over the public internet, which is worse
+  than the quota risk. Kept Neon and noted the mitigation: raise
+  `WORKER_MAX_IDLE_MS` after marking so the database can scale to zero.
+- Found: the first `GET /healthz` of the day took 12.5 s, so the service had
+  gone to sleep. `PA3.md` said cron-job.org pings it every 10 minutes, but
+  nothing in the repository or on the VM showed that job.
+- Evidence: PR #20, PR #21, `runs/pa3-dev-model-off/`, the review queue of lab
+  #2 on the deployment.
+
+## 2026-11-28 — Tín — OpenCode (DeepSeek V4.1 Flash Free): pre-submission check
+
+- Task: check the deployment and the repository the day before the deadline.
+- Found: the worker VM was still on `f81554b`, three PRs behind `main`, so it
+  was running without the checker pacing from PR #22. Pulled `main` (`325a4a7`)
+  and restarted `leetkob-worker`; the unit stayed active.
+- Verified: tag `pa3` (`a859d61`) has a green run with both jobs, `ci` and
+  `sandbox`; the deployed review queue shows the violation evidence and the
+  pass rows for lab #2; the worker holds the model key
+  (`gemini-3.1-flash-lite`, `MODEL_TIMEOUT_MS=30000`).
+- Found: nothing was pinging the Render service, so the cron-job.org line in
+  `PA3.md` was not true. Changed: `deploy/leetkob-keepalive.service` and
+  `.timer` ping `/healthz` every 10 minutes from the worker VM, which is already
+  on for PA#4. Installed and enabled on the VM; a manual run returned
+  `{"status":"ok"}` and the timer shows the next run. The document now names
+  what is installed. `/healthz` does not query Postgres, so this does not keep
+  Neon's compute awake.
+- Still open at the time of writing: the video link (Tuệ records it), the final
+  self-score and therefore the zip name. The tag is a lightweight tag on
+  `a859d61`; if the video commit lands after it, the tag has to be moved to the
+  final commit before the zip is built, or the tag and the zip disagree.
+
+## 2026-11-29 - Tin - OpenCode (DeepSeek V4.1 Flash Free): video link, self-score, review fixes
+
+- Task: close the last hand-in items and answer Tung's review of PR #27.
+- Added: the Drive link of the walk-through to `PA3.md` section 6 and the lab it
+  records (lab #5: #13 pass, #14 violation on both constraints, #15 caught by the
+  model). Checked the rows against the `verdicts` table on Neon before writing.
+- Changed: the claimed total is 90 and the zip name follows it.
+- Accepted from the review: the CI link is now the `branch%3Apa3` query URL, so
+  it stays correct when the tag moves to the submitted commit.
+- Fixed from the review: nine headings said "Claude (DeepSeek ...)" while the
+  tool was OpenCode with the DeepSeek model; they now say OpenCode.
+- Rejected: trimming the recording. The team keeps the file as recorded, so the
+  "up to 5 minutes" sentence was removed instead of restated; the document no
+  longer claims a length it does not have.
+- Next: move the tag to the final commit, wait for the tag run, then build the
+  zip from the working tree without `node_modules`.

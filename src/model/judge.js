@@ -74,7 +74,8 @@ export function parseModelJson(text) {
 }
 
 /**
- * Check the model's evidence against the anonymised code it actually saw, then
+ * Check the model's evidence against the anonymised code it actually saw (a line
+ * that is blank after anonymising, such as a comment-only line, never counts), then
  * return the original line text. Returns null when any line is out of range or
  * does not match, which the caller turns into `unsure`.
  *
@@ -98,6 +99,10 @@ export function verifyEvidence({ evidence, anonymizedLines, originalLines }) {
     const anonymized = anonymizedLines[entry.line - 1] ?? '';
     const candidate = normalizeLine(entry.text);
 
+    // Comments are blanked before the model sees the code, so a line that is
+    // empty after anonymising held only a comment (or nothing). Citing it
+    // means the model did not read it from what it was shown.
+    if (normalizeLine(anonymized).length === 0) return null;
     if (candidate.length === 0) return null;
     if (candidate !== normalizeLine(anonymized) && candidate !== normalizeLine(original)) {
       return null;

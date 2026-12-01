@@ -117,6 +117,36 @@ export function verifyEvidence({ evidence, anonymizedLines, originalLines }) {
 }
 
 /**
+ * Timeout guardrail. Race a model call against a deadline that this module
+ * owns, so a client that ignores `timeoutMs` (or never answers) cannot stall
+ * the worker. The call is wrapped in `.then` so a synchronous throw is also
+ * caught, and the original promise gets a no-op handler so that a failure
+ * arriving after the deadline is not an unhandled rejection. A reply that
+ * arrives after the deadline is discarded.
+ *
+ * @template T
+ * @param {() => Promise<T>} start
+ * @param {number} ms
+ * @returns {Promise<T>}
+ */
+function withDeadline(start, ms) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  const call = Promise.resolve().then(start);
+  call.catch(() => {});
+  const deadline = /** @type {Promise<never>} */ (
+    new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const error = /** @type {any} */ (new Error('model call exceeded its deadline'));
+        error.code = 'TIMEOUT';
+        reject(error);
+      }, ms);
+    })
+  );
+  return Promise.race([call, deadline]).finally(() => clearTimeout(timer));
+}
+
+/**
  * Judge one (submission, constraint) pair.
  *
  * `callModel` is injectable so tests never touch the network. `spentUsd` is
@@ -171,14 +201,18 @@ export async function judgeConstraint({
 
   let reply;
   try {
-    reply = await callModel({
-      apiKey,
-      model,
-      system,
-      user,
-      responseSchema: VERDICT_RESPONSE_SCHEMA,
+    reply = await withDeadline(
+      () =>
+        callModel({
+          apiKey,
+          model,
+          system,
+          user,
+          responseSchema: VERDICT_RESPONSE_SCHEMA,
+          timeoutMs,
+        }),
       timeoutMs,
-    });
+    );
   } catch (error) {
     const code = /** @type {any} */ (error)?.code;
     return unsure(code === 'TIMEOUT' ? 'timeout' : 'model_error');

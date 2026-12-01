@@ -76,8 +76,15 @@ export async function callGemini(input) {
   let payload;
   try {
     payload = /** @type {any} */ (await response.json());
-  } catch {
+  } catch (error) {
     clearTimeout(timer);
+    // The deadline also covers reading the body: an abort here is a timeout,
+    // not a malformed reply.
+    if (/** @type {any} */ (error)?.name === 'AbortError') {
+      const e = /** @type {any} */ (new Error('callGemini: timeout'));
+      e.code = 'TIMEOUT';
+      throw e;
+    }
     throw new Error(`callGemini: non-JSON response (status ${response.status})`);
   }
   clearTimeout(timer);

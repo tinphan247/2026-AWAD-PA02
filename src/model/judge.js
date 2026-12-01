@@ -194,7 +194,9 @@ export async function judgeConstraint({
     call,
   });
 
-  if (spentUsd >= costCapUsd) return unsure('cost_cap');
+  // Fail closed: only a spend strictly below the cap may reach the model, so a
+  // cap or a spend that is NaN (every comparison false) can never let a call through.
+  if (!(spentUsd < costCapUsd)) return unsure('cost_cap');
 
   const anonymized = anonymizeCode(sourceCode, { identities });
   const { system, user } = buildPrompt({ statement, constraint, code: anonymized });

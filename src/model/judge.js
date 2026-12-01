@@ -61,21 +61,16 @@ export function normalizeLine(line) {
 }
 
 /**
- * Structured output should be bare JSON, but a model sometimes wraps it in a
- * markdown fence. Strip that before parsing; anything else stays invalid.
+ * Schema guardrail: the reply must be exactly one bare JSON document. A
+ * markdown fence, prose before or after the JSON, or several documents make
+ * `JSON.parse` throw, and the caller turns that into `unsure`
+ * (`schema_invalid`). Only surrounding whitespace is tolerated.
  *
  * @param {string} text
  * @returns {unknown}
  */
 export function parseModelJson(text) {
-  const trimmed = text.trim();
-  const unfenced = trimmed.startsWith('```')
-    ? trimmed
-        .replace(/^```(?:json)?\s*/i, '')
-        .replace(/```$/, '')
-        .trim()
-    : trimmed;
-  return JSON.parse(unfenced);
+  return JSON.parse(text.trim());
 }
 
 /**

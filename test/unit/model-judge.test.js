@@ -211,11 +211,7 @@ test('the call log keeps the anonymised prompt and no identity', async () => {
       apiKey: 'test-key',
       model: 'gemini-2.5-flash',
       callLog,
-      callModel: async () =>
-        reply(
-          { verdict: 'pass', evidence: [], reason: '' },
-          '```json\n{"verdict":"pass","evidence":[],"reason":""}\n```',
-        ),
+      callModel: async () => reply({ verdict: 'pass', evidence: [], reason: '' }),
     });
 
     assert.equal(result.verdict, 'pass');
@@ -235,8 +231,8 @@ test('the call log keeps the anonymised prompt and no identity', async () => {
   }
 });
 
-test('parseModelJson accepts a markdown fence and verifyEvidence maps the original text', () => {
-  const parsed = parseModelJson('```json\n{"verdict":"pass","evidence":[],"reason":""}\n```');
+test('parseModelJson reads bare JSON and verifyEvidence maps the original text', () => {
+  const parsed = parseModelJson('{"verdict":"pass","evidence":[],"reason":""}');
   assert.deepEqual(parsed, { verdict: 'pass', evidence: [], reason: '' });
 
   const mapped = verifyEvidence({

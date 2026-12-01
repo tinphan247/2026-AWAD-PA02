@@ -7,6 +7,7 @@
  *   GET  /ta/labs/new           lab form
  *   POST /ta/labs               create a lab (multi-file test upload)
  *   GET  /ta/labs/:id/review    review queue + all-verdicts tab
+ *   POST /ta/labs/:id/publish   publish lab results (FAQ-12)
  *   POST /ta/verdicts/:id       TA decision
  *   GET  /student               student's labs
  *   GET  /student/labs/:id      statement, constraints, deductions, submit
@@ -28,6 +29,7 @@ import { escapeHtml, layout, redirect, sendError, sendHtml } from './html.js';
 /** @typedef {import('../domain/review.js').Verdict} Verdict */
 
 const REVIEW_ROUTE = /^\/ta\/labs\/(\d+)\/review$/;
+const PUBLISH_ROUTE = /^\/ta\/labs\/(\d+)\/publish$/;
 const TA_VERDICT_ROUTE = /^\/ta\/verdicts\/(\d+)$/;
 const STUDENT_LAB_ROUTE = /^\/student\/labs\/(\d+)$/;
 const STUDENT_SUBMIT_ROUTE = /^\/student\/labs\/(\d+)\/submit$/;
@@ -147,6 +149,9 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         <textarea id="constraints" name="constraints" required
           placeholder="Do not call \`std::sort\`. | 5&#10;Dùng thuật toán ổn định. | 3"></textarea>
 
+        <label for="deadline">Hạn nộp (tùy chọn, mặc định +24 giờ)</label>
+        <input id="deadline" type="datetime-local" name="deadline">
+
         <label for="tests">Test — chọn nhiều file <code>NN.in</code> và <code>NN.out</code> cùng lúc</label>
         <input id="tests" type="file" name="tests" multiple required>
 
@@ -247,9 +252,17 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       })),
     );
 
+    const publishBlock =
+      lab.publishedAt !== null
+        ? `<p><span class="badge pass">Đã công bố</span> (${escapeHtml(lab.publishedAt)})</p>`
+        : `<form method="post" action="/ta/labs/${lab.id}/publish">
+             <button type="submit">Công bố kết quả</button>
+           </form>`;
+
     const body = `<h1>${escapeHtml(lab.title)}</h1>
       <p class="muted">Lab #${lab.id} · lớp ${lab.classId} · ${lab.tests.length} test ·
-        ${submissions.length} bài được tính</p>
+        ${submissions.length} bài được tính · hạn nộp ${escapeHtml(lab.deadlineAt)}</p>
+      ${publishBlock}
       <ul class="tabs">
         <li><a href="?tab=queue" ${tab === 'queue' ? 'aria-current="page"' : ''}>Review queue (FAQ-10)</a></li>
         <li><a href="?tab=all" ${tab === 'all' ? 'aria-current="page"' : ''}>Tất cả verdict</a></li>
@@ -333,7 +346,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       trợ giảng xem lại verdict trước khi công bố (FAQ-08).</p>
 
       <h2>Nộp bài</h2>
-      <p class="muted">${lab.tests.length} test. Chỉ bài nộp cuối cùng của mỗi sinh viên
+      <p class="muted">Hạn nộp: ${escapeHtml(lab.deadlineAt)}. ${lab.tests.length} test. Chỉ bài nộp cuối cùng của mỗi sinh viên
       được tính (FAQ-02). Nộp lại sẽ thay thế bài trước.</p>
       ${latestBlock}
       <form method="post" action="/student/labs/${lab.id}/submit">
@@ -372,17 +385,42 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           </tbody></table>`;
 
     const submissionVerdicts = await store.listVerdictsForSubmission(submission.id);
+    const violatedIds = new Set(
+      submissionVerdicts
+        .filter((verdict) => verdict.taDecision === 'violation')
+        .map((verdict) => verdict.constraintId),
+    );
+    let totalDeducted = 0;
+    for (const constraint of lab.constraints) {
+      if (
+        violatedIds.has(constraint.id) &&
+        Number.isFinite(constraint.deduction) &&
+        constraint.deduction > 0
+      ) {
+        totalDeducted += constraint.deduction;
+      }
+    }
+    const constraintScore = Math.max(0, 10 - totalDeducted);
+
     const verdicts =
       lab.publishedAt === null
         ? `<p class="muted">Verdict constraint chưa được công bố. Trợ giảng xem lại trước
            (FAQ-08). Bạn vẫn thấy constraint và mức trừ ở trên.</p>`
-        : `<table><thead><tr><th>Constraint</th><th>Verdict</th><th>Trừ</th></tr></thead><tbody>
+        : `<p>Tổng trừ: <strong>${totalDeducted}</strong> · Điểm constraint: <strong>${constraintScore} / 10</strong></p>
+          <table><thead><tr><th>Constraint</th><th>Kết quả</th><th>Evidence</th><th>Trừ</th></tr></thead><tbody>
           ${submissionVerdicts
             .map((verdict) => {
               const constraint = lab.constraints.find((entry) => entry.id === verdict.constraintId);
+              const isViolation = verdict.taDecision === 'violation';
+              const decisionLabel = isViolation ? 'violation' : 'pass';
+              const deducted = isViolation ? (constraint?.deduction ?? 0) : 0;
+              const evidenceHtml = isViolation
+                ? evidenceList(verdict)
+                : '<span class="muted">—</span>';
               return `<tr><td>${escapeHtml(constraint?.text ?? '')}</td>
-                <td>${verdictBadge(verdict)}</td>
-                <td>${verdict.verdict === 'violation' ? (constraint?.deduction ?? 0) : 0}</td></tr>`;
+                <td><span class="badge ${decisionLabel}">${decisionLabel}</span></td>
+                <td>${evidenceHtml}</td>
+                <td>${deducted}</td></tr>`;
             })
             .join('')}
           </tbody></table>`;
@@ -531,6 +569,17 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           return true;
         }
 
+        const now = clock.now();
+        const deadlineRaw = (form.fields.deadline ?? '').trim();
+        let deadlineAt;
+        if (deadlineRaw.length > 0) {
+          deadlineAt = new Date(deadlineRaw);
+          if (Number.isNaN(deadlineAt.getTime())) {
+            sendError(res, 400, 'Hạn nộp không hợp lệ.', { user });
+            return true;
+          }
+        }
+
         const lab = await store.createLab({
           classId: user.classId,
           title,
@@ -538,7 +587,8 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           tests,
           constraints,
           createdBy: user.id,
-          now: clock.now(),
+          now,
+          deadlineAt,
         });
 
         redirect(res, `/ta/labs/${lab.id}/review`);
@@ -561,6 +611,50 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           return true;
         }
         await renderReview(res, user, lab, url.searchParams.get('tab') === 'all' ? 'all' : 'queue');
+        return true;
+      }
+
+      const publishId = idFrom(path, PUBLISH_ROUTE);
+      if (publishId !== null) {
+        if (method !== 'POST') {
+          sendError(res, 405, 'Chỉ hỗ trợ POST.', { user });
+          return true;
+        }
+        const lab = await store.findLab(publishId);
+        if (lab === null) {
+          sendError(res, 404, 'Không tìm thấy lab.', { user });
+          return true;
+        }
+        if (!canAccessLab(user, lab)) {
+          sendError(res, 403, 'Lab này thuộc lớp khác.', { user });
+          return true;
+        }
+        if (lab.publishedAt !== null) {
+          redirect(res, `/ta/labs/${lab.id}/review`);
+          return true;
+        }
+        const now = clock.now();
+        if (now.getTime() < Date.parse(lab.deadlineAt)) {
+          sendError(res, 400, 'Chưa hết hạn nộp bài, chưa thể công bố.', { user });
+          return true;
+        }
+        const countedSubmissions = (await store.listSubmissions({ labId: lab.id })).filter(
+          (submission) => submission.counted,
+        );
+        if (countedSubmissions.some((submission) => submission.status !== 'judged')) {
+          sendError(res, 409, 'Còn bài nộp đang chờ chấm, chưa thể công bố.', { user });
+          return true;
+        }
+        const allVerdicts = await store.listVerdictsForLab(lab.id);
+        const queue = selectReviewQueue(allVerdicts);
+        if (queue.some((verdict) => verdict.taDecision === null)) {
+          sendError(res, 409, 'Còn mục chưa được trợ giảng quyết định, chưa thể công bố.', {
+            user,
+          });
+          return true;
+        }
+        await store.publishLab(lab.id, now.toISOString());
+        redirect(res, `/ta/labs/${lab.id}/review`);
         return true;
       }
 
@@ -652,6 +746,10 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         }
         if (lab.classId !== user.classId) {
           sendError(res, 403, 'Lab này thuộc lớp khác.', { user });
+          return true;
+        }
+        if (clock.now().getTime() > Date.parse(lab.deadlineAt)) {
+          sendError(res, 403, 'Đã quá hạn nộp bài.', { user });
           return true;
         }
 

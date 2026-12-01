@@ -40,6 +40,29 @@ docker build -t leetkob-sandbox:test sandbox
 npm run test:sandbox
 ```
 
+## Guardrail tests (PA#4 criterion 3)
+
+The five guardrails around the model each have a test file that uses a fake model
+and no network (42 tests, about 6 seconds). Run only them:
+
+```bash
+node --test test/unit/guardrail-*.test.js
+```
+
+| Guardrail | Test file |
+|---|---|
+| Schema | `test/unit/guardrail-schema.test.js` |
+| Evidence | `test/unit/guardrail-evidence.test.js` |
+| Timeout | `test/unit/guardrail-timeout.test.js` |
+| Cost cap per lab | `test/unit/guardrail-cost-cap.test.js` |
+| No deduction from the model | `test/unit/guardrail-no-model-marks.test.js` |
+
+`npm test` runs them with everything else and needs no network, Docker or
+database. It takes about 1 minute 15 seconds, well under the 15-minute limit. The
+hard rules still decide ban-list constraints before any model call: the pipeline
+test `the judge runs the sandbox, then the hard rule, then the model` checks that
+order.
+
 ## Checker command (PA#3 criterion 6)
 
 One command line takes a dataset folder (the layout of `leetkob-eval/`) and

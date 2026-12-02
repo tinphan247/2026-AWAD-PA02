@@ -100,6 +100,7 @@ jobs:
         run: npm ci
 
       - name: Require GEMINI_API_KEY
+        id: require_key
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
@@ -123,15 +124,18 @@ jobs:
 
       # Own cases are reported, not gated, for now: bracket-check/s05 C2 is a
       # known wrongful deduction of the current prompt (AI-LOG, PA#4 phase 2).
+      # They still run when the dev-set gate fails (always()), but only with a
+      # key: a fork PR, a missing key or a bad SHA-256 skips them instead of
+      # running them with the model off.
       - name: Run checker (own cases, report only)
-        if: always()
+        if: always() && steps.require_key.outcome == 'success'
         continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: node bin/check.mjs --dataset leetkob-eval-extra --out runs/ci/extra/predictions.jsonl
 
       - name: Evaluate predictions (own cases, report only)
-        if: always()
+        if: always() && steps.require_key.outcome == 'success'
         continue-on-error: true
         shell: bash
         run: >-

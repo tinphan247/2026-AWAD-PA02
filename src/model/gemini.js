@@ -8,7 +8,7 @@
  * (responseMimeType + responseSchema) so the verdict is JSON we can validate.
  */
 
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
 const DEFAULT_TIMEOUT_MS = 20_000;
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 

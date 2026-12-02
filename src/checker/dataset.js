@@ -18,13 +18,22 @@ import { createHardRules, parseBanList } from './hard-rules/index.js';
 /**
  * @typedef {{ line: number, text: string }} Evidence
  * @typedef {{ solution: string, constraint: string, verdict: 'pass' | 'violation' | 'unsure', evidence: Evidence[] }} Prediction
- * @typedef {{ solution: string, constraint: string, decided_by: 'hard_rule' | 'model' | 'model_off', model_called: boolean }} Decision
+ * @typedef {{
+ *   solution: string,
+ *   constraint: string,
+ *   decided_by: 'hard_rule' | 'model' | 'model_off',
+ *   model_called: boolean,
+ *   unsure_reason: string | null,
+ * }} Decision
+ *   `unsure_reason` says why a pair is `unsure` (`model_off`, `timeout`,
+ *   `model_error`, `deadline`, ...), so a run shows which pairs were lost to
+ *   the model and which to the clock. It is null for a decided pair.
  * @typedef {(input: {
  *   statement: string,
  *   constraint: { id: string, text: string },
  *   source: string,
  *   solution: string,
- * }) => Promise<{ verdict: Prediction['verdict'], evidence: Evidence[] }>} SemanticCheck
+ * }) => Promise<{ verdict: Prediction['verdict'], evidence: Evidence[], unsureReason?: string | null }>} SemanticCheck
  *   Only called when the model is on; its evidence must already hold original lines.
  *   `solution` is the dataset key (`problem/sNN`) so a call log can point back to
  *   the pair without keeping the source.
@@ -33,11 +42,13 @@ import { createHardRules, parseBanList } from './hard-rules/index.js';
 export class DatasetError extends Error {}
 
 /**
- * @param {{ dataset: string, semantic: SemanticCheck | null }} options
+ * @param {{ dataset: string, semantic: SemanticCheck | null, concurrency?: number }} options
  *   `semantic: null` means the model is off: no call, every semantic pair unsure.
+ *   `concurrency` is how many semantic pairs may wait on the model at once
+ *   (default 1). The output order never depends on it.
  * @returns {Promise<{ predictions: Prediction[], decisions: Decision[] }>}
  */
-export async function checkDataset({ dataset, semantic }) {
+export async function checkDataset({ dataset, semantic, concurrency = 1 }) {
   const problemsDir = join(dataset, 'problems');
   const solutionsDir = join(dataset, 'solutions');
   if (!existsSync(problemsDir)) {
@@ -49,6 +60,8 @@ export async function checkDataset({ dataset, semantic }) {
   const predictions = [];
   /** @type {Decision[]} */
   const decisions = [];
+  /** @type {(() => Promise<void>)[]} */
+  const semanticJobs = [];
 
   for (const problem of listDirs(problemsDir)) {
     const constraints = readConstraints(join(problemsDir, problem, 'constraints.json'));
@@ -76,26 +89,67 @@ export async function checkDataset({ dataset, semantic }) {
         let decidedBy = 'model_off';
         let modelCalled = false;
 
+        /** @type {string | null} */
+        let unsureReason = null;
+
         if (banList) {
           ({ verdict, evidence } = rules.check(source, banList));
           decidedBy = 'hard_rule';
         } else if (semantic) {
-          ({ verdict, evidence } = await semantic({ statement, constraint, source, solution }));
           decidedBy = 'model';
           modelCalled = true;
+        } else {
+          unsureReason = 'model_off';
         }
 
-        predictions.push({ solution, constraint: constraint.id, verdict, evidence });
-        decisions.push({
+        const prediction = { solution, constraint: constraint.id, verdict, evidence };
+        /** @type {Decision} */
+        const decision = {
           solution,
           constraint: constraint.id,
           decided_by: decidedBy,
           model_called: modelCalled,
-        });
+          unsure_reason: unsureReason,
+        };
+        predictions.push(prediction);
+        decisions.push(decision);
+
+        if (!banList && semantic) {
+          // Filled in place later, so the row keeps its position whatever
+          // order the model answers in.
+          const check = semantic;
+          semanticJobs.push(async () => {
+            const result = await check({ statement, constraint, source, solution });
+            prediction.verdict = result.verdict;
+            prediction.evidence = result.evidence;
+            decision.unsure_reason =
+              result.verdict === 'unsure' ? (result.unsureReason ?? 'model_unsure') : null;
+          });
+        }
       }
     }
   }
+  await runPool(semanticJobs, concurrency);
   return { predictions, decisions };
+}
+
+/**
+ * Run the jobs with at most `limit` of them in flight.
+ *
+ * @param {(() => Promise<void>)[]} jobs
+ * @param {number} limit
+ */
+async function runPool(jobs, limit) {
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const job = jobs[next];
+      next += 1;
+      if (job) await job();
+    }
+  };
+  const width = Math.max(1, Math.min(Math.floor(limit) || 1, jobs.length));
+  await Promise.all(Array.from({ length: width }, worker));
 }
 
 /** @param {string} dir */

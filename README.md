@@ -118,6 +118,34 @@ npm run dev
 The server listens on `127.0.0.1:3000` by default. Override with `PORT` /
 `HOST`.
 
+## Model and run time (PA#4)
+
+- Model: `gemini-3.1-flash-lite` everywhere: the default of `bin/check.mjs`,
+  the worker and `src/model/gemini.js`. List price USD 0.25 per million tokens
+  in and USD 1.50 out (`src/model/cost.js`). The CI job reads the key from the
+  `GEMINI_API_KEY` repository secret; the held-out run reads it from
+  `marking.env` (never committed, see `.gitignore`).
+- The checker reads only `GEMINI_API_KEY` (or `MODEL_API_KEY`), `MODEL_NAME`
+  and `MODEL_OFF`. Its defaults: 30 s per call, a call start every 4 s, up to
+  6 pairs waiting on the model at once, a 429 / 503 / timeout retried 3 times
+  after 20 s. The wait for a slot or a retry does not count against the call's
+  timeout.
+- Run budget: after 25 minutes no new model call starts, and every pair left is
+  written as `unsure` (reason `deadline` in `decisions.jsonl`), so a held-out
+  run always ends inside its 30 minutes with one prediction per pair. The last
+  line of the run prints the time taken and the unsure pairs by reason.
+
+With the key in `marking.env` (`GEMINI_API_KEY=...` and
+`MODEL_NAME=gemini-3.1-flash-lite`):
+
+```bash
+docker build -f Dockerfile.checker -t leetkob-checker .
+docker run --rm --env-file marking.env \
+  -v "$PWD/leetkob-eval:/data:ro" -v "$PWD/runs/out:/out" \
+  leetkob-checker --dataset /data --out /out/predictions.jsonl
+node leetkob-eval/eval.mjs --data leetkob-eval --predictions runs/out/predictions.jsonl
+```
+
 ## Model and cost (PA#3)
 
 - Model: `gemini-3.1-flash-lite` (Google AI Studio, free tier, spending cap

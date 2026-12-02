@@ -960,3 +960,111 @@
   longer claims a length it does not have.
 - Next: move the tag to the final commit, wait for the tag run, then build the
   zip from the working tree without `node_modules`.
+
+## 2026-12-01 - Tung - Claude Code (Claude Sonnet 5.5): PA#4 guardrails
+
+- Task: implement the five PA#4 guardrails (criterion 3), one commit each, with
+  fake-model tests and a check that removing the guard fails its test.
+- Tool/model: Claude Code, Claude Sonnet 5.5. No test calls a model.
+- Prompts (Tung's own words, in order, from the part of the session that is
+  still available; Tung writes in Vietnamese; the interjections "à", "ủa" and
+  "quá" were removed, nothing else was changed):
+  1. "bắt đầu làm phần có thể làm riêng của tùng đi"
+  2. "vì sao bạn sửa Hai test cũ"
+  3. "khó hiểu, nói dễ hiểu hơn dc ko"
+  4. "ok, vậy thì tôi duyệt"
+  5. "nên push trc hay làm tiếp"
+  6. "ok làm đi" (push the branch and open the pull request)
+  7. "làm đi" (guardrails 3, 4 and 5)
+  8. "nhóm tôi xài model mức free mà thì trần chi phí để làm gì"
+  9. "kiểm tra đi" (check how `cost.js` prices a model that is not in its table)
+  10. "push đi" (open the pull request for guardrails 3 to 5)
+  11. "merge đi" (merge PR #28 into `main`)
+- Earlier prompts: the first requests for guardrails 1 and 2 were given earlier in
+  the same session. That part of the session was compacted before this entry was
+  written, so its exact wording is not available; it is summarized, not quoted:
+  Tung asked for the guardrails in the plan's order, test before code, no real
+  model in any test, and no change to the API contract.
+- Result: schema (`cfbdf52`), evidence (`f8bbdf0`), timeout (`92752be`), cost cap
+  (`0340779`) and no-model-marks (`03f3e4f`). Each guard was removed once to see
+  its test go red; the counts are in `PA4.md`. `lint`, `format:check`,
+  `typecheck` and `npm test` pass (328 pass, 12 skipped for Docker, 0 fail). PR #28 holds guardrails 1
+  and 2, PR #29 (merged into that branch) holds 3 to 5; Tin approved and #28 was
+  merged into `main` as `0b397e7`.
+- Changed: `parseModelJson` no longer strips a code fence; `verifyEvidence`
+  rejects a line that is blank after anonymising; `judgeConstraint` enforces its
+  own deadline; the cost cap compares with `!(spent < cap)` so NaN fails closed;
+  `totalDeduction()` is new in `src/domain/scoring.js`.
+- Review decision: two existing tests in `test/unit/model-judge.test.js` assumed
+  a fenced reply is valid, which is what the rubric reverses. The AI edited them
+  before asking, which `AGENTS.md` says to ask about first. Tung read the
+  explanation and approved: the call-log test now uses a bare JSON reply with
+  its assertions unchanged, and the `parseModelJson` test no longer asserts that
+  a fence is accepted. No test was deleted and no assertion was weakened.
+- Corrected: the first timeout tests hung on the old code and cancelled sibling
+  tests because the test's own sleep used an unref'd timer; the test body now
+  uses a normal timer. The first draft of the model-marks prompt test matched the
+  words "deduction" and "mark", which the system prompt legitimately contains; it
+  now checks that the amount of a constraint's deduction is not sent.
+- Rejected: no AI proposal was rejected in this work.
+- Not done: the student page still computes the deduction itself; moving it to
+  `totalDeduction()` is part of Tin's human-gate PR and was not touched here.
+- Evidence: [PR #28](https://github.com/tinphan247/2026-AWAD-PA02/pull/28),
+  [PR #29](https://github.com/tinphan247/2026-AWAD-PA02/pull/29), `PA4.md` section
+  "Guardrails".
+
+## 2026-12-02 — Tuệ — Claude Code (Claude Opus 5.5): PA#4 checker run time and model default
+
+- Task: step 1 of Tuệ's part of `PA4_PLAN.md` (criterion 2, and the checker
+  the criterion 1 `eval` job runs): make the checker use the model the key can
+  call, finish a held-out run inside 30 minutes, and stop losing pairs to failed
+  calls.
+- Tool/model: Claude Code, Claude Opus 5.5. No test calls a model; the real
+  model was not called in this work.
+- Prompts (Tuệ's own words, in order): "@PA4_PLAN.md tuệ cần giải quyết vấn đề
+  gì ?", "lên plan", "làm bước 1 đi", "key của gemini 3.1 đã được setup trong
+  github rồi", "push và mở PR đi", "vậy trong commit này có AI.log chưa",
+  "thêm AI-LOG vào PR #36 đi".
+- Found by the assistant while reading the code: in the PA#3 dev run 11 of 47
+  semantic pairs ended `unsure` because the call failed. The pacing wait and
+  the 20 s retry wait for a 429 ran inside `judgeConstraint`'s own 20 s
+  deadline (the timeout guardrail wraps the whole `callModel`), so a retried
+  call could only time out. The default `MODEL_NAME` was still
+  `gemini-2.5-flash`, which the current key cannot call, so a held-out run
+  without `MODEL_NAME` would have been all `unsure`.
+- Order: price with its test (`1667495`); the test commit `45e33ca` came next
+  and was red (11 new tests, fake model only); `0c3a225` and `b1092cd` make it
+  green; `b8dccfa` sets the defaults; `db9531c` is docs and `.gitignore`.
+- Changed: pacing and retries moved out of the judge into
+  `src/checker/model-semantic.js`, so a wait never counts against a call's
+  timeout. A 503 (overloaded) and a timeout are retried like a 429. Pacing
+  slots are reserved synchronously, so pairs running in parallel stay spaced
+  instead of waiting the same time and firing together. After `budgetMs` no
+  new call starts and the pair is `unsure` with reason `deadline`.
+- Changed: `checkDataset` runs semantic pairs with a `concurrency` limit and
+  fills each row in place, so the output order does not depend on which call
+  answers first. `decisions.jsonl` gains `unsure_reason`.
+- Changed: `bin/check.mjs` defaults to `gemini-3.1-flash-lite`, 30 s per call,
+  a call start every 4 s, 6 pairs in flight, 3 retries after 20 s and a 25 min
+  budget, and prints the time taken and the unsure pairs by reason. The worker,
+  the Gemini client and `deploy/worker.env.example` use the same default model.
+  `src/model/cost.js` has a lite price, USD 0.25 / 1.50 per million tokens.
+- Changed: `marking.env` was not in `.gitignore`; it is now, before the file
+  exists.
+- Rejected (by the assistant, before writing code): retrying HTTP 500 too.
+  An existing test says a 500 is not retried; changing it would mean editing a
+  test to fit the new code, which `AGENTS.md` forbids without asking. Only 429,
+  503 and timeouts are retried.
+- Rejected: changing the prompt in this PR to fix the three wrongful
+  deductions. That needs new own cases committed first and a real-model run;
+  it is the next PR.
+- Verified: `lint`, `format:check`, `typecheck` and `npm test` pass (344 pass,
+  12 skipped for Docker, 0 fail). `MODEL_OFF=1` on the dev set still gives 102
+  predictions, 47 `unsure` with reason `model_off`. The new regression test
+  (retry delay longer than the call timeout) fails on the old code.
+- Not verified: no run with the real model yet, so the effect on recall and the
+  run time are not measured. The 4 s spacing (15 calls a minute) is an assumed
+  free-tier limit; the first CI or VM run will show it in the `unsure by
+  reason` line. The lite price comes from third-party listings (Artificial
+  Analysis and news coverage), not from Google's pricing page.
+- Evidence: [PR #36](https://github.com/tinphan247/2026-AWAD-PA02/pull/36).

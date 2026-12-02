@@ -16,6 +16,19 @@ test('callCostUsd uses the per-million list price', () => {
   assert.equal(callCostUsd({ model: 'gemini-2.5-flash', tokensIn: 1000, tokensOut: 200 }), 0.0008);
 });
 
+test('callCostUsd prices gemini-3.1-flash-lite at its own list price, not the fallback', () => {
+  // USD 0.25 per million in, USD 1.50 per million out.
+  assert.equal(
+    callCostUsd({ model: 'gemini-3.1-flash-lite', tokensIn: 1_000_000, tokensOut: 1_000_000 }),
+    1.75,
+  );
+  // One dev-set call on average (PA#3 run): 655 in, 115 out.
+  assert.equal(
+    callCostUsd({ model: 'gemini-3.1-flash-lite', tokensIn: 655, tokensOut: 115 }),
+    0.000336,
+  );
+});
+
 test('callCostUsd falls back to the 2.5-flash price for an unknown model', () => {
   assert.equal(callCostUsd({ model: 'unknown', tokensIn: 1_000_000, tokensOut: 0 }), 0.3);
 });

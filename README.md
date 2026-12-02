@@ -118,22 +118,44 @@ npm run dev
 The server listens on `127.0.0.1:3000` by default. Override with `PORT` /
 `HOST`.
 
-## Model, host and cost (PA#3 / PA#4)
+## Model and run time (PA#4)
 
-- Model: `gemini-3.1-flash-lite` (Google AI Studio, free tier, spending cap
-  USD 0) for the committed dev run in [`runs/pa3-dev/`](runs/pa3-dev/). The
-  model of the deployed worker is set by `MODEL_NAME` on the VM and recorded in
-  [`PA3.md`](PA3.md) and [`PA4.md`](PA4.md).
+- Model: `gemini-3.1-flash-lite` everywhere: the default of `bin/check.mjs`,
+  the worker and `src/model/gemini.js`. List price USD 0.25 per million tokens
+  in and USD 1.50 out (`src/model/cost.js`). The CI job reads the key from the
+  `GEMINI_API_KEY` repository secret; the held-out run reads it from
+  `marking.env` (never committed, see `.gitignore`).
+- The checker reads only `GEMINI_API_KEY` (or `MODEL_API_KEY`), `MODEL_NAME`
+  and `MODEL_OFF`. Its defaults: 30 s per call, a call start every 4 s, up to
+  6 pairs waiting on the model at once, a 429 / 503 / timeout retried 3 times
+  after 20 s. The wait for a slot or a retry does not count against the call's
+  timeout.
+- Run budget: after 25 minutes no new model call starts, and every pair left is
+  written as `unsure` (reason `deadline` in `decisions.jsonl`), so a held-out
+  run always ends inside its 30 minutes with one prediction per pair. The last
+  line of the run prints the time taken and the unsure pairs by reason.
+
+With the key in `marking.env` (`GEMINI_API_KEY=...` and
+`MODEL_NAME=gemini-3.1-flash-lite`):
+
+```bash
+docker build -f Dockerfile.checker -t leetkob-checker .
+docker run --rm --env-file marking.env \
+  -v "$PWD/leetkob-eval:/data:ro" -v "$PWD/runs/out:/out" \
+  leetkob-checker --dataset /data --out /out/predictions.jsonl
+node leetkob-eval/eval.mjs --data leetkob-eval --predictions runs/out/predictions.jsonl
+```
+
+## Host and PA#3 dev run
+
 - Host: the web app runs on **Render** (<https://two026-awad-pa02.onrender.com/>),
   the worker runs in **Docker** on an **Azure VM** (`leetkob-worker`, Ubuntu
-  24.04, Japan East), and the database is **Neon Postgres** (Singapore). CI
-  runs on GitHub-hosted `ubuntu-latest` runners.
-- Measured: 36 replies, 23,581 tokens in and 4,129 out, USD 0.0174 at the
-  `gemini-2.5-flash` fallback price (the lite model has no entry in
-  `src/model/cost.js`, so this over-states its price). The free tier was not
-  billed.
-- One lab of 80 submissions with one semantic constraint each:
-  `80 x 0.000483 USD = about 0.039 USD`.
+  24.04, **Japan East** per [`PA3.md`](PA3.md); [`docs/azure-vm.md`](docs/azure-vm.md)
+  was the initial runbook), and the database is **Neon Postgres** (Singapore).
+  CI runs on GitHub-hosted `ubuntu-latest` runners.
+- PA#3 dev run ([`runs/pa3-dev/`](runs/pa3-dev/)): 36 replies, 23,581 tokens in
+  and 4,129 out (stored before `src/model/cost.js` had the lite price; see
+  [`PA3.md`](PA3.md)).
 
 ## Project layout
 

@@ -27,7 +27,7 @@ const judge = createJudge({
   db,
   rules: await createHardRules(),
   apiKey,
-  model: process.env.MODEL_NAME ?? 'gemini-2.5-flash',
+  model: process.env.MODEL_NAME || 'gemini-3.1-flash-lite',
   timeoutMs: Number(process.env.MODEL_TIMEOUT_MS ?? 20_000),
   recorder: createCallRecorder({ db, filePath: process.env.MODEL_CALL_LOG || null }),
 });

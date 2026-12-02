@@ -5,6 +5,8 @@
 .env
 .env.*
 !.env.example
+# Held-out key for the markers (PA#4): attached next to the zip, never in git.
+marking.env
 
 # Dependencies and generated output
 node_modules/

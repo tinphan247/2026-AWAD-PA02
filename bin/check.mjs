@@ -17,6 +17,16 @@
  * worker uses and writes `calls.jsonl` next to the predictions; the prompt in
  * that log is the anonymised one (PA#3 exception in AGENTS.md). Student source
  * code is never printed.
+ *
+ * Only three variables are read on purpose: the key, MODEL_NAME and MODEL_OFF.
+ * Timeout, pacing, parallelism and the run budget are defaults below, so the
+ * CI job, Dockerfile.checker with marking.env, and a laptop run the same
+ * checker. The MODEL_* tuning variables still override them for a one-off run.
+ *
+ * The held-out run has 30 minutes. After CHECK_BUDGET_MS (25 min) no new model
+ * call starts and every remaining semantic pair is written as `unsure`
+ * (reason `deadline` in decisions.jsonl), so the output always has one line
+ * per pair and the run ends in time.
  */
 
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
@@ -44,9 +54,35 @@ if (!datasetArg || !outArg) {
 const dataset = resolve(datasetArg);
 const out = resolve(outArg);
 const apiKey = process.env.GEMINI_API_KEY ?? process.env.MODEL_API_KEY ?? '';
-const model = process.env.MODEL_NAME ?? 'gemini-2.5-flash';
+const model = process.env.MODEL_NAME || 'gemini-3.1-flash-lite';
 const modelWanted = process.env.MODEL_OFF !== '1' && apiKey !== '';
 
+/**
+ * A positive number from the environment, or the default.
+ * @param {string} name
+ * @param {number} fallback
+ */
+function envNumber(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
+// The lite model answers in about 17 s (PA#3 demo), so 30 s per call.
+const TIMEOUT_MS = envNumber('MODEL_TIMEOUT_MS', 30_000);
+// Space call starts by 4 s (15 a minute, the free-tier rate), retry a 429,
+// 503 or timeout up to 3 times after 20 s.
+const MIN_INTERVAL_MS = envNumber('MODEL_MIN_INTERVAL_MS', 4_000);
+const MAX_RETRIES = envNumber('MODEL_MAX_RETRIES', 3);
+const RETRY_DELAY_MS = envNumber('MODEL_RETRY_DELAY_MS', 20_000);
+// With a call every 4 s and 17 s per call, about 5 calls are in flight.
+const CONCURRENCY = envNumber('MODEL_CONCURRENCY', 6);
+// 25 min of model calls leaves room for start-up and the last calls in flight
+// (each ends within TIMEOUT_MS) inside the 30 min held-out limit.
+const BUDGET_MS = envNumber('CHECK_BUDGET_MS', 25 * 60_000);
+
+const startedAt = Date.now();
 mkdirSync(dirname(out), { recursive: true });
 
 /** @type {import('../src/checker/dataset.js').SemanticCheck | null} */
@@ -60,19 +96,18 @@ if (modelWanted) {
   semantic = createModelSemantic({
     apiKey,
     model,
-    timeoutMs: Number(process.env.MODEL_TIMEOUT_MS ?? 20_000),
-    // The free tier allows about ten requests a minute: pace the calls and
-    // retry a 429 (MODEL_MIN_INTERVAL_MS=0 / MODEL_MAX_RETRIES=0 turn it off).
-    minIntervalMs: Number(process.env.MODEL_MIN_INTERVAL_MS ?? 7000),
-    maxRetries: Number(process.env.MODEL_MAX_RETRIES ?? 3),
-    retryDelayMs: Number(process.env.MODEL_RETRY_DELAY_MS ?? 20_000),
+    timeoutMs: TIMEOUT_MS,
+    minIntervalMs: MIN_INTERVAL_MS,
+    maxRetries: MAX_RETRIES,
+    retryDelayMs: RETRY_DELAY_MS,
+    budgetMs: BUDGET_MS,
     callLog: createCallLog({ filePath: callsPath }),
   });
 }
 
 let result;
 try {
-  result = await checkDataset({ dataset, semantic });
+  result = await checkDataset({ dataset, semantic, concurrency: CONCURRENCY });
 } catch (error) {
   if (!(error instanceof DatasetError)) throw error;
   console.error(`${error.message}\n${USAGE}`);
@@ -96,8 +131,21 @@ writeJsonl(join(dirname(out), 'decisions.jsonl'), result.decisions);
 /** @type {Record<string, number>} */
 const counts = { pass: 0, violation: 0, unsure: 0 };
 for (const p of result.predictions) counts[p.verdict] = (counts[p.verdict] ?? 0) + 1;
+/** @type {Record<string, number>} */
+const reasons = {};
+for (const d of result.decisions) {
+  if (d.unsure_reason !== null) reasons[d.unsure_reason] = (reasons[d.unsure_reason] ?? 0) + 1;
+}
+const reasonText = Object.entries(reasons)
+  .map(([reason, n]) => `${reason} ${n}`)
+  .join(', ');
 console.log(
   `wrote ${result.predictions.length} predictions to ${out} ` +
     `(pass ${counts.pass}, violation ${counts.violation}, unsure ${counts.unsure}; ` +
-    `model ${modelWanted ? `on (${model})` : 'off'})`,
+    `model ${modelWanted ? `on (${model})` : 'off'}; ` +
+    `${Math.round((Date.now() - startedAt) / 1000)} s)` +
+    (reasonText
+      ? `
+unsure by reason: ${reasonText}`
+      : ''),
 );

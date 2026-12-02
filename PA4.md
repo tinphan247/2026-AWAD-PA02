@@ -86,25 +86,26 @@ mạng, Docker hay database; đo ngày 2026-12-02 mất khoảng 56 giây.
 
 ## Eval gate trong CI & Deployment (tiêu chí 1 — phần hạ tầng)
 
-- **CI (`eval`):** Job `eval` trong [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
-  chạy `node bin/check.mjs --dataset leetkob-eval --out ...` với `GEMINI_API_KEY`
+- **CI (`eval`, đang mở ở [PR #30](https://github.com/tinphan247/2026-AWAD-PA02/pull/30), chưa merge vào `main`):**
+  PR #30 bổ sung job `eval` vào `.github/workflows/ci.yml` để chạy
+  `node bin/check.mjs --dataset leetkob-eval --out ...` với `GEMINI_API_KEY`
   trong GitHub Secrets, sau đó chạy `node leetkob-eval/eval.mjs` (exit ≠ 0 là
-  fail). Trước khi chạy checker, bước `Verify dev-set integrity` kiểm tra SHA-256
-  của `leetkob-eval/` theo `leetkob-eval.sha256`. Tag `pa4` đã được thêm vào
-  `on.push.tags` ([PR #30](https://github.com/tinphan247/2026-AWAD-PA02/pull/30)).
-- **Xử lý PR từ fork:** Job `eval` chỉ chạy khi
+  fail), kèm bước `Verify dev-set integrity` kiểm tra SHA-256 theo
+  `leetkob-eval.sha256`, trigger tag `pa4`, và file `.github/CODEOWNERS`.
+  *(Các file này sẽ có trên `main` sau khi PR #30 được merge.)*
+- **Xử lý PR từ fork:** Job `eval` trong PR #30 có điều kiện
   `github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository`
-  để tránh lộ secret cho mã nguồn chưa tin cậy từ fork. Trong repo có
-  [`.github/CODEOWNERS`](.github/CODEOWNERS) và bật *Require review from Code
-  Owners*: PR từ fork không được coi check bị skip là pass, mà phải được code
-  owner kiểm tra và chạy eval cục bộ trước khi merge.
+  để tránh lộ secret `GEMINI_API_KEY` cho mã nguồn chưa tin cậy từ fork. Lưu ý:
+  GitHub đánh dấu job bị skip bởi điều kiện là "Success" nên bản thân required
+  check không tự chặn được PR từ fork; lớp bảo vệ thực tế là **review của code
+  owner** kết hợp với việc code owner chạy `eval` cục bộ trước khi merge.
 - **Model & nơi chạy:** `gemini-3.1-flash-lite` (Google AI Studio, free tier).
   Web chạy trên **Render** (<https://two026-awad-pa02.onrender.com/>), worker chạy
-  trong **Docker** trên **Azure VM** (`leetkob-worker`), database là **Neon
-  Postgres**.
+  trong **Docker** trên **Azure VM** (`leetkob-worker`, Japan East), database là
+  **Neon Postgres**.
 - **Giờ deploy bản PA#4:** đã kiểm tra live lúc **14:35 ngày 2026-12-02** (đã có
   trường hạn nộp UTC+7 và luồng Publish từ PR #31).
-- **Link CI của tag `pa4`:** [CHỜ sau khi push tag `pa4`].
+- **Link CI của tag `pa4`:** [CHỜ sau khi merge PR #30 và push tag `pa4`].
 
 ## Human gate (tiêu chí 4)
 
@@ -137,6 +138,7 @@ mạng, Docker hay database; đo ngày 2026-12-02 mất khoảng 56 giây.
 | Publish khi còn bài chưa chấm hoặc mục chưa review | Kiểm tra `status !== 'judged'` và `selectReviewQueue(allVerdicts)` có `taDecision === null` → `409` | [`src/web/routes.js`](src/web/routes.js) |
 | Nộp bài sau hạn hoặc sau Publish | Kiểm tra `now > deadlineAt` → `403` | [`src/web/routes.js`](src/web/routes.js) |
 | Verdict `unsure` / điểm model lọt tới sinh viên | Trước Publish ẩn toàn bộ bảng verdict; sau Publish chỉ render `taDecision` và `totalDeduction()` | [`src/web/routes.js`](src/web/routes.js), [`src/domain/scoring.js`](src/domain/scoring.js) |
+| Lấy mẫu kiểm tra 10% `pass` | `selectReviewQueue()` chọn toàn bộ `violation`/`unsure` + `ceil(10%)` của `pass` *(bản ngẫu nhiên có seed phía server đang chờ PR của Tuệ)* | [`src/domain/review.js`](src/domain/review.js) |
 
 ### Cách thử một lần Publish thành công (dành cho giảng viên)
 

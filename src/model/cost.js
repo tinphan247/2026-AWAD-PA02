@@ -15,6 +15,8 @@ const DEFAULT_PRICE = { input: 0.3, output: 2.5 };
 export const PRICING_USD_PER_MILLION = Object.freeze({
   'gemini-2.5-flash': DEFAULT_PRICE,
   'gemini-2.0-flash': { input: 0.1, output: 0.4 },
+  // The model the worker, CI and the held-out run use (PA#4).
+  'gemini-3.1-flash-lite': { input: 0.25, output: 1.5 },
 });
 
 /**

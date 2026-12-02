@@ -1012,3 +1012,59 @@
 - Evidence: [PR #28](https://github.com/tinphan247/2026-AWAD-PA02/pull/28),
   [PR #29](https://github.com/tinphan247/2026-AWAD-PA02/pull/29), `PA4.md` section
   "Guardrails".
+
+## 2026-12-02 — Tuệ — Claude Code (Claude Opus 5.5): PA#4 checker run time and model default
+
+- Task: step 1 of Tuệ's part of `PA4_PLAN.md` (criterion 2, and the checker
+  the criterion 1 `eval` job runs): make the checker use the model the key can
+  call, finish a held-out run inside 30 minutes, and stop losing pairs to failed
+  calls.
+- Tool/model: Claude Code, Claude Opus 5.5. No test calls a model; the real
+  model was not called in this work.
+- Prompts (Tuệ's own words, in order): "@PA4_PLAN.md tuệ cần giải quyết vấn đề
+  gì ?", "lên plan", "làm bước 1 đi", "key của gemini 3.1 đã được setup trong
+  github rồi", "push và mở PR đi", "vậy trong commit này có AI.log chưa",
+  "thêm AI-LOG vào PR #36 đi".
+- Found by the assistant while reading the code: in the PA#3 dev run 11 of 47
+  semantic pairs ended `unsure` because the call failed. The pacing wait and
+  the 20 s retry wait for a 429 ran inside `judgeConstraint`'s own 20 s
+  deadline (the timeout guardrail wraps the whole `callModel`), so a retried
+  call could only time out. The default `MODEL_NAME` was still
+  `gemini-2.5-flash`, which the current key cannot call, so a held-out run
+  without `MODEL_NAME` would have been all `unsure`.
+- Order: price with its test (`1667495`); the test commit `45e33ca` came next
+  and was red (11 new tests, fake model only); `0c3a225` and `b1092cd` make it
+  green; `b8dccfa` sets the defaults; `db9531c` is docs and `.gitignore`.
+- Changed: pacing and retries moved out of the judge into
+  `src/checker/model-semantic.js`, so a wait never counts against a call's
+  timeout. A 503 (overloaded) and a timeout are retried like a 429. Pacing
+  slots are reserved synchronously, so pairs running in parallel stay spaced
+  instead of waiting the same time and firing together. After `budgetMs` no
+  new call starts and the pair is `unsure` with reason `deadline`.
+- Changed: `checkDataset` runs semantic pairs with a `concurrency` limit and
+  fills each row in place, so the output order does not depend on which call
+  answers first. `decisions.jsonl` gains `unsure_reason`.
+- Changed: `bin/check.mjs` defaults to `gemini-3.1-flash-lite`, 30 s per call,
+  a call start every 4 s, 6 pairs in flight, 3 retries after 20 s and a 25 min
+  budget, and prints the time taken and the unsure pairs by reason. The worker,
+  the Gemini client and `deploy/worker.env.example` use the same default model.
+  `src/model/cost.js` has a lite price, USD 0.25 / 1.50 per million tokens.
+- Changed: `marking.env` was not in `.gitignore`; it is now, before the file
+  exists.
+- Rejected (by the assistant, before writing code): retrying HTTP 500 too.
+  An existing test says a 500 is not retried; changing it would mean editing a
+  test to fit the new code, which `AGENTS.md` forbids without asking. Only 429,
+  503 and timeouts are retried.
+- Rejected: changing the prompt in this PR to fix the three wrongful
+  deductions. That needs new own cases committed first and a real-model run;
+  it is the next PR.
+- Verified: `lint`, `format:check`, `typecheck` and `npm test` pass (344 pass,
+  12 skipped for Docker, 0 fail). `MODEL_OFF=1` on the dev set still gives 102
+  predictions, 47 `unsure` with reason `model_off`. The new regression test
+  (retry delay longer than the call timeout) fails on the old code.
+- Not verified: no run with the real model yet, so the effect on recall and the
+  run time are not measured. The 4 s spacing (15 calls a minute) is an assumed
+  free-tier limit; the first CI or VM run will show it in the `unsure by
+  reason` line. The lite price comes from third-party listings (Artificial
+  Analysis and news coverage), not from Google's pricing page.
+- Evidence: [PR #36](https://github.com/tinphan247/2026-AWAD-PA02/pull/36).

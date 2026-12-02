@@ -15,6 +15,24 @@ import { judgeConstraint } from '../model/judge.js';
 const realSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * HTTP statuses worth another try: rate limit and "model overloaded". A 400,
+ * 403 or 404 (wrong key, wrong model name) would fail again, and a 500 is
+ * left alone as before.
+ */
+const RETRYABLE_STATUS = new Set([429, 503]);
+
+/**
+ * @param {unknown} error the error the model client threw, if any
+ * @param {string | null} reason the judge's unsure reason
+ */
+function isRetryable(error, reason) {
+  if (reason === 'timeout') return true;
+  if (reason !== 'model_error') return false;
+  const status = /** @type {any} */ (error)?.status;
+  return RETRYABLE_STATUS.has(status);
+}
+
+/**
  * @param {{
  *   apiKey: string,
  *   model: string,
@@ -28,9 +46,14 @@ const realSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  *   minIntervalMs?: number,
  *   maxRetries?: number,
  *   retryDelayMs?: number,
+ *   budgetMs?: number,
  *   sleep?: (ms: number) => Promise<void>,
  *   clock?: () => number,
  * }} options
+ *   `budgetMs` is the wall-clock budget of the whole run, counted from this
+ *   call. Once it is spent no new model call starts and every remaining pair is
+ *   `unsure` with reason `deadline`, so a held-out run always finishes with
+ *   one prediction per pair.
  * @returns {import('./dataset.js').SemanticCheck}
  */
 export function createModelSemantic({
@@ -43,35 +66,32 @@ export function createModelSemantic({
   minIntervalMs = 0,
   maxRetries = 0,
   retryDelayMs = 15_000,
+  budgetMs = Number.POSITIVE_INFINITY,
   sleep = realSleep,
   clock = Date.now,
 }) {
   let nextId = 0;
-  let lastStart = Number.NEGATIVE_INFINITY;
+  let nextSlot = Number.NEGATIVE_INFINITY;
+  const stopAt = clock() + budgetMs;
 
   /**
-   * The free tier of the model allows about ten requests a minute, so a burst
-   * of calls turns into HTTP 429 and every later pair into `unsure`. Space the
-   * calls by `minIntervalMs`, and retry a 429 after `retryDelayMs`, up to
-   * `maxRetries` times. Any other error is left to the judge, which makes it
-   * `unsure`. With the defaults nothing waits and nothing is retried.
+   * Reserve the next start time, at least `minIntervalMs` after the previous
+   * reservation (the free tier allows a few requests a minute). The slot is
+   * taken synchronously, so pairs running in parallel each get their own slot
+   * instead of all waiting the same time and firing together. Returns null
+   * when the slot would start after the run budget.
    *
-   * @type {import('../model/judge.js').CallModel}
+   * @returns {number | null}
    */
-  const pacedCall = async (input) => {
-    for (let attempt = 0; ; attempt += 1) {
-      const wait = lastStart + minIntervalMs - clock();
-      if (wait > 0) await sleep(wait);
-      lastStart = clock();
-      try {
-        return await callModel(input);
-      } catch (error) {
-        const limited = /** @type {any} */ (error)?.status === 429;
-        if (!limited || attempt >= maxRetries) throw error;
-        await sleep(retryDelayMs);
-      }
-    }
+  const reserveSlot = () => {
+    const start = Math.max(clock(), nextSlot);
+    if (start >= stopAt) return null;
+    nextSlot = start + minIntervalMs;
+    return start;
   };
+
+  /** @returns {{ verdict: 'unsure', evidence: [], unsureReason: string }} */
+  const outOfTime = () => ({ verdict: 'unsure', evidence: [], unsureReason: 'deadline' });
 
   return async function semantic({ statement, constraint, source, solution }) {
     nextId += 1;
@@ -84,24 +104,52 @@ export function createModelSemantic({
               callLog.record({ ...entry, solution, constraint: constraint.id }),
           };
 
-    const result = await judgeConstraint({
-      submissionId: id,
-      statement,
-      constraint: { id, text: constraint.text },
-      sourceCode: source,
-      identities: [],
-      apiKey,
-      model,
-      timeoutMs,
-      callLog: record,
-      // The dev set is a fixed batch, not a lab with a budget. The cap still
-      // protects against a runaway if this adapter is reused elsewhere.
-      costCapUsd: Number.POSITIVE_INFINITY,
-      spentUsd: 0,
-      now,
-      callModel: pacedCall,
-    });
+    for (let attempt = 0; ; attempt += 1) {
+      // Pacing and retry waits happen here, outside the judge, so they never
+      // count against the call's own timeout. In the PA#3 dev run the 20 s
+      // retry wait ran inside the 20 s deadline and every retry timed out.
+      const start = reserveSlot();
+      if (start === null) return outOfTime();
+      const wait = start - clock();
+      if (wait > 0) await sleep(wait);
 
-    return { verdict: result.verdict, evidence: result.evidence };
+      /** @type {unknown} */
+      let lastError = null;
+      const result = await judgeConstraint({
+        submissionId: id,
+        statement,
+        constraint: { id, text: constraint.text },
+        sourceCode: source,
+        identities: [],
+        apiKey,
+        model,
+        timeoutMs,
+        callLog: record,
+        // The dev set is a fixed batch, not a lab with a budget. The cap still
+        // protects against a runaway if this adapter is reused elsewhere.
+        costCapUsd: Number.POSITIVE_INFINITY,
+        spentUsd: 0,
+        now,
+        callModel: async (input) => {
+          try {
+            return await callModel(input);
+          } catch (error) {
+            lastError = error;
+            throw error;
+          }
+        },
+      });
+
+      const retry = attempt < maxRetries && isRetryable(lastError, result.unsureReason);
+      if (!retry) {
+        return {
+          verdict: result.verdict,
+          evidence: result.evidence,
+          unsureReason: result.unsureReason,
+        };
+      }
+      if (clock() + retryDelayMs >= stopAt) return outOfTime();
+      await sleep(retryDelayMs);
+    }
   };
 }

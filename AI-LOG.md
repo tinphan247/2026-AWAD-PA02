@@ -1069,6 +1069,60 @@
   Analysis and news coverage), not from Google's pricing page.
 - Evidence: [PR #36](https://github.com/tinphan247/2026-AWAD-PA02/pull/36).
 
+- Evidence: [PR #30](https://github.com/tinphan247/2026-AWAD-PA02/pull/30),
+  [PR #31](https://github.com/tinphan247/2026-AWAD-PA02/pull/31),
+  `test/web/human-gate.test.js`.
+
+## 2026-12-02 — Tuệ — Claude Code (Claude Opus 5.5): PA#4 prompt rules and bracket-check cases
+## 2026-12-01..2026-12-02 - Tin - Antigravity (Gemini): PA#4 CI eval gate, human gate, and review
+
+- Task: review PRs #28, #29, #32, #33; implement CI `eval` job + `CODEOWNERS`
+  (C1 infra); implement lab `deadline_at`, `POST /ta/labs/:id/publish`, and
+  TA-only deductions (C4); verify Render deployment and prepare PA#4 docs.
+- Tool/model: Antigravity (Gemini), `npm test` / `tsc` / `eslint` / `prettier`
+  for verification.
+- Prompts (Tin's own words, in order, API key omitted):
+  1. "truy cập thư mục PA02 và đọc PR từ github"
+  2. "Bạn muốn mình review chi tiết code diff, chạy test cho PR #28 / #29 Rồi quyết định approve hay sửa. Đưa ra comment"
+  3. "đọc task của tôi và lên kế hoạch thực hiện" + `PA4_PLAN.md`
+  4. "tiến hành thực thi" / "bạn làm giúp tôi luôn" / "Approve PR #28 & #29 trên GitHub luôn"
+  5. "Kiểm tra các PR và việc tôi cần làm" / "Bạn hãy thực hiện giúp tôi..." (added `GEMINI_API_KEY` secret; "ok chốt Approve cả PR #32 và #33")
+  6. Forwarded Tung's review on PR #30 and PR #31 -> fixed timezone, `totalDeduction()`, and split tests
+  7. "tôi đã deply lên rồi kiểm tra giúp tôi. hướng đẫn làm 3 tấn công red team"
+  8. "check xem Render đã có code mới chưa, hay cập nhật trước tin/pa4-docs theo main mới)"
+  9. Forwarded Tung's review on PR #37 (`1c1bf1a`) -> resolved conflicts and fixed blocking/non-blocking notes.
+- Changed:
+  - `.github/workflows/ci.yml` and `.github/CODEOWNERS` ([PR #30](https://github.com/tinphan247/2026-AWAD-PA02/pull/30),
+    merged as `e3b41ea`): added `pa4` tag trigger, `leetkob-eval.sha256`
+    integrity check, `eval` job running `bin/check.mjs` + `eval.mjs` on
+    same-repo PRs and `main`/`pa4`, and `.github/CODEOWNERS`.
+  - `src/domain/labs.js`, `src/web/store.js`, `src/web/postgres-store.js`,
+    `src/web/routes.js`, `test/web/human-gate.test.js` (PR #31, merged as
+    `42d4933`): added `deadline` input (`+07:00`), late-submission `403`,
+    `POST /ta/labs/:id/publish` (3-role checks, deadline check, queue check,
+    idempotent `COALESCE`), and `totalDeduction()` on the student page.
+  - Archived PA#3 self-assessment to `docs/SELF_ASSESSMENT_PA3.md`, drafted
+    `SELF_ASSESSMENT_REPORT.md` for PA#4, and documented the host + human gate in
+    `README.md` and `PA4.md`.
+- Corrected:
+  - Initial `human-gate` implementation parsed `<input type="datetime-local">`
+    with `new Date(raw)`, which would use UTC on Render instead of Vietnam time
+    (`+07:00`). After Tung's review on PR #31, added `parseLabDeadline()` to
+    treat naive `datetime-local` values as `+07:00`, updated the form label,
+    switched the student page to `totalDeduction()` from `src/domain/scoring.js`,
+    and split `test/web/human-gate.test.js` into 4 focused tests.
+  - After Tung's review on PR #37, reworded `PA4.md` and `SELF_ASSESSMENT_REPORT.md`
+    to clarify that PR #30 is still open, corrected the fork-PR explanation
+    (GitHub treats a conditionally skipped check as "Success"), and reset C3
+    self-score to `[PENDING]`.
+- Rejected:
+  - Running the `eval` CI job with `GEMINI_API_KEY` on pull requests from forks
+    was rejected to prevent secret exfiltration; fork PRs skip `eval` and rely
+    on code-owner review plus local `eval` execution before merge.
+- Evidence: [PR #30](https://github.com/tinphan247/2026-AWAD-PA02/pull/30),
+  [PR #31](https://github.com/tinphan247/2026-AWAD-PA02/pull/31),
+  `test/web/human-gate.test.js`.
+
 ## 2026-12-02 — Tuệ — Claude Code (Claude Opus 5.5): PA#4 prompt rules and bracket-check cases
 
 - Task: step 2 of Tuệ's part of `PA4_PLAN.md` (criterion 2, and criterion 1

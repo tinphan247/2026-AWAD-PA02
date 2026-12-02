@@ -1205,3 +1205,39 @@
   mark without a TA. Step 2.4 (a rerun after Tùng's guardrails merge, on the
   commit that will be tagged) is still to do.
 - Evidence: [PR #38](https://github.com/tinphan247/2026-AWAD-PA02/pull/38).
+
+## 2026-12-02 — Tuệ — Claude Code (Claude Sonnet 5.5): PR #40 eval gate failed on API errors
+
+- Task: find why the `eval` job of PR #40 failed with the same symptom as
+  PR #39 after the key was fixed, and make the gate less dependent on luck.
+- Tool/model: Claude Code, Claude Sonnet 5.5. No test calls a model; the
+  real model was called only by the CI `eval` job.
+- Prompts (Tuệ's own words, in order): "PR 40 tại sao lại failed ?", "Xem
+  bin/check.mjs và đề xuất cách giảm unsure ở C2", "hiện vẫn còn lỗi của PR40
+  hãy debug", "commit và push lên branch, chạy lại eval", "Ghi vào AI-LOG.md
+  và tăng retry".
+- Found: run 46879725109 failed on recall 89.2% (33/37, target 90%). The four
+  missed violations (`sort-merge` s05, s06, s08, s09, C2) were `unsure` with
+  reason `model_error`, not a model judgement. The key was present; the same
+  four pairs were not a content problem (earlier local runs had 0
+  `model_error`). The first suggestion (retry 500 and network errors) was not
+  made: `model-semantic-rate-limit.test.js` states that a 500 is not retried,
+  and changing that test would weaken it. The assistant added diagnostics
+  first instead.
+- Changed (`f060a4c`): `onModelError` in `src/checker/model-semantic.js`
+  reports the HTTP status and a short API message per failed call, and
+  `bin/check.mjs` prints it to stderr. No retry rule changed. Test added.
+- Result of that run (CI 46891213282): 17 failed calls, all HTTP 429 (free
+  tier quota exceeded) or 503 (model high demand). The existing retry covered
+  them, so unsure 0, recall 100% (37/37), PASS. The earlier failure was the
+  same two statuses outlasting 3 retries on the last pairs.
+- Changed (this commit): default `MODEL_MAX_RETRIES` 3 -> 6 in
+  `bin/check.mjs` (retries now span about 2 minutes, the quota window; the
+  20 s delay and the 25 min budget are unchanged), and the README default.
+  The user approved the script change.
+- Rejected: retrying 500 and network errors (no evidence they occurred; would
+  alter an existing test). Rejected: editing the test, data or labels, or
+  rerunning until green.
+- Not verified: the new default has not been run in CI yet; a run is still
+  one sample of a non-deterministic, rate-limited service. Concurrent eval
+  runs on the same key still share the quota.

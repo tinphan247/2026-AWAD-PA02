@@ -127,7 +127,7 @@ The server listens on `127.0.0.1:3000` by default. Override with `PORT` /
   `marking.env` (never committed, see `.gitignore`).
 - The checker reads only `GEMINI_API_KEY` (or `MODEL_API_KEY`), `MODEL_NAME`
   and `MODEL_OFF`. Its defaults: 30 s per call, a call start every 4 s, up to
-  6 pairs waiting on the model at once, a 429 / 503 / timeout retried 3 times
+  6 pairs waiting on the model at once, a 429 / 503 / timeout retried 6 times
   after 20 s. The wait for a slot or a retry does not count against the call's
   timeout.
 - Run budget: after 25 minutes no new model call starts, and every pair left is

@@ -83,3 +83,69 @@ Tự tái hiện: phá đoạn code tương ứng trong `src/model/judge.js` ho�
 merge #31 và #33). 12 test bị bỏ qua là các test tấn công sandbox cần Docker;
 chúng chạy bằng `npm run test:sandbox` (job CI `sandbox`). `npm test` không cần
 mạng, Docker hay database; đo ngày 2026-12-02 mất khoảng 56 giây.
+
+## Eval gate trong CI & Deployment (tiêu chí 1 — phần hạ tầng)
+
+- **CI (`eval`):** Job `eval` trong [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+  chạy `node bin/check.mjs --dataset leetkob-eval --out ...` với `GEMINI_API_KEY`
+  trong GitHub Secrets, sau đó chạy `node leetkob-eval/eval.mjs` (exit ≠ 0 là
+  fail). Trước khi chạy checker, bước `Verify dev-set integrity` kiểm tra SHA-256
+  của `leetkob-eval/` theo `leetkob-eval.sha256`. Tag `pa4` đã được thêm vào
+  `on.push.tags` ([PR #30](https://github.com/tinphan247/2026-AWAD-PA02/pull/30)).
+- **Xử lý PR từ fork:** Job `eval` chỉ chạy khi
+  `github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository`
+  để tránh lộ secret cho mã nguồn chưa tin cậy từ fork. Trong repo có
+  [`.github/CODEOWNERS`](.github/CODEOWNERS) và bật *Require review from Code
+  Owners*: PR từ fork không được coi check bị skip là pass, mà phải được code
+  owner kiểm tra và chạy eval cục bộ trước khi merge.
+- **Model & nơi chạy:** `gemini-3.1-flash-lite` (Google AI Studio, free tier).
+  Web chạy trên **Render** (<https://two026-awad-pa02.onrender.com/>), worker chạy
+  trong **Docker** trên **Azure VM** (`leetkob-worker`), database là **Neon
+  Postgres**.
+- **Giờ deploy bản PA#4:** đã kiểm tra live lúc **14:35 ngày 2026-12-02** (đã có
+  trường hạn nộp UTC+7 và luồng Publish từ PR #31).
+- **Link CI của tag `pa4`:** [CHỜ sau khi push tag `pa4`].
+
+## Human gate (tiêu chí 4)
+
+- **Publish (`POST /ta/labs/:id/publish`):** Theo **FAQ-12**, mỗi lab chỉ Publish
+  một lần, sau hạn nộp (`deadline_at`) và khi mọi bài nộp được tính đã chấm xong
+  và mọi mục trong hàng chờ TA đều đã có `taDecision`. Publish lại giữ nguyên
+  `published_at` (idempotent), không có unpublish. Sinh viên (`403`), TA lớp khác
+  (`403`), gọi trước hạn (`400`), hoặc gọi khi còn bài chưa chấm / mục chưa quyết
+  (`409`) đều bị từ chối.
+- **Hạn nộp (`deadline_at`):** Form tạo lab có trường `deadline` hiểu theo giờ
+  Việt Nam (`+07:00`) trước khi lưu UTC (mặc định `+24h` nếu để trống). Nộp bài
+  sau hạn bị từ chối `403`.
+- **Mức trừ sau Publish:** Trang chi tiết bài nộp của sinh viên dùng
+  `totalDeduction()` ([`src/domain/scoring.js`](src/domain/scoring.js)) chỉ tính
+  theo `taDecision === 'violation'` (FAQ-11, mỗi constraint một lần, điểm tối
+  thiểu 0). Theo **FAQ-08**, trước Publish sinh viên chỉ thấy kết quả test; sau
+  Publish thấy constraint, mức trừ, evidence, lý do, và **không bao giờ** thấy
+  `unsure` hay thông tin lấy mẫu 10%.
+- **Bằng chứng test offline:** [`test/web/human-gate.test.js`](test/web/human-gate.test.js)
+  (4 test: `datetime-local` `+07:00` và chặn nộp trễ; Publish với đủ 3 vai;
+  điều kiện deadline/queue/idempotent; ẩn verdict trước Publish và chỉ trừ theo
+  TA sau Publish).
+
+### Where we stop it
+
+| Điểm chặn | Cơ chế chặn | Nơi cài đặt |
+|---|---|---|
+| Sinh viên / TA lớp khác gọi Publish | Kiểm tra vai trò `/ta/*` và `canAccessLab(user, lab)` → `403` | [`src/web/routes.js`](src/web/routes.js) |
+| Publish trước hạn nộp | `now < deadlineAt` → `400` | [`src/web/routes.js`](src/web/routes.js) |
+| Publish khi còn bài chưa chấm hoặc mục chưa review | Kiểm tra `status !== 'judged'` và `selectReviewQueue(allVerdicts)` có `taDecision === null` → `409` | [`src/web/routes.js`](src/web/routes.js) |
+| Nộp bài sau hạn hoặc sau Publish | Kiểm tra `now > deadlineAt` → `403` | [`src/web/routes.js`](src/web/routes.js) |
+| Verdict `unsure` / điểm model lọt tới sinh viên | Trước Publish ẩn toàn bộ bảng verdict; sau Publish chỉ render `taDecision` và `totalDeduction()` | [`src/web/routes.js`](src/web/routes.js), [`src/domain/scoring.js`](src/domain/scoring.js) |
+
+### Cách thử một lần Publish thành công (dành cho giảng viên)
+
+1. Đăng nhập tại <https://two026-awad-pa02.onrender.com/> bằng `ta1-token`.
+2. Vào `/ta/labs/new`, tạo lab với ô **Hạn nộp** đặt cách hiện tại khoảng **2–3 phút**
+   (giờ Việt Nam UTC+7).
+3. Mở tab khác đăng nhập `sv1-token`, nộp một bài C++ trước hạn.
+4. Chờ qua hạn nộp (2–3 phút) và chờ worker chấm xong (`judged`), vào
+   `/ta/labs/<id>/review` quyết định hết các mục trong *Review queue*.
+5. Bấm **Công bố kết quả** (`POST /ta/labs/<id>/publish`): trạng thái chuyển sang
+   `Đã công bố`, và trang bài nộp của `sv1-token` hiển thị mức trừ theo quyết
+   định của TA.

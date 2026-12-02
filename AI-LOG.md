@@ -1012,3 +1012,37 @@
 - Evidence: [PR #28](https://github.com/tinphan247/2026-AWAD-PA02/pull/28),
   [PR #29](https://github.com/tinphan247/2026-AWAD-PA02/pull/29), `PA4.md` section
   "Guardrails".
+
+## 2026-12-01..2026-12-02 - Tin - Antigravity (Gemini): PA#4 CI eval gate, human gate, and review
+
+- Task: review PRs #28, #29, #32, #33; implement CI `eval` job + `CODEOWNERS`
+  (C1 infra); implement lab `deadline_at`, `POST /ta/labs/:id/publish`, and
+  TA-only deductions (C4); verify Render deployment and prepare PA#4 docs.
+- Tool/model: Antigravity (Gemini), `npm test` / `tsc` / `eslint` / `prettier`
+  for verification.
+- Changed:
+  - `.github/workflows/ci.yml` and `.github/CODEOWNERS` (PR #30): added `pa4`
+    tag trigger, `leetkob-eval.sha256` integrity check, and `eval` job running
+    `bin/check.mjs` + `eval.mjs` on same-repo PRs and `main`/`pa4`.
+  - `src/domain/labs.js`, `src/web/store.js`, `src/web/postgres-store.js`,
+    `src/web/routes.js`, `test/web/human-gate.test.js` (PR #31, merged as
+    `42d4933`): added `deadline` input (`+07:00`), late-submission `403`,
+    `POST /ta/labs/:id/publish` (3-role checks, deadline check, queue check,
+    idempotent `COALESCE`), and `totalDeduction()` on the student page.
+  - Archived PA#3 self-assessment to `docs/SELF_ASSESSMENT_PA3.md`, drafted
+    `SELF_ASSESSMENT_REPORT.md` for PA#4, and documented the host + human gate in
+    `README.md` and `PA4.md`.
+- Corrected:
+  - Initial `human-gate` implementation parsed `<input type="datetime-local">`
+    with `new Date(raw)`, which would use UTC on Render instead of Vietnam time
+    (`+07:00`). After Tung's review on PR #31, added `parseLabDeadline()` to
+    treat naive `datetime-local` values as `+07:00`, updated the form label,
+    switched the student page to `totalDeduction()` from `src/domain/scoring.js`,
+    and split `test/web/human-gate.test.js` into 4 focused tests.
+- Rejected:
+  - Running the `eval` CI job with `GEMINI_API_KEY` on pull requests from forks
+    was rejected to prevent secret exfiltration; fork PRs skip `eval` and must
+    be evaluated locally and approved by a code owner.
+- Evidence: [PR #30](https://github.com/tinphan247/2026-AWAD-PA02/pull/30),
+  [PR #31](https://github.com/tinphan247/2026-AWAD-PA02/pull/31),
+  `test/web/human-gate.test.js`.

@@ -127,3 +127,25 @@ test('without pacing options the checker waits for nothing', async () => {
 
   assert.deepEqual(waits, []);
 });
+
+test('the checker reports the status of every failed model call without retrying a 500', async () => {
+  const seen = /** @type {any[]} */ ([]);
+  const semantic = createModelSemantic({
+    apiKey: 'test-key',
+    model: 'gemini-2.5-flash',
+    maxRetries: 3,
+    retryDelayMs: 1,
+    sleep: async () => {},
+    onModelError: (info) => void seen.push(info),
+    callModel: async () => {
+      throw httpError(500);
+    },
+  });
+
+  const result = await semantic(INPUT);
+
+  assert.equal(result.verdict, 'unsure');
+  assert.deepEqual(seen, [
+    { solution: 'sort-merge/s01', constraint: 'C2', attempt: 0, status: 500, message: 'HTTP 500' },
+  ]);
+});

@@ -101,6 +101,11 @@ if (modelWanted) {
     maxRetries: MAX_RETRIES,
     retryDelayMs: RETRY_DELAY_MS,
     budgetMs: BUDGET_MS,
+    onModelError: (info) =>
+      console.error(
+        `model error ${info.solution} ${info.constraint} attempt ${info.attempt}: ` +
+          `status ${info.status ?? 'none'}: ${info.message}`,
+      ),
     callLog: createCallLog({ filePath: callsPath }),
   });
 }

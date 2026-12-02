@@ -49,7 +49,15 @@ function isRetryable(error, reason) {
  *   budgetMs?: number,
  *   sleep?: (ms: number) => Promise<void>,
  *   clock?: () => number,
+ *   onModelError?: ((info: {
+ *     solution: string,
+ *     constraint: string,
+ *     attempt: number,
+ *     status: number | null,
+ *     message: string,
+ *   }) => void) | null,
  * }} options
+ *   `onModelError` is called for every failed model call, retries included.
  *   `budgetMs` is the wall-clock budget of the whole run, counted from this
  *   call. Once it is spent no new model call starts and every remaining pair is
  *   `unsure` with reason `deadline`, so a held-out run always finishes with
@@ -69,6 +77,7 @@ export function createModelSemantic({
   budgetMs = Number.POSITIVE_INFINITY,
   sleep = realSleep,
   clock = Date.now,
+  onModelError = null,
 }) {
   let nextId = 0;
   let nextSlot = Number.NEGATIVE_INFINITY;
@@ -139,6 +148,20 @@ export function createModelSemantic({
           }
         },
       });
+
+      // Diagnostics only: which HTTP status or error the model client threw.
+      // The message comes from the API or the network layer, never from the
+      // submitted code, and the pair is named by its dataset keys.
+      if (onModelError !== null && lastError !== null) {
+        const err = /** @type {any} */ (lastError);
+        onModelError({
+          solution,
+          constraint: constraint.id,
+          attempt,
+          status: typeof err?.status === 'number' ? err.status : null,
+          message: String(err?.message ?? err).slice(0, 200),
+        });
+      }
 
       const retry = attempt < maxRetries && isRetryable(lastError, result.unsureReason);
       if (!retry) {

@@ -86,13 +86,12 @@ mạng, Docker hay database; đo ngày 2026-12-02 mất khoảng 56 giây.
 
 ## Eval gate trong CI & Deployment (tiêu chí 1 — phần hạ tầng)
 
-- **CI (`eval`, đang mở ở [PR #30](https://github.com/tinphan247/2026-AWAD-PA02/pull/30), chưa merge vào `main`):**
-  PR #30 bổ sung job `eval` vào `.github/workflows/ci.yml` để chạy
-  `node bin/check.mjs --dataset leetkob-eval --out ...` với `GEMINI_API_KEY`
+- **CI (`eval`, [PR #30](https://github.com/tinphan247/2026-AWAD-PA02/pull/30),
+  merged as `e3b41ea`):** Job `eval` trong [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+  chạy `node bin/check.mjs --dataset leetkob-eval --out ...` với `GEMINI_API_KEY`
   trong GitHub Secrets, sau đó chạy `node leetkob-eval/eval.mjs` (exit ≠ 0 là
   fail), kèm bước `Verify dev-set integrity` kiểm tra SHA-256 theo
-  `leetkob-eval.sha256`, trigger tag `pa4`, và file `.github/CODEOWNERS`.
-  *(Các file này sẽ có trên `main` sau khi PR #30 được merge.)*
+  `leetkob-eval.sha256`, trigger tag `pa4`, và file [`.github/CODEOWNERS`](.github/CODEOWNERS).
 - **Xử lý PR từ fork:** Job `eval` trong PR #30 có điều kiện
   `github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository`
   để tránh lộ secret `GEMINI_API_KEY` cho mã nguồn chưa tin cậy từ fork. Lưu ý:

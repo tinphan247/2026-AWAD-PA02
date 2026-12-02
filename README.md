@@ -146,18 +146,16 @@ docker run --rm --env-file marking.env \
 node leetkob-eval/eval.mjs --data leetkob-eval --predictions runs/out/predictions.jsonl
 ```
 
-## Model and cost (PA#3)
+## Host and PA#3 dev run
 
-- Model: `gemini-3.1-flash-lite` (Google AI Studio, free tier, spending cap
-  USD 0) for the committed dev run in [`runs/pa3-dev/`](runs/pa3-dev/). The
-  model of the deployed worker is set by `MODEL_NAME` on the VM and recorded in
-  [`PA3.md`](PA3.md).
-- Measured: 36 replies, 23,581 tokens in and 4,129 out, USD 0.0174 at the
-  `gemini-2.5-flash` fallback price (the lite model has no entry in
-  `src/model/cost.js`, so this over-states its price). The free tier was not
-  billed.
-- One lab of 80 submissions with one semantic constraint each:
-  `80 x 0.000483 USD = about 0.039 USD`.
+- Host: the web app runs on **Render** (<https://two026-awad-pa02.onrender.com/>),
+  the worker runs in **Docker** on an **Azure VM** (`leetkob-worker`, Ubuntu
+  24.04, **Japan East** per [`PA3.md`](PA3.md); [`docs/azure-vm.md`](docs/azure-vm.md)
+  was the initial runbook), and the database is **Neon Postgres** (Singapore).
+  CI runs on GitHub-hosted `ubuntu-latest` runners.
+- PA#3 dev run ([`runs/pa3-dev/`](runs/pa3-dev/)): 36 replies, 23,581 tokens in
+  and 4,129 out (stored before `src/model/cost.js` had the lite price; see
+  [`PA3.md`](PA3.md)).
 
 ## Project layout
 

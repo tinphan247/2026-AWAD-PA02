@@ -61,25 +61,21 @@ export function normalizeLine(line) {
 }
 
 /**
- * Structured output should be bare JSON, but a model sometimes wraps it in a
- * markdown fence. Strip that before parsing; anything else stays invalid.
+ * Schema guardrail: the reply must be exactly one bare JSON document. A
+ * markdown fence, prose before or after the JSON, or several documents make
+ * `JSON.parse` throw, and the caller turns that into `unsure`
+ * (`schema_invalid`). Only surrounding whitespace is tolerated.
  *
  * @param {string} text
  * @returns {unknown}
  */
 export function parseModelJson(text) {
-  const trimmed = text.trim();
-  const unfenced = trimmed.startsWith('```')
-    ? trimmed
-        .replace(/^```(?:json)?\s*/i, '')
-        .replace(/```$/, '')
-        .trim()
-    : trimmed;
-  return JSON.parse(unfenced);
+  return JSON.parse(text.trim());
 }
 
 /**
- * Check the model's evidence against the anonymised code it actually saw, then
+ * Check the model's evidence against the anonymised code it actually saw (a line
+ * that is blank after anonymising, such as a comment-only line, never counts), then
  * return the original line text. Returns null when any line is out of range or
  * does not match, which the caller turns into `unsure`.
  *
@@ -103,6 +99,10 @@ export function verifyEvidence({ evidence, anonymizedLines, originalLines }) {
     const anonymized = anonymizedLines[entry.line - 1] ?? '';
     const candidate = normalizeLine(entry.text);
 
+    // Comments are blanked before the model sees the code, so a line that is
+    // empty after anonymising held only a comment (or nothing). Citing it
+    // means the model did not read it from what it was shown.
+    if (normalizeLine(anonymized).length === 0) return null;
     if (candidate.length === 0) return null;
     if (candidate !== normalizeLine(anonymized) && candidate !== normalizeLine(original)) {
       return null;
@@ -114,6 +114,36 @@ export function verifyEvidence({ evidence, anonymizedLines, originalLines }) {
   }
 
   return mapped;
+}
+
+/**
+ * Timeout guardrail. Race a model call against a deadline that this module
+ * owns, so a client that ignores `timeoutMs` (or never answers) cannot stall
+ * the worker. The call is wrapped in `.then` so a synchronous throw is also
+ * caught, and the original promise gets a no-op handler so that a failure
+ * arriving after the deadline is not an unhandled rejection. A reply that
+ * arrives after the deadline is discarded.
+ *
+ * @template T
+ * @param {() => Promise<T>} start
+ * @param {number} ms
+ * @returns {Promise<T>}
+ */
+function withDeadline(start, ms) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  const call = Promise.resolve().then(start);
+  call.catch(() => {});
+  const deadline = /** @type {Promise<never>} */ (
+    new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const error = /** @type {any} */ (new Error('model call exceeded its deadline'));
+        error.code = 'TIMEOUT';
+        reject(error);
+      }, ms);
+    })
+  );
+  return Promise.race([call, deadline]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -164,21 +194,27 @@ export async function judgeConstraint({
     call,
   });
 
-  if (spentUsd >= costCapUsd) return unsure('cost_cap');
+  // Fail closed: only a spend strictly below the cap may reach the model, so a
+  // cap or a spend that is NaN (every comparison false) can never let a call through.
+  if (!(spentUsd < costCapUsd)) return unsure('cost_cap');
 
   const anonymized = anonymizeCode(sourceCode, { identities });
   const { system, user } = buildPrompt({ statement, constraint, code: anonymized });
 
   let reply;
   try {
-    reply = await callModel({
-      apiKey,
-      model,
-      system,
-      user,
-      responseSchema: VERDICT_RESPONSE_SCHEMA,
+    reply = await withDeadline(
+      () =>
+        callModel({
+          apiKey,
+          model,
+          system,
+          user,
+          responseSchema: VERDICT_RESPONSE_SCHEMA,
+          timeoutMs,
+        }),
       timeoutMs,
-    });
+    );
   } catch (error) {
     const code = /** @type {any} */ (error)?.code;
     return unsure(code === 'TIMEOUT' ? 'timeout' : 'model_error');

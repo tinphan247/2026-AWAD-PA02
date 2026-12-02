@@ -32,6 +32,7 @@
  *   constraints: Constraint[],
  *   createdBy: number,
  *   createdAt: string,
+ *   deadlineAt: string,
  *   publishedAt: string | null,
  * }} Lab
  */

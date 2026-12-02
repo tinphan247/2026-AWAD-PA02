@@ -60,3 +60,23 @@ test('prompt rules: the system prompt names no dev-set problem', () => {
     assert.ok(!system.toLowerCase().includes(name.replace(/-/g, ' ')), name);
   }
 });
+
+test('prompt rules: reading one item at a time into a variable and changing it is in place', () => {
+  assert.match(system, /reads the input one item at a time/);
+  assert.match(system, /the input stream itself is not storage/);
+});
+
+test('prompt code: every line carries its 1-based number, the code text is unchanged', () => {
+  const code = 'int main() {\r\n    int x;\n\n    return 0;\n}\n';
+  const { user } = buildPrompt({
+    statement: 's',
+    constraint: { id: 'C1', text: 't' },
+    code,
+  });
+  const shown = user.slice(user.indexOf('1| '));
+  assert.equal(shown, '1| int main() {\n2|     int x;\n3| \n4|     return 0;\n5| }\n');
+});
+
+test('prompt code: evidence text is the code after "| ", without the number', () => {
+  assert.match(system, /"line" is that number and "text" is the code after "\| "/);
+});

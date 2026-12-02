@@ -128,6 +128,36 @@ thật là **USD 0**.
   `dynamic-array`) tốn khoảng **USD 0.06**. Constraint ban-list do luật cứng
   quyết nên không tốn lời gọi model.
 
+## Chạy thử held-out như máy giảng viên (tiêu chí 2)
+
+Image build từ `main` tại `4c31886` (`docker build -f Dockerfile.checker -t leetkob-checker .`),
+chạy ở máy Windows 11 của Tuệ lúc 20:43 ngày 2026-12-02, với `marking.env` đặt
+ở thư mục gốc repo:
+
+```bash
+docker run --rm --env-file marking.env \
+  -v "$PWD/leetkob-eval:/data:ro" -v "$PWD/runs/out:/out" \
+  leetkob-checker --dataset /data --out /out/predictions.jsonl
+node leetkob-eval/eval.mjs --data leetkob-eval --predictions runs/out/predictions.jsonl
+```
+
+| Lần chạy | Thời gian | Phạt oan | Recall | Unsure | Lời gọi / chi phí |
+|---|---:|---:|---:|---:|---:|
+| Có model (`gemini-3.1-flash-lite`), dev set 102 cặp | 4 phút 5 giây | 0 | 100% (37/37) | 0% (0/102) | 47 / USD 0.017 |
+| `MODEL_OFF=1 --network none`, dev set | 2,7 giây | 0 | 40.5% (15/37) | 46.1% (47 `model_off`) | 0 |
+
+- `eval.mjs` in **PASS** cho lần chạy có model. Đây chỉ là một lần chạy trên dev
+  set: model cho kết quả khác nhau giữa các lần, và held-out thật chưa biết.
+- **Ước lượng cho held-out:** khoảng 5,2 giây mỗi lời gọi (mặc định một lời
+  gọi mới mỗi 4 giây, 6 cặp chạy song song). Với hạn tổng 25 phút trong
+  `bin/check.mjs`, checker gọi được khoảng 290 cặp semantic. Cặp nào chưa kịp
+  thì ghi `unsure` với lý do `deadline`, output vẫn đủ dòng và đúng định dạng.
+- **`marking.env`** chỉ có `GEMINI_API_KEY` và `MODEL_NAME=gemini-3.1-flash-lite`.
+  File nằm trong `.gitignore` (`git check-ignore marking.env`), không nằm trong
+  zip và được gửi riêng cạnh file zip.
+- Đã kiểm `calls.jsonl` của lần chạy này: 47/47 prompt không có comment trong
+  code, không có MSSV hay email, không có key.
+
 ## Human gate (tiêu chí 4)
 
 - **Publish (`POST /ta/labs/:id/publish`):** Theo **FAQ-12**, mỗi lab chỉ Publish

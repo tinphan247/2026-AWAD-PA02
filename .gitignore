@@ -13,3 +13,5 @@ node_modules/
 coverage/
 data/
 *.log
+# Local checker runs (predictions, decisions, call logs with anonymised code)
+runs/

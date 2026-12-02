@@ -140,7 +140,9 @@ With the key in `marking.env` (`GEMINI_API_KEY=...` and
 
 ```bash
 docker build -f Dockerfile.checker -t leetkob-checker .
-docker run --rm --env-file marking.env   -v "$PWD/leetkob-eval:/data:ro" -v "$PWD/runs/out:/out"   leetkob-checker --dataset /data --out /out/predictions.jsonl
+docker run --rm --env-file marking.env \
+  -v "$PWD/leetkob-eval:/data:ro" -v "$PWD/runs/out:/out" \
+  leetkob-checker --dataset /data --out /out/predictions.jsonl
 node leetkob-eval/eval.mjs --data leetkob-eval --predictions runs/out/predictions.jsonl
 ```
 

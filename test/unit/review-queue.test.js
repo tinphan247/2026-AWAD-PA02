@@ -64,7 +64,7 @@ test('selectReviewQueue keeps every non-pass and ceil(10%) of passes', () => {
     ...Array.from({ length: 20 }, (_, index) => verdict(100 + index, 'pass')),
   ];
 
-  const queue = selectReviewQueue(verdicts);
+  const queue = selectReviewQueue(verdicts, { seed: 1 });
   assert.equal(queue.length, 2 + 2, 'two must-review plus ceil(10% of 20) = 2');
   assert.equal(queue.filter((entry) => entry.verdict === 'pass').length, 2);
 });
@@ -73,8 +73,8 @@ test('selectReviewQueue is stable across calls', () => {
   const verdicts = Array.from({ length: 30 }, (_, index) => verdict(index + 1, 'pass'));
 
   assert.deepEqual(
-    selectReviewQueue(verdicts).map((entry) => entry.id),
-    selectReviewQueue([...verdicts].reverse()).map((entry) => entry.id),
+    selectReviewQueue(verdicts, { seed: 1 }).map((entry) => entry.id),
+    selectReviewQueue([...verdicts].reverse(), { seed: 1 }).map((entry) => entry.id),
   );
 });
 

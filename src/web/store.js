@@ -6,7 +6,7 @@
  * replaces later, method for method (Tùng owns the schema).
  */
 
-import { isBanList } from '../domain/labs.js';
+import { isBanList, newSampleSeed } from '../domain/labs.js';
 
 /** @typedef {import('../domain/labs.js').Lab} Lab */
 /** @typedef {import('../domain/labs.js').Constraint} Constraint */
@@ -182,6 +182,7 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
         createdAt: now.toISOString(),
         deadlineAt: effectiveDeadline.toISOString(),
         publishedAt: null,
+        sampleSeed: newSampleSeed(),
       };
 
       nextLabId += 1;

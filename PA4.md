@@ -106,6 +106,28 @@ mạng, Docker hay database; đo ngày 2026-12-02 mất khoảng 56 giây.
   trường hạn nộp UTC+7 và luồng Publish từ PR #31).
 - **Link CI của tag `pa4`:** [CHỜ sau khi merge PR #30 và push tag `pa4`].
 
+### Chi phí một lần CI và một lab (tiêu chí 1)
+
+Tính từ `costUsd` trong `calls.jsonl`, theo giá list của `gemini-3.1-flash-lite`
+(USD 0.25 / 1.50 cho mỗi triệu token input / output,
+[`src/model/cost.js`](src/model/cost.js)). Key hiện dùng free tier, nên hóa đơn
+thật là **USD 0**.
+
+| Đo trên | Lời gọi | Token in / out | Chi phí (giá list) |
+|---|---:|---:|---:|
+| Dev set `leetkob-eval/` (102 cặp, 47 semantic) | 46 | 42 885 / 4 198 | USD 0.0170 |
+| Case riêng `leetkob-eval-extra/` | 21 | 20 057 / 1 902 | USD 0.0079 |
+| **Một lần CI (dev + case riêng)** | 67 | | **≈ USD 0.025** |
+
+- Số liệu lấy từ một lần chạy model thật ở máy local với prompt vòng 2 (#38).
+  Run này chưa được commit. Sẽ thay bằng số của 3 lần chạy CI
+  (`runs/pa4-1..3/`) khi có.
+- **Một lab 80 bài:** trung bình khoảng USD 0.00037 mỗi lời gọi, mỗi constraint
+  semantic của một bài là một lời gọi. Lab có 1 constraint semantic (như
+  `sort-merge`) tốn khoảng 80 × 0.00037 ≈ **USD 0.03**; lab có 2 (như
+  `dynamic-array`) tốn khoảng **USD 0.06**. Constraint ban-list do luật cứng
+  quyết nên không tốn lời gọi model.
+
 ## Human gate (tiêu chí 4)
 
 - **Publish (`POST /ta/labs/:id/publish`):** Theo **FAQ-12**, mỗi lab chỉ Publish
@@ -137,7 +159,28 @@ mạng, Docker hay database; đo ngày 2026-12-02 mất khoảng 56 giây.
 | Publish khi còn bài chưa chấm hoặc mục chưa review | Kiểm tra `status !== 'judged'` và `selectReviewQueue(allVerdicts)` có `taDecision === null` → `409` | [`src/web/routes.js`](src/web/routes.js) |
 | Nộp bài sau hạn hoặc sau Publish | Kiểm tra `now > deadlineAt` → `403` | [`src/web/routes.js`](src/web/routes.js) |
 | Verdict `unsure` / điểm model lọt tới sinh viên | Trước Publish ẩn toàn bộ bảng verdict; sau Publish chỉ render `taDecision` và `totalDeduction()` | [`src/web/routes.js`](src/web/routes.js), [`src/domain/scoring.js`](src/domain/scoring.js) |
-| Lấy mẫu kiểm tra 10% `pass` | `selectReviewQueue()` chọn toàn bộ `violation`/`unsure` + `ceil(10%)` của `pass` *(bản ngẫu nhiên có seed phía server đang chờ PR của Tuệ)* | [`src/domain/review.js`](src/domain/review.js) |
+| Lấy mẫu kiểm tra 10% `pass` | `selectReviewQueue(verdicts, { seed: lab.sampleSeed })` lấy mọi `violation`/`unsure` cộng `ceil(10%)` số `pass`, chọn bằng seed riêng của từng lab do server sinh ra; thiếu seed thì báo lỗi (fail closed) | [`src/domain/review.js`](src/domain/review.js), [`db/migrations/003_lab_sample_seed.sql`](db/migrations/003_lab_sample_seed.sql) |
+
+### Mẫu 10% `pass` có seed phía server (FAQ-10)
+
+- **Seed:** sinh bằng `crypto.randomInt(0, 2^31)` khi tạo lab
+  (`newSampleSeed()` trong [`src/domain/labs.js`](src/domain/labs.js)) và lưu ở
+  cột `labs.sample_seed` (migration 003). Migration này cũng gán seed ngẫu
+  nhiên cho các lab cũ. Không form hay API nào nhận seed từ client, và không
+  trang nào hiển thị seed, nên sinh viên không biết bài nào bị lấy mẫu (FAQ-08).
+- **Cách chọn:** mỗi `pass` được xếp hạng theo `sha256("<seed>:<verdict id>")`,
+  rồi lấy `ceil(10%)` cặp đầu. Cùng seed thì luôn ra cùng mẫu, nên mẫu không
+  đổi giữa các request và kiểm tra lại được. Đổi seed thì đổi mẫu.
+- **Khi nào mẫu ổn định:** mẫu được tính trên mọi verdict hiện có của lab. Trước
+  hạn nộp, mỗi bài nộp mới làm đổi số `pass`, nên mẫu có thể đổi theo. Publish
+  chỉ mở sau hạn và khi mọi bài đã chấm xong (FAQ-12), nên từ lúc có thể Publish
+  thì mẫu đã cố định, và Publish kiểm tra đúng tập mẫu mà TA thấy.
+- **Test (offline):** [`test/unit/review-sample.test.js`](test/unit/review-sample.test.js):
+  làm tròn lên (11→2, 10→1, 1→1, 0→0), mọi `violation`/`unsure` luôn có trong
+  hàng chờ với mọi seed, cùng seed thì cùng mẫu, 50 seed cho ít nhất 2 mẫu khác
+  nhau, đảo thứ tự đầu vào không đổi mẫu, thiếu seed thì báo lỗi.
+  [`test/web/lab-sample-seed.test.js`](test/web/lab-sample-seed.test.js): cả
+  store in-memory và store Postgres đều sinh và đọc lại đúng seed của từng lab.
 
 ### Cách thử một lần Publish thành công (dành cho giảng viên)
 

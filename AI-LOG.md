@@ -1205,3 +1205,48 @@
   mark without a TA. Step 2.4 (a rerun after Tùng's guardrails merge, on the
   commit that will be tagged) is still to do.
 - Evidence: [PR #38](https://github.com/tinphan247/2026-AWAD-PA02/pull/38).
+
+## 2026-12-02 — Tuệ — Claude Code (Claude Opus 5.5): PA#4 seeded 10% pass sample
+
+- Task: step 3 of Tuệ's part of `PA4_PLAN.md` (criterion 4): the 10% pass
+  sample must be random on the server and seeded (FAQ-10), not a fixed hash of
+  the verdict id. Also the cost of one CI run and one lab for `PA4.md`.
+- Tool/model: Claude Code, Claude Opus 5.5. No test calls a model; the real
+  model was not called in this work.
+- Prompts (Tuệ's own words, in order): "Làm ngay mẫu 10% trên nhánh riêng.
+  dựa vào @phase có sẵn", "nếu chọn yêu cầu 1 thì tôi cần yêu cầu tín những
+  gì", "việc này nhờ tùng tạo đc k", "đang chờ kết quả từ tín, đang chờ kết
+  quả từ PR39, 40 nên là hãy làm những thứ có thể trong phase còn lại".
+- Order: the branch sits on Tín's migration 003 (#41, `labs.sample_seed`). The
+  sample tests came first and were red (`20ab178`), then the store tests, also
+  red (`83b3c2a`), then the code that makes both green.
+- Changed: `selectReviewQueue(verdicts, { seed })` ranks each pass by
+  `sha256("<seed>:<id>")` and takes `ceil(10%)`. Without an integer seed it
+  throws instead of falling back to the old hash. Both stores give a new lab a
+  seed from `crypto.randomInt(0, 2^31)` and read `sample_seed` back; the two
+  calls in `routes.js` (review page and Publish) pass `lab.sampleSeed`.
+- Changed: `test/unit/review-queue.test.js` only gains the new `{ seed: 1 }`
+  argument in its two calls; no assertion changed.
+- Changed: `PA4.md` gets the seeded-sample section, the sample row of "Where
+  we stop it", and the cost of one CI run (about USD 0.025 at list price, 67
+  calls) and one 80-submission lab (about USD 0.03 per semantic constraint),
+  from a local real-model run of the round 2 prompt.
+- Rejected: the seed from an environment variable (`REVIEW_SAMPLE_SEED`), the
+  fallback in `phase3_step.md`. It is one seed for the whole deployment, not
+  one per lab; Tín's migration made the per-lab seed possible.
+- Rejected (by the assistant): writing the migration on this branch. The
+  schema is Tín's and `AGENTS.md` asks before a schema change; Tín opened #41
+  for it, so this branch builds on that instead.
+- Found while reading CI artifacts: in the two downloaded `eval` runs of #40,
+  45 and 44 of 47 model calls ended `model_error` (recall 43.2%, unsure about
+  44%, 0 wrongful). That is the CI key's rate limit, which #40 (`fedbbfa`,
+  6 s spacing) addresses; nothing here changes it. Also,
+  `test/queue/exactly-once.test.js` lists the applied migrations and still
+  expects only 001 and 002, so #41 fails `ci` until 003 is added to that list.
+- Verified: `lint`, `format:check` and `typecheck` pass; the sample, queue,
+  store, flow, human gate and Postgres store tests pass (29 of 29). The full
+  `npm test` has one failure, the migration list test above, which comes from
+  #41 and not from this branch.
+- Not verified: no deploy, so the seed is not yet checked on Neon; the
+  `Dockerfile.checker` held-out trial (step 5.2) is still to do, because
+  Docker was not running on this machine.

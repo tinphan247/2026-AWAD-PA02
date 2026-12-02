@@ -163,8 +163,10 @@ dev set (102 cặp):
 `2c356ca`, mỗi container một key. Không lần nào chạy xong: API trả 503 ("This
 model is currently experiencing high demand") cho 2 key và 429 (hết quota) cho
 key thứ 3, nên sau 7 phút chỉ có 0 đến 3 lời gọi thành công mỗi lần. 4 lần
-chạy ở bảng trên nằm trên các commit khác nhau, nhưng giữa các commit này
-`src/model/prompt.js` và logic checker không đổi.
+chạy ở bảng trên nằm trên các commit khác nhau. Giữa 3 commit CI và `main`,
+`src/model/`, `src/checker/` và `bin/` không đổi. Commit `4c31886` chỉ khác ở
+số lần thử lại khi lỗi (3 thay vì 6) và dòng log lỗi; prompt và cách chấm như
+nhau.
 
 ## Chạy thử held-out như máy giảng viên (tiêu chí 2)
 

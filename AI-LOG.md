@@ -1176,10 +1176,34 @@
 - Verified: `lint`, `format:check`, `typecheck` and `npm test` pass (356 pass,
   12 skipped for Docker, 0 fail). `MODEL_OFF=1` on `leetkob-eval-extra`: the
   hard rule decides both `bracket-check` C1 violations on the labelled line.
-- Not verified: the own cases have not been run with the real model, because
-  the CI `eval` job runs only the dev set. Round 2 is one run of a
-  non-deterministic model; step 2.4 (a rerun after Tùng's guardrails merge, on
-  the commit that will be tagged) is still to do.
+- Follow-up prompts (Tuệ, after Tùng's review of `85fd065` asked to measure
+  the own cases by hand): "theo review của PR 38 tôi có thể sửa ngay bây h
+  được không", "APi được tích hợp trên github và sẽ được dùng khi chạy CI",
+  "i have store the api key in .env file use api and test". The assistant ran
+  `node --env-file=.env bin/check.mjs ...` on Tuệ's machine; the key was not
+  printed, and `runs/` was not committed.
+- Own cases, real model, local, round 2 prompt (two runs): 1 wrongful
+  deduction both times, `bracket-check/s05` C2. The model cites line 12,
+  `if (cap >= (1 << 20)) delete[] st;`, which is about releasing memory (C3);
+  C2 only asks for an own stack that grows. Recall 100% (13/13) and 92.3%
+  (12/13; the miss was a network `timeout`, not a model answer). The label
+  stays `pass`: it follows the constraint text, and changing it to make the
+  check pass is forbidden.
+- Round 3, tried and rejected (not committed): rule 1 gained "check that every
+  cited line breaks what this constraint's own text asks for", with releasing
+  memory as the example. Local run: the own-case wrongful deduction stayed, and
+  the dev set got one back (`dynamic-array/s04` C3, citing `vector<int> a;`).
+  The same day the round 2 prompt gave 0 wrongful deductions on the dev set
+  locally too (recall 100%, one `timeout`), so the regression came from round
+  3, not from noise (the model runs at temperature 0). Following the plan
+  ("after 3 rounds keep the version with 0 wrongful deductions"), round 2 is
+  kept.
+- Not verified: the own-case wrongful deduction (`bracket-check/s05` C2) is
+  not fixed; it is a known limit of the round 2 prompt, a deduction for another
+  constraint's fault when that fault sits inside the code the constraint is
+  about. The TA review queue still sees it, since no model verdict reaches a
+  mark without a TA. Step 2.4 (a rerun after Tùng's guardrails merge, on the
+  commit that will be tagged) is still to do.
 - Evidence: [PR #38](https://github.com/tinphan247/2026-AWAD-PA02/pull/38).
 
 ## 2026-12-02 — Tuệ — Claude Code (Claude Sonnet 5.5): PR #40 eval gate failed on API errors

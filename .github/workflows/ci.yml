@@ -110,9 +110,15 @@ jobs:
           fi
 
       # The model name comes from bin/check.mjs only (one place to configure).
+      # A call start every 6 s (10 a minute) instead of the 4 s default (15 a
+      # minute, exactly the free-tier limit), so the retries of a 429 or 503 do
+      # not push the run over it. About 10 minutes per run, inside the 30 min
+      # job limit. The spacing holds inside one run only: two eval runs at the
+      # same time still share the limit.
       - name: Run checker (dev set)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODEL_MIN_INTERVAL_MS: '6000'
         run: node bin/check.mjs --dataset leetkob-eval --out runs/ci/dev/predictions.jsonl
 
       - name: Evaluate predictions (dev set, gate)
@@ -124,18 +130,20 @@ jobs:
 
       # Own cases are reported, not gated, for now: bracket-check/s05 C2 is a
       # known wrongful deduction of the current prompt (AI-LOG, PA#4 phase 2).
-      # They still run when the dev-set gate fails (always()), but only with a
-      # key: a fork PR, a missing key or a bad SHA-256 skips them instead of
-      # running them with the model off.
+      # They run only on workflow_dispatch, which saves about a third of the
+      # model calls on every PR and push. They still run when the dev-set gate
+      # fails (always()), but only with a key: a missing key or a bad SHA-256
+      # skips them instead of running them with the model off.
       - name: Run checker (own cases, report only)
-        if: always() && steps.require_key.outcome == 'success'
+        if: always() && github.event_name == 'workflow_dispatch' && steps.require_key.outcome == 'success'
         continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODEL_MIN_INTERVAL_MS: '6000'
         run: node bin/check.mjs --dataset leetkob-eval-extra --out runs/ci/extra/predictions.jsonl
 
       - name: Evaluate predictions (own cases, report only)
-        if: always() && steps.require_key.outcome == 'success'
+        if: always() && github.event_name == 'workflow_dispatch' && steps.require_key.outcome == 'success'
         continue-on-error: true
         shell: bash
         run: >-

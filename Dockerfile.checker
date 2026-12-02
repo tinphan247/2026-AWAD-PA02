@@ -4,6 +4,9 @@
 #   docker run --rm --network none --memory 1g --pids-limit 256 \
 #     -v "$PWD/leetkob-eval:/data:ro" -v "$PWD/runs/out:/out" \
 #     -e MODEL_OFF=1 leetkob-checker --dataset /data --out /out/predictions.jsonl
+# With the model (PA#4 held-out run), the key and MODEL_NAME come from
+# marking.env and the container needs the network:
+#   docker run --rm --env-file marking.env #     -v "$PWD/leetkob-eval:/data:ro" -v "$PWD/runs/out:/out" #     leetkob-checker --dataset /data --out /out/predictions.jsonl
 
 FROM node:24-alpine
 WORKDIR /app

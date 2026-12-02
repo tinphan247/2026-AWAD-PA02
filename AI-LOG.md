@@ -1241,12 +1241,11 @@
   45 and 44 of 47 model calls ended `model_error` (recall 43.2%, unsure about
   44%, 0 wrongful). That is the CI key's rate limit, which #40 (`fedbbfa`,
   6 s spacing) addresses; nothing here changes it. Also,
-  `test/queue/exactly-once.test.js` lists the applied migrations and still
-  expects only 001 and 002, so #41 fails `ci` until 003 is added to that list.
-- Verified: `lint`, `format:check` and `typecheck` pass; the sample, queue,
-  store, flow, human gate and Postgres store tests pass (29 of 29). The full
-  `npm test` has one failure, the migration list test above, which comes from
-  #41 and not from this branch.
+  `test/queue/exactly-once.test.js` listed only migrations 001 and 002, so #41
+  failed `ci`; Tín added 003 to that list (`bbe6895`) and this branch was
+  rebased onto it.
+- Verified: `lint`, `format:check`, `typecheck` and `npm test` pass after the
+  rebase onto `bbe6895`.
 - Not verified: no deploy, so the seed is not yet checked on Neon; the
   `Dockerfile.checker` held-out trial (step 5.2) is still to do, because
   Docker was not running on this machine.

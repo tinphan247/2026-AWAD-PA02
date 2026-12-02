@@ -44,6 +44,7 @@ function toLab(row) {
     constraints: [],
     createdBy: Number(row.created_by),
     createdAt: new Date(row.created_at).toISOString(),
+    deadlineAt: new Date(row.deadline_at).toISOString(),
     publishedAt: row.published_at === null ? null : new Date(row.published_at).toISOString(),
   };
 }
@@ -184,7 +185,7 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      */
     async listLabs(classId) {
       const { rows } = await db.query(
-        'SELECT id, class_id, title, statement, tests_json, created_by, created_at, published_at FROM labs ORDER BY id DESC',
+        'SELECT id, class_id, title, statement, tests_json, created_by, created_at, deadline_at, published_at FROM labs ORDER BY id DESC',
       );
       const labs = rows
         .filter((row) => classId === null || Number(row.class_id) === classId)
@@ -201,7 +202,7 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      */
     async findLab(id) {
       const { rows } = await db.query(
-        'SELECT id, class_id, title, statement, tests_json, created_by, created_at, published_at FROM labs WHERE id = $1',
+        'SELECT id, class_id, title, statement, tests_json, created_by, created_at, deadline_at, published_at FROM labs WHERE id = $1',
         [id],
       );
       const row = rows[0];
@@ -220,17 +221,25 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      *   constraints: Array<{ text: string, deduction: number }>,
      *   createdBy: number,
      *   now: Date,
+     *   deadlineAt?: Date,
      * }} input
      * @returns {Promise<Lab>}
      */
-    async createLab({ classId, title, statement, tests, constraints, createdBy, now }) {
-      void now;
+    async createLab({ classId, title, statement, tests, constraints, createdBy, now, deadlineAt }) {
+      const effectiveDeadline = deadlineAt ?? new Date(now.getTime() + 24 * 60 * 60 * 1000);
       return db.transaction(async (tx) => {
         const { rows } = await tx.query(
           `INSERT INTO labs (class_id, title, statement, tests_json, created_by, deadline_at)
-           VALUES ($1, $2, $3, $4, $5, now() + interval '1 day')
-            RETURNING id, class_id, title, statement, tests_json, created_by, created_at, published_at`,
-          [classId, title, statement, JSON.stringify(tests), createdBy],
+           VALUES ($1, $2, $3, $4, $5, $6)
+            RETURNING id, class_id, title, statement, tests_json, created_by, created_at, deadline_at, published_at`,
+          [
+            classId,
+            title,
+            statement,
+            JSON.stringify(tests),
+            createdBy,
+            effectiveDeadline.toISOString(),
+          ],
         );
         const lab = toLab(rows[0]);
         for (const [index, constraint] of constraints.entries()) {
@@ -254,6 +263,19 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
         }
         return lab;
       });
+    },
+
+    /**
+     * @param {number} id
+     * @param {string} publishedAt
+     * @returns {Promise<Lab | null>}
+     */
+    async publishLab(id, publishedAt) {
+      await db.query('UPDATE labs SET published_at = COALESCE(published_at, $2) WHERE id = $1', [
+        id,
+        publishedAt,
+      ]);
+      return this.findLab(id);
     },
 
     /**

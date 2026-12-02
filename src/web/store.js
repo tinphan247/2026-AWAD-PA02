@@ -151,10 +151,11 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
      *   constraints: ConstraintInput[],
      *   createdBy: number,
      *   now: Date,
+     *   deadlineAt?: Date,
      * }} input
      * @returns {Lab}
      */
-    createLab({ classId, title, statement, tests, constraints, createdBy, now }) {
+    createLab({ classId, title, statement, tests, constraints, createdBy, now, deadlineAt }) {
       /** @type {Constraint[]} */
       const storedConstraints = constraints.map((constraint) => {
         const id = nextConstraintId;
@@ -167,6 +168,8 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
         };
       });
 
+      const effectiveDeadline = deadlineAt ?? new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
       /** @type {Lab} */
       const lab = {
         id: nextLabId,
@@ -177,11 +180,26 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
         constraints: storedConstraints,
         createdBy,
         createdAt: now.toISOString(),
+        deadlineAt: effectiveDeadline.toISOString(),
         publishedAt: null,
       };
 
       nextLabId += 1;
       labs.set(lab.id, lab);
+      return lab;
+    },
+
+    /**
+     * @param {number} id
+     * @param {string} publishedAt
+     * @returns {Lab | null}
+     */
+    publishLab(id, publishedAt) {
+      const lab = labs.get(id) ?? null;
+      if (lab === null) return null;
+      if (lab.publishedAt === null) {
+        lab.publishedAt = publishedAt;
+      }
       return lab;
     },
 

@@ -98,13 +98,32 @@ mạng, Docker hay database; đo ngày 2026-12-02 mất khoảng 56 giây.
   GitHub đánh dấu job bị skip bởi điều kiện là "Success" nên bản thân required
   check không tự chặn được PR từ fork; lớp bảo vệ thực tế là **review của code
   owner** kết hợp với việc code owner chạy `eval` cục bộ trước khi merge.
+- **Model host (held-out run phải tới được):** `generativelanguage.googleapis.com` (`src/model/gemini.js`); model `gemini-3.1-flash-lite`.
 - **Model & nơi chạy:** `gemini-3.1-flash-lite` (Google AI Studio, free tier).
   Web chạy trên **Render** (<https://two026-awad-pa02.onrender.com/>), worker chạy
   trong **Docker** trên **Azure VM** (`leetkob-worker`, Japan East), database là
   **Neon Postgres**.
-- **Giờ deploy bản PA#4:** đã kiểm tra live lúc **14:35 ngày 2026-12-02** (đã có
-  trường hạn nộp UTC+7 và luồng Publish từ PR #31).
-- **Link CI của tag `pa4`:** [CHỜ sau khi merge PR #30 và push tag `pa4`].
+- **Giờ deploy bản PA#4:** [CHỜ: kiểm tra live sau khi Render redeploy commit mới nhất].
+- **Link CI của tag `pa4`:** [CHỜ: điền URL run trên tag `pa4` sau khi push tag].
+
+### Gate đỏ rồi bị chặn (bằng chứng)
+
+- **PR bị chặn:** [PR #44](https://github.com/tinphan247/2026-AWAD-PA02/pull/44) (nhánh `tue/gate-red`), commit `2c99740` đổi `MODEL_NAME` mặc định sang `gemini-2.5-flash`. Model này đã ngừng phục vụ, nên mọi cặp semantic trả về HTTP 404 và thành `unsure`; run [46898816367](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46898816367) đỏ ở job `eval` và required check `eval` chặn PR (`mergeable_state: blocked`). PR không được merge.
+- **Commit sửa:** `3428fad` khôi phục `gemini-3.1-flash-lite`. Run trên nhánh sau khi merge main vào (`6b007b2`), gồm cả commit sửa: [run 46899973603](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46899973603), job `eval` xanh, `ci` và `sandbox` xanh. Run ngay trên `3428fad` bị huỷ do trùng concurrency, không tính là kết quả.
+- **Lưu ý:** đây là thử nghiệm có chủ đích để chứng minh gate, không phải lỗi phát sinh tự nhiên.
+
+### Ba lần chạy lặp (dev set)
+
+Số liệu của các lần đã chạy trên cùng commit (không gộp các lần khác commit):
+
+| Commit | Lần | Recall | Unsure | Ghi chú |
+|---|---|---:|---:|---|
+| `fedbbfa` (PR #40) | 1 | 43,2% (16/37) | 43,1% | 44 `model_error` |
+| `fedbbfa` (PR #40) | 2 | 89,2% (33/37) | 3,9% | 4 cặp vi phạm thành `unsure` do `model_error`; 40 cặp đổi verdict so với lần 1 |
+| `07c7b61` (PR #39) | 1 | 54,1% (20/37) | 29,4% | 30 `model_error` |
+| `07c7b61` (PR #39) | 3 | 94,6% (35/37) | 2,0% | 2 `model_error`; lần 2 bị huỷ, không tính |
+
+Wrongful deduction = 0 trong mọi lần chạy hoàn chỉnh. Chúng tôi **chưa có đủ ba lần hoàn chỉnh trên một commit**; lần thứ ba trên commit của tag là [CHỜ, nếu kịp]. Nguyên nhân biến động được cho là do `model_error` (HTTP 429/503 từ model free-tier, đã thấy trong log); chúng tôi chưa xác minh đầy đủ vì log cũ không ghi mã lỗi. Các lần chạy trùng nhau dùng chung key nên làm tăng lỗi.
 
 ### Chi phí một lần CI và một lab (tiêu chí 1)
 

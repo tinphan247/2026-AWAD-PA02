@@ -1285,3 +1285,45 @@
 - Not verified: the new default has not been run in CI yet; a run is still
   one sample of a non-deterministic, rate-limited service. Concurrent eval
   runs on the same key still share the quota.
+
+## 2026-12-02 — Tuệ — Claude Code (Claude Opus 5.5): PA#4 held-out trial and self-assessment
+
+- Task: steps 5.1, 5.2 and 5.5 of Tuệ's part of `PA4_PLAN.md` (criterion 2):
+  run `Dockerfile.checker` the way the marker will, with `marking.env`, and
+  fill Tuệ's rows of `SELF_ASSESSMENT_REPORT.md`.
+- Tool/model: Claude Code, Claude Opus 5.5. The real model ran once, inside
+  the checker container, with the key from `marking.env`. Tuệ wrote the file;
+  the assistant checked only the variable names and the line format, never
+  the key.
+- Prompts (Tuệ's own words, in order): "hiện đang chờ kết quả của PR 41 và 42
+  có thể làm tiếp docker.checker không ?", "ok đã tạo marking.env", "push
+  đi", "review lại việc tôi còn gì nữa không dựa vào @phase và lịch sử chat",
+  "làm mục 5 và 7 đi".
+- Changed: `PA4.md` gets the trial (commit `e5e04e6`): the image built from
+  `main` `4c31886`, model on: 102 predictions in 4 min 5 s, 0 wrongful
+  deductions, recall 100% (37/37), unsure 0%, 47 calls, USD 0.017; model off
+  with `--network none`: 2.7 s, 47 `model_off`. About 5.2 s per call, so the
+  25 min budget covers about 290 semantic pairs.
+- Changed: `SELF_ASSESSMENT_REPORT.md` criterion 2 is 16/20, written as
+  inferred from the dev set, with the three passing runs as evidence; the
+  criterion 4 evidence names the seeded sample (#41, #42). Two items Tuệ did
+  not do are listed under "What we did not manage".
+- Rejected (by the assistant): claiming 20/20 for criterion 2. Three dev-set
+  runs pass, but our own cases still have one wrongful deduction
+  (`bracket-check/s05` C2) and one wrongful deduction fails the held-out
+  threshold; a claim more than 10 above the real mark is penalised.
+- Rejected (by the assistant): running the trial at the same time as the
+  `eval` jobs of #40 and #42 with the CI key; the two downloaded CI runs of
+  #40 had 45 of 47 calls fail with `model_error`, so a separate grading key
+  was asked for.
+- Found: another session was working in the same folder and switched its
+  branch between two commands; an assistant `git stash` briefly took that
+  session's uncommitted work. It was restored at once, and nothing was lost
+  (the same change was already committed as `f060a4c`). After that the
+  assistant worked only in separate git worktrees.
+- Verified: the 47 prompts in the trial's `calls.jsonl` have no comment in
+  the code, no student number or email, and no key. `git check-ignore
+  marking.env` prints the file name.
+- Not verified: the held-out set itself, and the trial on the marker's
+  machine; `runs/pa4-1..3/` (three CI runs on the tagged commit) are still to
+  do.

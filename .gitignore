@@ -13,3 +13,6 @@ node_modules/
 coverage/
 data/
 *.log
+# Local checker runs; the committed evidence runs are runs/pa*/ (PA#3, PA#4)
+runs/*
+!runs/pa*/

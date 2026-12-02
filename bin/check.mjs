@@ -54,7 +54,7 @@ if (!datasetArg || !outArg) {
 const dataset = resolve(datasetArg);
 const out = resolve(outArg);
 const apiKey = process.env.GEMINI_API_KEY ?? process.env.MODEL_API_KEY ?? '';
-const model = process.env.MODEL_NAME || 'gemini-3.1-flash-lite';
+const model = process.env.MODEL_NAME || 'gemini-2.5-flash';
 const modelWanted = process.env.MODEL_OFF !== '1' && apiKey !== '';
 
 /**

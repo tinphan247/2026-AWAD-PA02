@@ -9,6 +9,8 @@
  * to choose between a hard rule and the model.
  */
 
+import { randomInt } from 'node:crypto';
+
 /** @typedef {'ban_list' | 'semantic'} ConstraintKind */
 
 /**
@@ -34,10 +36,22 @@
  *   createdAt: string,
  *   deadlineAt: string,
  *   publishedAt: string | null,
+ *   sampleSeed: number,
  * }} Lab
  */
 
 /** @typedef {{ text: string, deduction: number }} ConstraintInput */
+
+/**
+ * A fresh seed for a lab's 10% pass review sample (FAQ-10, PA#4 criterion 4).
+ * Generated on the server when the lab is created; a client never sends it and
+ * no page shows it, so a student cannot predict which pass is sampled.
+ *
+ * @returns {number} an integer in [0, 2^31)
+ */
+export function newSampleSeed() {
+  return randomInt(0, 2 ** 31);
+}
 
 /**
  * Decide whether a constraint text is a ban list (FAQ: starts with "Do not use"

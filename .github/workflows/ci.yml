@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
     tags: ['pa2', 'pa3', 'pa4']
+  # PA#4 criterion 1: rerun the eval gate on the same commit (three runs).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -70,14 +72,16 @@ jobs:
       - name: Attack tests
         run: npm run test:sandbox
 
-  # PA#4 criterion 1: run the real-model checker on every same-repo PR and on
-  # pushes to main / pa4. Fork PRs do not receive repository secrets; they must
-  # be reviewed by a code owner and tested locally before merge.
+  # PA#4 criterion 1: run the real-model checker on every PR and on pushes to
+  # main / pa4. There is no `if:` that skips fork PRs: a skipped required check
+  # counts as passed. A fork PR gets no secrets, so the key check below fails
+  # and the PR is blocked; a code owner pushes the branch to this repository and
+  # reopens the PR to evaluate it. `pull_request_target` is not used, because it
+  # would run fork code with the secret.
   eval:
     name: eval
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
 
     steps:
       - name: Checkout
@@ -100,15 +104,47 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then
-            echo "GEMINI_API_KEY secret is missing" >&2
+            echo "GEMINI_API_KEY secret is missing (a fork PR gets no secrets; see the comment on this job)" >&2
             exit 1
           fi
 
-      - name: Run checker
+      # The model name comes from bin/check.mjs only (one place to configure).
+      - name: Run checker (dev set)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          MODEL_NAME: ${{ vars.MODEL_NAME || 'gemini-3.1-flash-lite' }}
-        run: node bin/check.mjs --dataset leetkob-eval --out /tmp/pa4-ci-predictions.jsonl
+        run: node bin/check.mjs --dataset leetkob-eval --out runs/ci/dev/predictions.jsonl
 
-      - name: Evaluate predictions
-        run: node leetkob-eval/eval.mjs --data leetkob-eval --predictions /tmp/pa4-ci-predictions.jsonl --json /tmp/pa4-ci-summary.json
+      - name: Evaluate predictions (dev set, gate)
+        shell: bash
+        run: >-
+          node leetkob-eval/eval.mjs --data leetkob-eval
+          --predictions runs/ci/dev/predictions.jsonl --json runs/ci/dev/summary.json
+          | tee runs/ci/dev/eval-report.txt
+
+      # Own cases are reported, not gated, for now: bracket-check/s05 C2 is a
+      # known wrongful deduction of the current prompt (AI-LOG, PA#4 phase 2).
+      - name: Run checker (own cases, report only)
+        if: always()
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node bin/check.mjs --dataset leetkob-eval-extra --out runs/ci/extra/predictions.jsonl
+
+      - name: Evaluate predictions (own cases, report only)
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: >-
+          node leetkob-eval/eval.mjs --data leetkob-eval-extra
+          --predictions runs/ci/extra/predictions.jsonl --json runs/ci/extra/summary.json
+          | tee runs/ci/extra/eval-report.txt
+
+      # Predictions, decisions, call log (anonymised prompts, token counts and
+      # cost) and reports, for the three runs and the cost per CI run.
+      - name: Upload eval output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-${{ github.sha }}-${{ github.run_attempt }}
+          path: runs/ci/
+          if-no-files-found: warn

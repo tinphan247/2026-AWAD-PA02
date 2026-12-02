@@ -20,6 +20,7 @@
 
 import { pairTestFiles, parseConstraintLines } from '../domain/labs.js';
 import { parseEvidenceLines, selectReviewQueue, validateDecision } from '../domain/review.js';
+import { totalDeduction } from '../domain/scoring.js';
 import { summarizeLabCost } from '../model/cost.js';
 import { clearCookie, parseCookies, readForm, serializeCookie, SESSION_COOKIE } from './form.js';
 import { escapeHtml, layout, redirect, sendError, sendHtml } from './html.js';
@@ -56,6 +57,24 @@ function idFrom(path, pattern) {
 function basename(filename) {
   const parts = filename.split(/[\\/]/);
   return parts[parts.length - 1] ?? filename;
+}
+
+/**
+ * Parse a lab deadline from the form. `<input type="datetime-local">` sends a
+ * wall-clock string without a timezone offset, which we interpret as Vietnam
+ * time (+07:00) rather than the server's local/UTC zone.
+ *
+ * @param {string} raw
+ * @returns {Date | undefined | null} `undefined` when empty, `null` when invalid
+ */
+function parseLabDeadline(raw) {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return undefined;
+  const withZone = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(trimmed)
+    ? `${trimmed}+07:00`
+    : trimmed;
+  const parsed = new Date(withZone);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 /**
@@ -149,7 +168,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         <textarea id="constraints" name="constraints" required
           placeholder="Do not call \`std::sort\`. | 5&#10;Dùng thuật toán ổn định. | 3"></textarea>
 
-        <label for="deadline">Hạn nộp (tùy chọn, mặc định +24 giờ)</label>
+        <label for="deadline">Hạn nộp (giờ Việt Nam UTC+7, tùy chọn, mặc định +24 giờ)</label>
         <input id="deadline" type="datetime-local" name="deadline">
 
         <label for="tests">Test — chọn nhiều file <code>NN.in</code> và <code>NN.out</code> cùng lúc</label>
@@ -385,21 +404,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           </tbody></table>`;
 
     const submissionVerdicts = await store.listVerdictsForSubmission(submission.id);
-    const violatedIds = new Set(
-      submissionVerdicts
-        .filter((verdict) => verdict.taDecision === 'violation')
-        .map((verdict) => verdict.constraintId),
-    );
-    let totalDeducted = 0;
-    for (const constraint of lab.constraints) {
-      if (
-        violatedIds.has(constraint.id) &&
-        Number.isFinite(constraint.deduction) &&
-        constraint.deduction > 0
-      ) {
-        totalDeducted += constraint.deduction;
-      }
-    }
+    const totalDeducted = totalDeduction(submissionVerdicts, lab.constraints);
     const constraintScore = Math.max(0, 10 - totalDeducted);
 
     const verdicts =
@@ -570,14 +575,10 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         }
 
         const now = clock.now();
-        const deadlineRaw = (form.fields.deadline ?? '').trim();
-        let deadlineAt;
-        if (deadlineRaw.length > 0) {
-          deadlineAt = new Date(deadlineRaw);
-          if (Number.isNaN(deadlineAt.getTime())) {
-            sendError(res, 400, 'Hạn nộp không hợp lệ.', { user });
-            return true;
-          }
+        const deadlineAt = parseLabDeadline(form.fields.deadline ?? '');
+        if (deadlineAt === null) {
+          sendError(res, 400, 'Hạn nộp không hợp lệ.', { user });
+          return true;
         }
 
         const lab = await store.createLab({

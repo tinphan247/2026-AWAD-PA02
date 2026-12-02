@@ -4,9 +4,7 @@ import { createServer } from 'node:http';
 
 import { createApp } from '../../src/app.js';
 
-/**
- * @param {Date} initial
- */
+/** @param {Date} initial */
 function controllableClock(initial) {
   let current = new Date(initial.getTime());
   return {
@@ -18,9 +16,7 @@ function controllableClock(initial) {
   };
 }
 
-/**
- * @param {ReturnType<typeof createApp>} app
- */
+/** @param {ReturnType<typeof createApp>} app */
 async function start(app) {
   const server = createServer(app.handler);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
@@ -84,15 +80,15 @@ function multipart(fields, files) {
 /**
  * @param {string} base
  * @param {string} taCookie
- * @param {string} deadlineIso
+ * @param {string} deadline
  */
-async function createLabWithDeadline(base, taCookie, deadlineIso) {
+async function createLabWithDeadline(base, taCookie, deadline) {
   const payload = multipart(
     {
       title: 'Human gate lab',
       statement: 'Sort array.',
       constraints: 'Do not call `std::sort`. | 5\nUse O(n) space. | 3',
-      deadline: deadlineIso,
+      deadline,
     },
     [
       { name: 'tests', filename: '01.in', content: '1\n' },
@@ -111,7 +107,50 @@ async function createLabWithDeadline(base, taCookie, deadlineIso) {
   return Number(match[1]);
 }
 
-test('human gate: deadline blocks late submissions and Publish enforces roles, deadline, and review queue', async () => {
+/**
+ * @param {string} base
+ * @param {string} studentCookie
+ * @param {number} labId
+ * @param {string} sourceCode
+ */
+async function submitSolution(base, studentCookie, labId, sourceCode) {
+  const res = await fetch(`${base}/student/labs/${labId}/submit`, {
+    method: 'POST',
+    headers: { cookie: studentCookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ sourceCode }).toString(),
+    redirect: 'manual',
+  });
+  return res;
+}
+
+test('human gate: datetime-local without timezone is stored as Vietnam time (+07:00) and blocks late submissions', async () => {
+  // 18:00 VN = 11:00Z; deadline 18:05 VN = 11:05Z
+  const clock = controllableClock(new Date('2026-12-01T11:00:00Z'));
+  const app = createApp({ clock });
+  const srv = await start(app);
+
+  try {
+    const ta1 = await login(srv.base, 'ta1-token');
+    const sv1 = await login(srv.base, 'sv1-token');
+    const labId = await createLabWithDeadline(srv.base, ta1, '2026-12-01T18:05');
+
+    const lab = await app.testing.webStore.findLab(labId);
+    assert.equal(lab?.deadlineAt, '2026-12-01T11:05:00.000Z');
+
+    // Before 18:05 VN -> accepted
+    const onTime = await submitSolution(srv.base, sv1, labId, 'int main() { return 0; }');
+    assert.equal(onTime.status, 303);
+
+    // Advance 6 minutes -> 18:06 VN (past deadline) -> rejected 403
+    clock.advanceBy(6 * 60 * 1000);
+    const late = await submitSolution(srv.base, sv1, labId, 'int main() { return 1; }');
+    assert.equal(late.status, 403);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('human gate: Publish rejects student (403) and other-class TA (403), and allows right-class TA (303)', async () => {
   const clock = controllableClock(new Date('2026-12-01T10:00:00Z'));
   const app = createApp({ clock });
   const srv = await start(app);
@@ -120,62 +159,63 @@ test('human gate: deadline blocks late submissions and Publish enforces roles, d
     const ta1 = await login(srv.base, 'ta1-token');
     const ta2 = await login(srv.base, 'ta2-token');
     const sv1 = await login(srv.base, 'sv1-token');
-
     const labId = await createLabWithDeadline(srv.base, ta1, '2026-12-01T11:00:00Z');
 
-    // Submit before deadline -> 303
-    const subRes = await fetch(`${srv.base}/student/labs/${labId}/submit`, {
-      method: 'POST',
-      headers: { cookie: sv1, 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ sourceCode: 'int main() { return 0; }' }).toString(),
-      redirect: 'manual',
-    });
-    assert.equal(subRes.status, 303);
-    const subId = Number(
-      /\/student\/submissions\/(\d+)/.exec(subRes.headers.get('location') ?? '')?.[1],
-    );
+    clock.advanceBy(2 * 60 * 60 * 1000);
 
-    // Publish as student -> 403
     const pubStudent = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
       method: 'POST',
       headers: { cookie: sv1 },
     });
     assert.equal(pubStudent.status, 403);
 
-    // Publish as TA of another class -> 403
     const pubOtherTa = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
       method: 'POST',
       headers: { cookie: ta2 },
     });
     assert.equal(pubOtherTa.status, 403);
 
-    // Publish before deadline -> 400
+    const pubRightTa = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
+      method: 'POST',
+      headers: { cookie: ta1 },
+      redirect: 'manual',
+    });
+    assert.equal(pubRightTa.status, 303);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('human gate: Publish rejects before deadline (400), while queued (409), or with undecided items (409), and is idempotent', async () => {
+  const clock = controllableClock(new Date('2026-12-01T10:00:00Z'));
+  const app = createApp({ clock });
+  const srv = await start(app);
+
+  try {
+    const ta1 = await login(srv.base, 'ta1-token');
+    const sv1 = await login(srv.base, 'sv1-token');
+    const labId = await createLabWithDeadline(srv.base, ta1, '2026-12-01T11:00:00Z');
+
+    const subRes = await submitSolution(srv.base, sv1, labId, 'int main() { return 0; }');
+    assert.equal(subRes.status, 303);
+    const subId = Number(
+      /\/student\/submissions\/(\d+)/.exec(subRes.headers.get('location') ?? '')?.[1],
+    );
+
     const pubEarly = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
       method: 'POST',
       headers: { cookie: ta1 },
     });
     assert.equal(pubEarly.status, 400);
 
-    // Advance past deadline
     clock.advanceBy(2 * 60 * 60 * 1000);
 
-    // Late submission rejected -> 403
-    const lateRes = await fetch(`${srv.base}/student/labs/${labId}/submit`, {
-      method: 'POST',
-      headers: { cookie: sv1, 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ sourceCode: 'int main() { return 1; }' }).toString(),
-      redirect: 'manual',
-    });
-    assert.equal(lateRes.status, 403);
-
-    // Publish while submission is still queued -> 409
     const pubQueued = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
       method: 'POST',
       headers: { cookie: ta1 },
     });
     assert.equal(pubQueued.status, 409);
 
-    // Judge submission with one violation (model) and one unsure (model)
     const store = app.testing.webStore;
     const lab = await store.findLab(labId);
     assert.ok(lab);
@@ -185,6 +225,7 @@ test('human gate: deadline blocks late submissions and Publish enforces roles, d
     assert.ok(submission);
     submission.status = 'judged';
     submission.tests = [{ name: '01', verdict: 'AC' }];
+
     const v1 = await store.addVerdict({
       submissionId: subId,
       constraintId: c1.id,
@@ -202,24 +243,15 @@ test('human gate: deadline blocks late submissions and Publish enforces roles, d
       unsureReason: 'timeout',
     });
 
-    // Publish while review queue still has undecided items -> 409
     const pubPending = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
       method: 'POST',
       headers: { cookie: ta1 },
     });
     assert.equal(pubPending.status, 409);
 
-    // TA overrides model violation -> pass, and decides unsure -> violation
     await store.decideVerdict(v1.id, 'pass', []);
     await store.decideVerdict(v2.id, 'violation', [{ line: 1, text: 'int main() { return 0; }' }]);
 
-    // Before publish, student page hides verdicts
-    const beforeHtml = await (
-      await fetch(`${srv.base}/student/submissions/${subId}`, { headers: { cookie: sv1 } })
-    ).text();
-    assert.match(beforeHtml, /Verdict constraint chưa được công bố/);
-
-    // Publish succeeds -> 303
     const pubOk = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
       method: 'POST',
       headers: { cookie: ta1 },
@@ -230,7 +262,6 @@ test('human gate: deadline blocks late submissions and Publish enforces roles, d
     const publishedLab = await store.findLab(labId);
     assert.ok(publishedLab?.publishedAt);
 
-    // Second publish is idempotent and keeps the same timestamp
     const pubAgain = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
       method: 'POST',
       headers: { cookie: ta1 },
@@ -238,8 +269,69 @@ test('human gate: deadline blocks late submissions and Publish enforces roles, d
     });
     assert.equal(pubAgain.status, 303);
     assert.equal((await store.findLab(labId))?.publishedAt, publishedLab.publishedAt);
+  } finally {
+    await srv.close();
+  }
+});
 
-    // After publish, deductions reflect TA decisions only (3, not 5), and never expose 'unsure'
+test('human gate: student submission hides verdicts before Publish and shows TA-only deductions after Publish without unsure', async () => {
+  const clock = controllableClock(new Date('2026-12-01T10:00:00Z'));
+  const app = createApp({ clock });
+  const srv = await start(app);
+
+  try {
+    const ta1 = await login(srv.base, 'ta1-token');
+    const sv1 = await login(srv.base, 'sv1-token');
+    const labId = await createLabWithDeadline(srv.base, ta1, '2026-12-01T11:00:00Z');
+
+    const subRes = await submitSolution(srv.base, sv1, labId, 'int main() { return 0; }');
+    const subId = Number(
+      /\/student\/submissions\/(\d+)/.exec(subRes.headers.get('location') ?? '')?.[1],
+    );
+
+    const store = app.testing.webStore;
+    const lab = await store.findLab(labId);
+    assert.ok(lab);
+    const [c1, c2] = lab.constraints;
+    assert.ok(c1 && c2);
+    const submission = await store.findSubmission(subId);
+    assert.ok(submission);
+    submission.status = 'judged';
+    submission.tests = [{ name: '01', verdict: 'AC' }];
+
+    const v1 = await store.addVerdict({
+      submissionId: subId,
+      constraintId: c1.id,
+      verdict: 'violation',
+      evidence: [{ line: 1, text: 'int main() { return 0; }' }],
+      decidedBy: 'model',
+      unsureReason: null,
+    });
+    const v2 = await store.addVerdict({
+      submissionId: subId,
+      constraintId: c2.id,
+      verdict: 'unsure',
+      evidence: [],
+      decidedBy: 'fallback',
+      unsureReason: 'timeout',
+    });
+
+    const beforeHtml = await (
+      await fetch(`${srv.base}/student/submissions/${subId}`, { headers: { cookie: sv1 } })
+    ).text();
+    assert.match(beforeHtml, /Verdict constraint chưa được công bố/);
+
+    await store.decideVerdict(v1.id, 'pass', []);
+    await store.decideVerdict(v2.id, 'violation', [{ line: 1, text: 'int main() { return 0; }' }]);
+    clock.advanceBy(2 * 60 * 60 * 1000);
+
+    const pubOk = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
+      method: 'POST',
+      headers: { cookie: ta1 },
+      redirect: 'manual',
+    });
+    assert.equal(pubOk.status, 303);
+
     const afterHtml = await (
       await fetch(`${srv.base}/student/submissions/${subId}`, { headers: { cookie: sv1 } })
     ).text();

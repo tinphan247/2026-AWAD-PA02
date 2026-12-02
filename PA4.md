@@ -128,6 +128,24 @@ thật là **USD 0**.
   `dynamic-array`) tốn khoảng **USD 0.06**. Constraint ban-list do luật cứng
   quyết nên không tốn lời gọi model.
 
+### PR bị gate `eval` chặn (tiêu chí 1)
+
+[PR #44](https://github.com/tinphan247/2026-AWAD-PA02/pull/44) làm checker tệ
+đi thật và bị chặn. Không merge PR này, nó chỉ để làm bằng chứng.
+
+| Commit | Thay đổi | Run `eval` | Kết quả |
+|---|---|---|---|
+| `2c99740` | `MODEL_NAME` mặc định trong `bin/check.mjs` đổi về `gemini-2.5-flash`, model mà key không gọi được | [46898816367](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46898816367) | **FAIL**: 47 `model_error`, recall 40.5% (15/37), unsure 46.1%, 0 phạt oan. `eval` là required check nên PR không merge được |
+| `3428fad` (+ merge `main`, `6b007b2`) | Khôi phục mặc định `gemini-3.1-flash-lite` | [46899973603](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46899973603) | **PASS**: 0 phạt oan, recall 100% (37/37), unsure 0% |
+
+- Đây là rủi ro đã ghi trong `PA4_PLAN.md` mục 7. Không có test offline nào
+  kiểm model mặc định, nên chỉ `eval` chạy model thật mới bắt được.
+- Không dùng cách bỏ một quy tắc prompt (đề xuất trong
+  `docs/pa4-tue/phase4_step.md`), vì mỗi quy tắc đều có test trong
+  `test/unit/model-prompt-rules.test.js`. Bỏ quy tắc thì `ci` đỏ trước, và
+  muốn cho qua phải sửa test, việc `AGENTS.md` cấm.
+- Không đổi test, nhãn, ngưỡng hay `leetkob-eval/`.
+
 ## Chạy thử held-out như máy giảng viên (tiêu chí 2)
 
 Image build từ `main` tại `4c31886` (`docker build -f Dockerfile.checker -t leetkob-checker .`),

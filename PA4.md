@@ -146,6 +146,26 @@ thật là **USD 0**.
   muốn cho qua phải sửa test, việc `AGENTS.md` cấm.
 - Không đổi test, nhãn, ngưỡng hay `leetkob-eval/`.
 
+### Các lần chạy lặp với model thật (tiêu chí 1)
+
+Bốn lần chạy model thật với cùng prompt và cùng logic checker đều PASS trên
+dev set (102 cặp):
+
+| Lần chạy | Commit | Phạt oan | Recall | Unsure |
+|---|---|---:|---:|---:|
+| CI [46892903296](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46892903296) (#40) | `84cd3b3` | 0 | 100% (37/37) | 0% |
+| CI [46896304244](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46896304244) (#42) | `847c8f9` | 0 | 100% (37/37) | 0% |
+| CI [46899973603](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46899973603) (#44, commit sửa) | `6b007b2` | 0 | 100% (37/37) | 0% |
+| `Dockerfile.checker` + `marking.env`, máy local | `4c31886` | 0 | 100% (37/37) | 0% |
+
+**Chưa đạt đúng yêu cầu "3 lần chạy trên cùng một commit".** Lúc 21:24 ngày
+2026-12-02, nhóm chạy 3 container `Dockerfile.checker` song song trên `main`
+`2c356ca`, mỗi container một key. Không lần nào chạy xong: API trả 503 ("This
+model is currently experiencing high demand") cho 2 key và 429 (hết quota) cho
+key thứ 3, nên sau 7 phút chỉ có 0 đến 3 lời gọi thành công mỗi lần. 4 lần
+chạy ở bảng trên nằm trên các commit khác nhau, nhưng giữa các commit này
+`src/model/prompt.js` và logic checker không đổi.
+
 ## Chạy thử held-out như máy giảng viên (tiêu chí 2)
 
 Image build từ `main` tại `4c31886` (`docker build -f Dockerfile.checker -t leetkob-checker .`),

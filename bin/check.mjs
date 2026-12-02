@@ -72,9 +72,10 @@ function envNumber(name, fallback) {
 // The lite model answers in about 17 s (PA#3 demo), so 30 s per call.
 const TIMEOUT_MS = envNumber('MODEL_TIMEOUT_MS', 30_000);
 // Space call starts by 4 s (15 a minute, the free-tier rate), retry a 429,
-// 503 or timeout up to 3 times after 20 s.
+// 503 or timeout up to 6 times after 20 s (a 429 here is the per-minute quota,
+// so the retries together span about two minutes).
 const MIN_INTERVAL_MS = envNumber('MODEL_MIN_INTERVAL_MS', 4_000);
-const MAX_RETRIES = envNumber('MODEL_MAX_RETRIES', 3);
+const MAX_RETRIES = envNumber('MODEL_MAX_RETRIES', 6);
 const RETRY_DELAY_MS = envNumber('MODEL_RETRY_DELAY_MS', 20_000);
 // With a call every 4 s and 17 s per call, about 5 calls are in flight.
 const CONCURRENCY = envNumber('MODEL_CONCURRENCY', 6);
@@ -101,6 +102,11 @@ if (modelWanted) {
     maxRetries: MAX_RETRIES,
     retryDelayMs: RETRY_DELAY_MS,
     budgetMs: BUDGET_MS,
+    onModelError: (info) =>
+      console.error(
+        `model error ${info.solution} ${info.constraint} attempt ${info.attempt}: ` +
+          `status ${info.status ?? 'none'}: ${info.message}`,
+      ),
     callLog: createCallLog({ filePath: callsPath }),
   });
 }

@@ -22,7 +22,7 @@ function passes(count, firstId = 1) {
   return Array.from({ length: count }, (_, index) => verdict(firstId + index, 'pass'));
 }
 
-/** @param {ReturnType<typeof verdict>[]} queue */
+/** @param {import('../../src/domain/review.js').Verdict[]} queue */
 function sampledIds(queue) {
   return queue
     .filter((entry) => entry.verdict === 'pass')
@@ -31,12 +31,14 @@ function sampledIds(queue) {
 }
 
 test('sample size is ceil(10%) of passes: 11 -> 2, 10 -> 1, 1 -> 1, 0 -> 0', () => {
-  for (const [count, expected] of [
+  /** @type {Array<[number, number]>} */
+  const cases = [
     [11, 2],
     [10, 1],
     [1, 1],
     [0, 0],
-  ]) {
+  ];
+  for (const [count, expected] of cases) {
     const queue = selectReviewQueue(passes(count), { seed: 42 });
     assert.equal(queue.length, expected, `${count} passes should sample ${expected}`);
   }

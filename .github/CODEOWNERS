@@ -1,0 +1,3 @@
+# Every change requires code-owner review; fork PRs cannot access CI secrets
+# and must be reviewed and evaluated by a code owner before merge.
+* @tinphan247 @tue29092005a @NguyenSonTung16

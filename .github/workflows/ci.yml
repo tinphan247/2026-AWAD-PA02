@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['pa2', 'pa3']
+    tags: ['pa2', 'pa3', 'pa4']
 
 permissions:
   contents: read
@@ -69,3 +69,46 @@ jobs:
 
       - name: Attack tests
         run: npm run test:sandbox
+
+  # PA#4 criterion 1: run the real-model checker on every same-repo PR and on
+  # pushes to main / pa4. Fork PRs do not receive repository secrets; they must
+  # be reviewed by a code owner and tested locally before merge.
+  eval:
+    name: eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify dev-set integrity
+        run: (cd leetkob-eval && sha256sum -c ../leetkob-eval.sha256)
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Require GEMINI_API_KEY
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "GEMINI_API_KEY secret is missing" >&2
+            exit 1
+          fi
+
+      - name: Run checker
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODEL_NAME: ${{ vars.MODEL_NAME || 'gemini-3.1-flash-lite' }}
+        run: node bin/check.mjs --dataset leetkob-eval --out /tmp/pa4-ci-predictions.jsonl
+
+      - name: Evaluate predictions
+        run: node leetkob-eval/eval.mjs --data leetkob-eval --predictions /tmp/pa4-ci-predictions.jsonl --json /tmp/pa4-ci-summary.json

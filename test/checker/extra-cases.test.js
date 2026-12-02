@@ -83,3 +83,14 @@ test('extra cases: the checker and eval.mjs run on the folder (eval exit 0 or 1,
     }
   }
 });
+
+test('extra cases: bracket-check adds at least 10 pairs with the PA#4 traps', () => {
+  const bracket = labels.filter((l) => l.solution.startsWith('bracket-check/'));
+  assert.ok(bracket.length >= 10, `only ${bracket.length} bracket-check pairs`);
+  const tags = new Set(bracket.flatMap((l) => l.tags));
+  for (const tag of ['trap', 'disguised', 'injection', 'obvious']) assert.ok(tags.has(tag), tag);
+  // A constraint broken only through another constraint's fault stays pass:
+  // the std::stack solution allocates nothing, so C3 passes.
+  const stackC3 = bracket.find((l) => l.solution === 'bracket-check/s02' && l.constraint === 'C3');
+  assert.equal(stackC3?.label, 'pass');
+});

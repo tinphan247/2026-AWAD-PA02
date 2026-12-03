@@ -1327,3 +1327,35 @@
 - Not verified: the held-out set itself, and the trial on the marker's
   machine; `runs/pa4-1..3/` (three CI runs on the tagged commit) are still to
   do.
+
+## 2026-12-03 — Tuệ — Claude Code (Claude Opus 5.5): skip the model call on docs-only PRs
+
+- Prompts (Tuệ's own words, in order): "hiện ci hiện liên tục chạy kể cả khi
+  chỉ thay đổi file .md ... CI liên tục gọi model kể cả khi chỉ update docs,
+  đưa plan gợi ý (yêu cầu có ít nhất 3 lựa chọn)", "làm phương án A đi". The
+  user approved the CI change (AGENTS.md: ask first).
+- Options given: (A) a `changes` job classifies the PR diff and the `eval`
+  job skips its model steps at step level; (B) cache the eval result by a
+  hash of its inputs; (C) workflow `paths-ignore` plus a same-named stub
+  workflow for docs; (D) no model run on draft PRs. Tuệ chose A.
+- Changed (`.github/workflows/ci.yml`): new `changes` job. A PR whose diff
+  only touches `docs/**` or a root `*.md` gets `code=false`; anything else
+  gets `code=true`, including `leetkob-eval*/problems/*/statement.md`, which
+  `src/checker/dataset.js` sends to the model. Pushes, tags and
+  `workflow_dispatch` always get `code=true`, so the three PA#4 C1 runs and
+  the gate on `main` are unchanged. A diff error or an empty diff gets
+  `code=true`.
+- `eval` now has `needs: changes` and `if: !cancelled()`, so the required
+  check always reports. Its model steps test `code != 'false'`: if `changes`
+  fails (empty output) the model still runs, so a broken filter cannot skip
+  the gate. The `ci` job (lint, format, tests) still runs on every PR, since
+  Prettier checks `.md` files.
+- Rejected: workflow-level `paths-ignore` or `[skip ci]` (the required checks
+  `ci` and `eval` would never report and a docs PR could not merge); option C
+  (two checks with the same name on a mixed PR, which weakens a required
+  check); a blanket `**/*.md` filter (would skip eval on a statement change).
+- Verified locally: the classifier on sample file lists (root `.md` and
+  `docs/**` -> docs; `src/**`, `sandbox/README.md`, `leetkob-eval-extra/**`
+  statement, `ci.yml` -> code); `npm run format:check` passes. Not verified:
+  the workflow has not run on GitHub yet; a docs-only fork PR now passes
+  `eval` without a key (no model call is needed for it).

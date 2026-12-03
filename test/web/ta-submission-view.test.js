@@ -1,0 +1,473 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+
+import { createApp } from '../../src/app.js';
+
+/** @param {ReturnType<typeof createApp>} app */
+async function start(app) {
+  const server = createServer(app.handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('no address');
+  return {
+    base: `http://127.0.0.1:${address.port}`,
+    close: () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve(undefined));
+      }),
+  };
+}
+
+/**
+ * @param {string} base
+ * @param {string} token
+ * @returns {Promise<string>}
+ */
+async function login(base, token) {
+  const res = await fetch(`${base}/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token }).toString(),
+    redirect: 'manual',
+  });
+  assert.equal(res.status, 303);
+  return (res.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+}
+
+/**
+ * A lab and one submission with two verdicts, made straight in the store so
+ * the test never runs the checker or a model.
+ *
+ * @param {ReturnType<typeof createApp>} app
+ * @param {string} sourceCode
+ */
+async function seedSubmission(app, sourceCode) {
+  const store = app.testing.webStore;
+  const lab = store.createLab({
+    classId: 1,
+    title: 'View lab',
+    statement: 'Sort.',
+    tests: [{ name: '01', input: '1\n', output: '1\n' }],
+    constraints: [
+      { text: 'Do not call `std::sort`.', deduction: 5 },
+      { text: 'Use O(n) space.', deduction: 3 },
+    ],
+    createdBy: 2,
+    now: new Date('2026-12-01T10:00:00Z'),
+    deadlineAt: new Date('2026-12-01T11:00:00.000Z'),
+  });
+  const submission = store.createSubmission({
+    labId: lab.id,
+    studentId: 4,
+    sourceCode,
+    submittedAt: '2026-12-01T10:30:00.000Z',
+  });
+  const first = lab.constraints[0];
+  const second = lab.constraints[1];
+  assert.ok(first && second);
+  const flagged = store.addVerdict({
+    submissionId: submission.id,
+    constraintId: first.id,
+    verdict: 'violation',
+    evidence: [{ line: 2, text: 'std::sort(a);' }],
+    decidedBy: 'hard_rule',
+  });
+  store.addVerdict({
+    submissionId: submission.id,
+    constraintId: second.id,
+    verdict: 'unsure',
+    decidedBy: 'fallback',
+    unsureReason: 'timeout',
+  });
+  return { lab, submission, flagged };
+}
+
+const SOURCE = 'int main() {\n  std::sort(a);\n  return 0;\n}';
+
+/** @param {string} base @param {string} cookie @param {number} id */
+function view(base, cookie, id) {
+  return fetch(`${base}/ta/submissions/${id}`, { headers: { cookie }, redirect: 'manual' });
+}
+
+test('TA view: the TA of the class sees the source, its line numbers and the verdicts', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const res = await view(srv.base, ta1, submission.id);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /<td class="ln">2<\/td><td class="src"> {2}std::sort\(a\);<\/td>/);
+    assert.match(html, /<td class="ln">4<\/td>/);
+    assert.match(html, /Phan Trung Tín/);
+    assert.match(html, /unsure: timeout/);
+    assert.match(html, /bởi hard_rule/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: an admin can open any submission', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, SOURCE);
+    const admin = await login(srv.base, 'admin-token');
+    assert.equal((await view(srv.base, admin, submission.id)).status, 200);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: a visitor who is not logged in is sent to the login page', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, SOURCE);
+    const res = await fetch(`${srv.base}/ta/submissions/${submission.id}`, { redirect: 'manual' });
+    assert.equal(res.status, 303);
+    assert.equal(res.headers.get('location'), '/');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: a student cannot open a submission, not even their own', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, SOURCE);
+    const sv1 = await login(srv.base, 'sv1-token');
+    const res = await view(srv.base, sv1, submission.id);
+    assert.equal(res.status, 403);
+    assert.doesNotMatch(await res.text(), /std::sort/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: a TA of another class is refused with 403 and sees no source', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, SOURCE);
+    const ta2 = await login(srv.base, 'ta2-token');
+    const res = await view(srv.base, ta2, submission.id);
+    assert.equal(res.status, 403);
+    assert.doesNotMatch(await res.text(), /std::sort/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: an unknown submission is 404 and POST is 405', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    assert.equal((await view(srv.base, ta1, 9999)).status, 404);
+    const post = await fetch(`${srv.base}/ta/submissions/${submission.id}`, {
+      method: 'POST',
+      headers: { cookie: ta1 },
+    });
+    assert.equal(post.status, 405);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: source code is escaped, so a script in it is shown as text', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(
+      app,
+      '<script>alert(1)</script>\n"><img src=x onerror=alert(2)>',
+    );
+    const ta1 = await login(srv.base, 'ta1-token');
+    const html = await (await view(srv.base, ta1, submission.id)).text();
+    assert.doesNotMatch(html, /<script>alert\(1\)/);
+    assert.doesNotMatch(html, /<img src=x/);
+    assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: the lines quoted as evidence are highlighted and linked', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const html = await (await view(srv.base, ta1, submission.id)).text();
+    assert.match(html, /<tr id="L2" class="hl">/);
+    assert.match(html, /<tr id="L1">/);
+    assert.doesNotMatch(html, /<tr id="L3" class="hl">/);
+    assert.match(html, /<a href="#L2">dòng 2<\/a>/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: the response is not cached and carries a content security policy', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const res = await view(srv.base, ta1, submission.id);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    const csp = res.headers.get('content-security-policy') ?? '';
+    assert.match(csp, /default-src 'none'/);
+    assert.doesNotMatch(csp, /script-src/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: serving the page writes no source code to the console', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  /** @type {string[]} */
+  const written = [];
+  const original = { log: console.log, error: console.error, warn: console.warn };
+  for (const name of /** @type {const} */ (['log', 'error', 'warn'])) {
+    console[name] = (...args) => {
+      written.push(args.map(String).join(' '));
+    };
+  }
+  try {
+    const { submission } = await seedSubmission(app, 'SECRET_MARKER_12345');
+    const ta1 = await login(srv.base, 'ta1-token');
+    await view(srv.base, ta1, submission.id);
+    await view(srv.base, ta1, 9999);
+  } finally {
+    Object.assign(console, original);
+    await srv.close();
+  }
+  assert.equal(written.filter((line) => line.includes('SECRET_MARKER_12345')).length, 0);
+});
+
+test('TA view: a decision made on the page returns to the page, and the verdict is saved', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission, flagged } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const res = await fetch(`${srv.base}/ta/verdicts/${flagged.id}`, {
+      method: 'POST',
+      headers: { cookie: ta1, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        decision: 'violation',
+        evidence: '2|std::sort(a);',
+        next: `/ta/submissions/${submission.id}`,
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(res.status, 303);
+    assert.equal(res.headers.get('location'), `/ta/submissions/${submission.id}#verdicts`);
+    assert.equal(app.testing.webStore.findVerdict(flagged.id)?.taDecision, 'violation');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: a decision cannot redirect to any other address', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, flagged } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const res = await fetch(`${srv.base}/ta/verdicts/${flagged.id}`, {
+      method: 'POST',
+      headers: { cookie: ta1, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        decision: 'pass',
+        next: 'https://evil.example/',
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(res.status, 303);
+    assert.equal(res.headers.get('location'), `/ta/labs/${lab.id}/review`);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: the review page links each submission to its page', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, submission } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const res = await fetch(`${srv.base}/ta/labs/${lab.id}/review?tab=all`, {
+      headers: { cookie: ta1 },
+    });
+    assert.equal(res.status, 200);
+    assert.match(
+      await res.text(),
+      new RegExp(`<a href="/ta/submissions/${submission.id}\\?tab=all">#${submission.id}</a>`),
+    );
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: previous and next go to the neighbouring counted submissions of the lab', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, submission: first } = await seedSubmission(app, SOURCE);
+    const store = app.testing.webStore;
+    const second = store.createSubmission({
+      labId: lab.id,
+      studentId: 5,
+      sourceCode: 'b',
+      submittedAt: '2026-12-01T10:31:00.000Z',
+    });
+    const third = store.createSubmission({
+      labId: lab.id,
+      studentId: 6,
+      sourceCode: 'c',
+      submittedAt: '2026-12-01T10:32:00.000Z',
+    });
+    const ta1 = await login(srv.base, 'ta1-token');
+
+    const middle = await (await view(srv.base, ta1, second.id)).text();
+    assert.match(middle, new RegExp(`href="/ta/submissions/${first.id}\\?tab=queue">← Bài trước`));
+    assert.match(middle, new RegExp(`href="/ta/submissions/${third.id}\\?tab=queue">Bài sau`));
+
+    const start1 = await (await view(srv.base, ta1, first.id)).text();
+    assert.doesNotMatch(start1, /href="[^"]*">← Bài trước/);
+    const end = await (await view(srv.base, ta1, third.id)).text();
+    assert.doesNotMatch(end, /href="[^"]*">Bài sau/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: previous and next skip a replaced submission that is no longer counted', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, submission: old } = await seedSubmission(app, SOURCE);
+    const store = app.testing.webStore;
+    const other = store.createSubmission({
+      labId: lab.id,
+      studentId: 5,
+      sourceCode: 'b',
+      submittedAt: '2026-12-01T10:31:00.000Z',
+    });
+    // Student 4 submits again: the first submission stops counting.
+    const replacement = store.createSubmission({
+      labId: lab.id,
+      studentId: 4,
+      sourceCode: 'c',
+      submittedAt: '2026-12-01T10:40:00.000Z',
+    });
+    const ta1 = await login(srv.base, 'ta1-token');
+    const html = await (await view(srv.base, ta1, other.id)).text();
+    assert.doesNotMatch(html, new RegExp(`/ta/submissions/${old.id}[?"]`));
+    assert.match(html, new RegExp(`href="/ta/submissions/${replacement.id}\\?tab=queue">Bài sau`));
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: a final newline in the source does not add an empty last line', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, 'first\nsecond\n');
+    const ta1 = await login(srv.base, 'ta1-token');
+    const html = await (await view(srv.base, ta1, submission.id)).text();
+    assert.match(html, /<tr id="L2"/);
+    assert.doesNotMatch(html, /<tr id="L3"/);
+    assert.match(html, /· 2 dòng/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: the review page keeps its tab in the link and anchors each submission', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, submission } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const html = await (
+      await fetch(`${srv.base}/ta/labs/${lab.id}/review?tab=all`, { headers: { cookie: ta1 } })
+    ).text();
+    assert.match(html, new RegExp(`<tr id="s${submission.id}">`));
+    assert.equal(html.split(`id="s${submission.id}"`).length, 2, 'one anchor per submission');
+    assert.match(html, new RegExp(`href="/ta/submissions/${submission.id}\\?tab=all"`));
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: going back from a submission lands on its row in the tab the TA came from', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, submission } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const fromAll = await (
+      await fetch(`${srv.base}/ta/submissions/${submission.id}?tab=all`, {
+        headers: { cookie: ta1 },
+      })
+    ).text();
+    assert.match(
+      fromAll,
+      new RegExp(`href="/ta/labs/${lab.id}/review\\?tab=all#s${submission.id}"`),
+    );
+    const fromQueue = await (await view(srv.base, ta1, submission.id)).text();
+    assert.match(
+      fromQueue,
+      new RegExp(`href="/ta/labs/${lab.id}/review\\?tab=queue#s${submission.id}"`),
+    );
+    const junk = await (
+      await fetch(`${srv.base}/ta/submissions/${submission.id}?tab=%22%3E%3Cx`, {
+        headers: { cookie: ta1 },
+      })
+    ).text();
+    assert.match(junk, /\?tab=queue#s/);
+    assert.doesNotMatch(junk, /<x/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: verdicts are a table on the left and the source is on the right, side by side', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const html = await (await view(srv.base, ta1, submission.id)).text();
+    assert.match(html, /<div class="split">/);
+    const left = html.indexOf('class="pane verdicts"');
+    const right = html.indexOf('class="pane source"');
+    assert.ok(left > 0 && right > left, 'verdict pane comes first, source pane second');
+    const table = html.indexOf('<table class="vtable">');
+    assert.ok(table > left && table < right, 'verdicts are a table in the left pane');
+    assert.match(html, /<th>Constraint<\/th><th>Verdict<\/th><th>Evidence<\/th><th>TA<\/th>/);
+    assert.ok(html.indexOf('<table class="code">') > right);
+    assert.match(html, /<h2 id="verdicts">/);
+    assert.match(html, /<main class="wide">/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: the verdict table header does not float over the rows when the pane scrolls', async () => {
+  const html = await import('../../src/web/html.js');
+  const page = html.layout({ title: 't', body: '<p>x</p>' });
+  assert.doesNotMatch(page, /table\.vtable th \{[^}]*position: sticky/);
+  assert.match(page, /\.pane h2 \{[^}]*position: sticky/);
+});

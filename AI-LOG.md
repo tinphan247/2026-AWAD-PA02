@@ -1359,3 +1359,116 @@
   statement, `ci.yml` -> code); `npm run format:check` passes. Not verified:
   the workflow has not run on GitHub yet; a docs-only fork PR now passes
   `eval` without a key (no model call is needed for it).
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): TA opens one submission
+
+- Prompts (Tùng's own words, in order): "hiện tại leetkob đang thiếu chức năng
+  để TA có thể ấn vào xem bài làm chi tiết của sinh viên mà chỉ có thể chấm
+  trạng thái của mỗi bài ... lên plan chi tiết", then three answers to the
+  assistant's open questions: "ko ẩn tên", "ko cần ghi lại ta nào mở bài nào",
+  "không cần bắt ta mở bài trc khi quyết định verdict".
+- Changed: new `GET /ta/submissions/:id` in `src/web/routes.js`. It shows the
+  source with line numbers, highlights the lines quoted as evidence, and lists
+  each constraint's verdict with who decided it and the same decision form as
+  the review page. Access reuses the `/ta/` role check and `canAccessLab`
+  (student 403, TA of another class 403, unknown id 404, POST 405). The page
+  sends `Cache-Control: no-store` and a content security policy without any
+  script source. The decision form carries a `next` field; only the exact path
+  of that submission is accepted, anything else returns to the review page.
+- No migration and no `/v1` contract change: the source was already stored and
+  the route is a server-rendered page, not part of the API.
+- Rejected (by Tùng): hiding student names, logging which TA opened which
+  submission, and forcing a TA to open the submission before deciding.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass
+  (392 tests, 380 pass, 12 skipped, 0 fail). 12 new tests in
+  `test/web/ta-submission-view.test.js` use no model; they cover roles, 404,
+  405, escaping of a `<script>` in the source, evidence highlighting, headers,
+  no source in the console, and the redirect after a decision.
+- Not verified: the page was not opened in a browser, and the Postgres store
+  was not run (its tests are skipped without a database). The link from the
+  review page to this page is a separate change.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): links and previous/next for the TA submission page
+
+- Prompt (Tùng's own words): "làm pr2 đi", after the first part (the page
+  `GET /ta/submissions/:id`) was done.
+- Changed (`src/web/routes.js`): on the review page the submission number is a
+  link to its page. The page has "Bài trước" and "Bài sau" links above and
+  below the source; they go through the counted submissions of the lab in id
+  order, so a replaced submission (FAQ-02) is skipped.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass.
+  Three new tests in `test/web/ta-submission-view.test.js` cover the link, the
+  neighbours, and the skipped replaced submission; no model is used.
+- Not verified: the pages were not opened in a browser; the Postgres store was
+  not run (its tests are skipped without a database). The order is by id, not
+  by the review queue, so a TA who works only the queue still uses the review
+  page to choose the next item.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): the TA submission page with a long list
+
+- Prompt (Tùng's own words): "lỡ như danh sách dài thì ấn vô 1 bài ở dưới xong
+  phải cuộn lên trên để xem à".
+- Found: opening a submission already starts at the top of its page, but
+  "Về review" went back to the top of a long table, and a long source pushed
+  the verdicts far down.
+- Changed: the first row of each submission on the review page has an anchor
+  (`#s<id>`), the links carry the tab (`?tab=queue|all`, anything else becomes
+  `queue`), and "Về review" returns to that row in the same tab. The source
+  sits in a box that scrolls on its own (26 rem), so the verdict table stays
+  close. A decision made on the page returns to `#verdicts`; the `next` field
+  still accepts only the path of that submission (with `?tab=all|queue`).
+- Changed (tests): three earlier tests in `test/web/ta-submission-view.test.js`
+  now expect `?tab=` in the links, because the links changed on purpose; their
+  other checks are unchanged. Three new tests cover the anchors, the way back
+  and the scrolling box.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass
+  (399 tests, 387 pass, 12 skipped, 0 fail); screenshot of a 120-line source
+  with headless Chromium.
+- Not verified: browser Back scroll restoration (left to the browser); a
+  decision saved on the review page still returns to the top of that page.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): verdicts and source side by side
+
+- Prompt (Tùng's own words): "giờ tôi muốn phần source code nằm bên phải,
+  verdict bên trái với chiều cao như nhau chứ ko phải code r mới tới verdict
+  nằm bên dưới".
+- Changed: the TA submission page is a two-column grid. The verdicts are on
+  the left, one card per constraint (badge, who decided, evidence links, and
+  the decision form), and the source with line numbers on the right. Both
+  panes have the same height and scroll on their own, with a sticky heading.
+  `layout()` gets an optional `wide` flag so only this page uses the wider
+  `main`. Below 60 rem the panes stack. The "Bài trước / Bài sau" links appear
+  once, above the panes.
+- Changed (test): the earlier test of the scrolling code box now checks the
+  new structure (verdict pane before source pane, wide `main`); its purpose,
+  keeping the verdicts next to the code, is unchanged.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
+  headless Chromium at 1440x900 shows both panes 628 px high, and a link to
+  `#L9` scrolls the source pane.
+- Not verified: narrow screens and printing were not looked at.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): verdicts as a table
+
+- Prompt (Tùng's own words): "phần verdict cần để dạng bảng", after a
+  screenshot of the cards on a narrow window.
+- Changed: the left pane is a table again (Constraint, Verdict, Evidence, TA)
+  instead of cards, with a compact decision form per row; the left column is
+  wider (`1.3fr` against `1fr`) so four columns fit. It is the same table on
+  a narrow window, where the panes stack.
+- Changed (test): the structure test now expects the `vtable` table with these
+  four headings in the left pane, and the first test expects the shorter label
+  "bởi hard_rule"; both only follow the new markup.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
+  headless Chromium at 1440x900 and 780x900.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): fix the verdict table header overlapping its rows
+
+- Prompt (Tùng's own words): "lỗi bảng r, fix đi", with a screenshot where the
+  header row and the rows below it were drawn over each other after scrolling.
+- Found: the column header of the verdict table was `position: sticky` at
+  `top: 2.6rem`, which did not match the height of the sticky pane heading,
+  so rows showed through the gap and overlapped.
+- Changed: the sticky rule on the column header is removed; only the pane
+  heading stays sticky. A test checks both rules in the layout CSS.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
+  headless Chromium at 1070x620 with the left pane scrolled shows no overlap.

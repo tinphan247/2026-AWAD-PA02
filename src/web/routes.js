@@ -434,12 +434,12 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       )
       .join('');
 
-    const cards = lab.constraints
+    const rows = lab.constraints
       .map((constraint) => {
         const verdict = verdicts.find((entry) => entry.constraintId === constraint.id) ?? null;
         const evidence =
           verdict === null || verdict.evidence.length === 0
-            ? ''
+            ? '<span class="muted">—</span>'
             : `<ul>${verdict.evidence
                 .map(
                   (line) =>
@@ -449,18 +449,17 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         const source =
           verdict === null
             ? ''
-            : `<div class="muted">quyết định bởi: ${escapeHtml(verdict.decidedBy)}${
+            : `<div class="muted">bởi ${escapeHtml(verdict.decidedBy)}${
                 verdict.unsureReason === null
                   ? ''
                   : ` · unsure: ${escapeHtml(verdict.unsureReason)}`
               }</div>`;
-        return `<article class="vcard">
-          <div><strong>${escapeHtml(constraint.text)}</strong>
-            <span class="muted">· trừ ${constraint.deduction}</span></div>
-          <div>${verdictBadge(verdict)}${source}</div>
-          ${evidence}
-          ${verdict === null ? '' : decisionCell(verdict, returnTo)}
-        </article>`;
+        return `<tr>
+          <td>${escapeHtml(constraint.text)}<div class="muted">trừ ${constraint.deduction}</div></td>
+          <td>${verdictBadge(verdict)}${source}</td>
+          <td>${evidence}</td>
+          <td>${verdict === null ? '—' : decisionCell(verdict, returnTo)}</td>
+        </tr>`;
       })
       .join('');
 
@@ -477,7 +476,10 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       <div class="split">
         <section class="pane verdicts" aria-labelledby="verdicts">
           <h2 id="verdicts">Verdict constraint</h2>
-          ${cards}
+          <table class="vtable">
+            <thead><tr><th>Constraint</th><th>Verdict</th><th>Evidence</th><th>TA</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
         </section>
         <section class="pane source" aria-labelledby="source-title">
           <h2 id="source-title">Mã nguồn</h2>

@@ -104,7 +104,7 @@ test('TA view: the TA of the class sees the source, its line numbers and the ver
     assert.match(html, /<td class="ln">4<\/td>/);
     assert.match(html, /Phan Trung Tín/);
     assert.match(html, /unsure: timeout/);
-    assert.match(html, /quyết định bởi: hard_rule/);
+    assert.match(html, /bởi hard_rule/);
   } finally {
     await srv.close();
   }
@@ -443,7 +443,7 @@ test('TA view: going back from a submission lands on its row in the tab the TA c
   }
 });
 
-test('TA view: verdicts are on the left and the source on the right, side by side', async () => {
+test('TA view: verdicts are a table on the left and the source is on the right, side by side', async () => {
   const app = createApp();
   const srv = await start(app);
   try {
@@ -454,7 +454,9 @@ test('TA view: verdicts are on the left and the source on the right, side by sid
     const left = html.indexOf('class="pane verdicts"');
     const right = html.indexOf('class="pane source"');
     assert.ok(left > 0 && right > left, 'verdict pane comes first, source pane second');
-    assert.ok(html.indexOf('class="vcard"') > left && html.indexOf('class="vcard"') < right);
+    const table = html.indexOf('<table class="vtable">');
+    assert.ok(table > left && table < right, 'verdicts are a table in the left pane');
+    assert.match(html, /<th>Constraint<\/th><th>Verdict<\/th><th>Evidence<\/th><th>TA<\/th>/);
     assert.ok(html.indexOf('<table class="code">') > right);
     assert.match(html, /<h2 id="verdicts">/);
     assert.match(html, /<main class="wide">/);

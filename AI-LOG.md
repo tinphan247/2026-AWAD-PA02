@@ -1446,3 +1446,17 @@
   headless Chromium at 1440x900 shows both panes 628 px high, and a link to
   `#L9` scrolls the source pane.
 - Not verified: narrow screens and printing were not looked at.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): verdicts as a table
+
+- Prompt (Tùng's own words): "phần verdict cần để dạng bảng", after a
+  screenshot of the cards on a narrow window.
+- Changed: the left pane is a table again (Constraint, Verdict, Evidence, TA)
+  instead of cards, with a compact decision form per row; the left column is
+  wider (`1.3fr` against `1fr`) so four columns fit. It is the same table on
+  a narrow window, where the panes stack.
+- Changed (test): the structure test now expects the `vtable` table with these
+  four headings in the left pane, and the first test expects the shorter label
+  "bởi hard_rule"; both only follow the new markup.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
+  headless Chromium at 1440x900 and 780x900.

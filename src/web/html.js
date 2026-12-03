@@ -65,12 +65,14 @@ export function layout({ title, user = null, body, wide = false }) {
   textarea { min-height: 8rem; }
   button { font: inherit; padding: .45rem .9rem; margin-top: .5rem; cursor: pointer; }
   code { background: #f3f4f6; padding: 0 .2rem; }
-  .split { display: grid; grid-template-columns: minmax(20rem, 2fr) 3fr; gap: 1rem; height: calc(100vh - 17rem); min-height: 24rem; }
+  .split { display: grid; grid-template-columns: minmax(30rem, 1.3fr) 1fr; gap: 1rem; height: calc(100vh - 17rem); min-height: 24rem; }
   .pane { overflow: auto; min-width: 0; background: #fff; border: 1px solid #d1d5db; padding: 0 .75rem .75rem; }
   .pane h2 { position: sticky; top: 0; margin: 0 -.75rem .5rem; padding: .5rem .75rem; background: #f3f4f6; font-size: 1rem; }
-  .vcard { border-bottom: 1px solid #e5e7eb; padding: .5rem 0 .75rem; }
-  .vcard ul { margin: .25rem 0; padding-left: 1.2rem; }
-  .vcard textarea { min-height: 3.5rem; }
+  table.vtable { font-size: .9rem; }
+  table.vtable th { position: sticky; top: 2.6rem; }
+  table.vtable ul { margin: 0; padding-left: 1.1rem; }
+  table.vtable textarea { min-height: 2.75rem; }
+  table.vtable select, table.vtable button { margin-top: .25rem; }
   @media (max-width: 60rem) { .split { display: block; height: auto; } .pane { max-height: 32rem; margin-bottom: 1rem; } }
   table.code { font: .85rem/1.35 ui-monospace, monospace; }
   table.code { width: auto; min-width: 100%; }

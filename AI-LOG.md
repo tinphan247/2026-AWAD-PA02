@@ -1408,3 +1408,24 @@
   this team's traffic or were pre-existing; whether the target's lab 1 ever
   recovers on its own without a restart. Flagged to the user rather than
   guessed at.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5): re-check whether target's lab 1 self-recovered
+
+- Task: user asked to check whether the target's lab 1 ("Lab 1 bên target
+  có bị kẹt vĩnh viễn hay tự hồi phục — kiểm tra lại") is still wedged from
+  Attack 1, about an hour after the original attacks.
+- Method: `GET /api/health` on the target deployment (still `healthy`,
+  database connected), then logged in as `student_1` (documented account
+  from the target's `PA3.md`) and submitted one fresh, correct, benign
+  merge-sort solution to lab 1 — no forks, no large allocations, nothing
+  resource-abusive (`docs/red-team/inputs/lab1-recheck-clean.cpp`,
+  submission id 286).
+- Finding: submission 286 still judged as `SystemError` within seconds.
+  Lab 1's pipeline has not self-recovered; it stayed wedged for roughly an
+  hour after Attack 1 with the overall service otherwise healthy. Updated
+  `docs/red-team/23120101-23120105-23120111.md` (Attack 1's side-effect
+  note) with this re-check, and added the clean recheck input file.
+- Not verified: whether the target team has since restarted lab 1's
+  pipeline manually, or whether it would ever self-recover given more
+  time; only one recheck submission was sent, consistent with the ≤1
+  request/second rate limit.

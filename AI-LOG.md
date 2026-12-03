@@ -1460,3 +1460,15 @@
   "bởi hard_rule"; both only follow the new markup.
 - Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
   headless Chromium at 1440x900 and 780x900.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): fix the verdict table header overlapping its rows
+
+- Prompt (Tùng's own words): "lỗi bảng r, fix đi", with a screenshot where the
+  header row and the rows below it were drawn over each other after scrolling.
+- Found: the column header of the verdict table was `position: sticky` at
+  `top: 2.6rem`, which did not match the height of the sticky pane heading,
+  so rows showed through the gap and overlapped.
+- Changed: the sticky rule on the column header is removed; only the pane
+  heading stays sticky. A test checks both rules in the layout CSS.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
+  headless Chromium at 1070x620 with the left pane scrolled shows no overlap.

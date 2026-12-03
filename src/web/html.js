@@ -69,7 +69,6 @@ export function layout({ title, user = null, body, wide = false }) {
   .pane { overflow: auto; min-width: 0; background: #fff; border: 1px solid #d1d5db; padding: 0 .75rem .75rem; }
   .pane h2 { position: sticky; top: 0; margin: 0 -.75rem .5rem; padding: .5rem .75rem; background: #f3f4f6; font-size: 1rem; }
   table.vtable { font-size: .9rem; }
-  table.vtable th { position: sticky; top: 2.6rem; }
   table.vtable ul { margin: 0; padding-left: 1.1rem; }
   table.vtable textarea { min-height: 2.75rem; }
   table.vtable select, table.vtable button { margin-top: .25rem; }

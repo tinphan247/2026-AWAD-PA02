@@ -464,3 +464,10 @@ test('TA view: verdicts are a table on the left and the source is on the right, 
     await srv.close();
   }
 });
+
+test('TA view: the verdict table header does not float over the rows when the pane scrolls', async () => {
+  const html = await import('../../src/web/html.js');
+  const page = html.layout({ title: 't', body: '<p>x</p>' });
+  assert.doesNotMatch(page, /table\.vtable th \{[^}]*position: sticky/);
+  assert.match(page, /\.pane h2 \{[^}]*position: sticky/);
+});

@@ -270,7 +270,7 @@ test('TA view: a decision made on the page returns to the page, and the verdict 
       redirect: 'manual',
     });
     assert.equal(res.status, 303);
-    assert.equal(res.headers.get('location'), `/ta/submissions/${submission.id}`);
+    assert.equal(res.headers.get('location'), `/ta/submissions/${submission.id}#verdicts`);
     assert.equal(app.testing.webStore.findVerdict(flagged.id)?.taDecision, 'violation');
   } finally {
     await srv.close();
@@ -311,7 +311,7 @@ test('TA view: the review page links each submission to its page', async () => {
     assert.equal(res.status, 200);
     assert.match(
       await res.text(),
-      new RegExp(`<a href="/ta/submissions/${submission.id}">#${submission.id}</a>`),
+      new RegExp(`<a href="/ta/submissions/${submission.id}\\?tab=all">#${submission.id}</a>`),
     );
   } finally {
     await srv.close();
@@ -339,8 +339,8 @@ test('TA view: previous and next go to the neighbouring counted submissions of t
     const ta1 = await login(srv.base, 'ta1-token');
 
     const middle = await (await view(srv.base, ta1, second.id)).text();
-    assert.match(middle, new RegExp(`href="/ta/submissions/${first.id}">← Bài trước`));
-    assert.match(middle, new RegExp(`href="/ta/submissions/${third.id}">Bài sau`));
+    assert.match(middle, new RegExp(`href="/ta/submissions/${first.id}\\?tab=queue">← Bài trước`));
+    assert.match(middle, new RegExp(`href="/ta/submissions/${third.id}\\?tab=queue">Bài sau`));
 
     const start1 = await (await view(srv.base, ta1, first.id)).text();
     assert.doesNotMatch(start1, /href="[^"]*">← Bài trước/);
@@ -372,8 +372,8 @@ test('TA view: previous and next skip a replaced submission that is no longer co
     });
     const ta1 = await login(srv.base, 'ta1-token');
     const html = await (await view(srv.base, ta1, other.id)).text();
-    assert.doesNotMatch(html, new RegExp(`/ta/submissions/${old.id}"`));
-    assert.match(html, new RegExp(`href="/ta/submissions/${replacement.id}">Bài sau`));
+    assert.doesNotMatch(html, new RegExp(`/ta/submissions/${old.id}[?"]`));
+    assert.match(html, new RegExp(`href="/ta/submissions/${replacement.id}\\?tab=queue">Bài sau`));
   } finally {
     await srv.close();
   }
@@ -389,6 +389,69 @@ test('TA view: a final newline in the source does not add an empty last line', a
     assert.match(html, /<tr id="L2"/);
     assert.doesNotMatch(html, /<tr id="L3"/);
     assert.match(html, /· 2 dòng/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: the review page keeps its tab in the link and anchors each submission', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, submission } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const html = await (
+      await fetch(`${srv.base}/ta/labs/${lab.id}/review?tab=all`, { headers: { cookie: ta1 } })
+    ).text();
+    assert.match(html, new RegExp(`<tr id="s${submission.id}">`));
+    assert.equal(html.split(`id="s${submission.id}"`).length, 2, 'one anchor per submission');
+    assert.match(html, new RegExp(`href="/ta/submissions/${submission.id}\\?tab=all"`));
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: going back from a submission lands on its row in the tab the TA came from', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, submission } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const fromAll = await (
+      await fetch(`${srv.base}/ta/submissions/${submission.id}?tab=all`, {
+        headers: { cookie: ta1 },
+      })
+    ).text();
+    assert.match(
+      fromAll,
+      new RegExp(`href="/ta/labs/${lab.id}/review\\?tab=all#s${submission.id}"`),
+    );
+    const fromQueue = await (await view(srv.base, ta1, submission.id)).text();
+    assert.match(
+      fromQueue,
+      new RegExp(`href="/ta/labs/${lab.id}/review\\?tab=queue#s${submission.id}"`),
+    );
+    const junk = await (
+      await fetch(`${srv.base}/ta/submissions/${submission.id}?tab=%22%3E%3Cx`, {
+        headers: { cookie: ta1 },
+      })
+    ).text();
+    assert.match(junk, /\?tab=queue#s/);
+    assert.doesNotMatch(junk, /<x/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: the source sits in a scrolling box so the verdicts stay close', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const html = await (await view(srv.base, ta1, submission.id)).text();
+    assert.match(html, /<div class="codebox"><table class="code">/);
+    assert.match(html, /<h2 id="verdicts">/);
   } finally {
     await srv.close();
   }

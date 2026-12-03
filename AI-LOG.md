@@ -1403,3 +1403,26 @@
   not run (its tests are skipped without a database). The order is by id, not
   by the review queue, so a TA who works only the queue still uses the review
   page to choose the next item.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): the TA submission page with a long list
+
+- Prompt (Tùng's own words): "lỡ như danh sách dài thì ấn vô 1 bài ở dưới xong
+  phải cuộn lên trên để xem à".
+- Found: opening a submission already starts at the top of its page, but
+  "Về review" went back to the top of a long table, and a long source pushed
+  the verdicts far down.
+- Changed: the first row of each submission on the review page has an anchor
+  (`#s<id>`), the links carry the tab (`?tab=queue|all`, anything else becomes
+  `queue`), and "Về review" returns to that row in the same tab. The source
+  sits in a box that scrolls on its own (26 rem), so the verdict table stays
+  close. A decision made on the page returns to `#verdicts`; the `next` field
+  still accepts only the path of that submission (with `?tab=all|queue`).
+- Changed (tests): three earlier tests in `test/web/ta-submission-view.test.js`
+  now expect `?tab=` in the links, because the links changed on purpose; their
+  other checks are unchanged. Three new tests cover the anchors, the way back
+  and the scrolling box.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass
+  (399 tests, 387 pass, 12 skipped, 0 fail); screenshot of a 120-line source
+  with headless Chromium.
+- Not verified: browser Back scroll restoration (left to the browser); a
+  decision saved on the review page still returns to the top of that page.

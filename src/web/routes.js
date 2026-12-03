@@ -242,6 +242,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     for (const submission of submissions) {
       const student = store.findUser(submission.studentId);
       const verdicts = await store.listVerdictsForSubmission(submission.id);
+      let anchored = false;
 
       for (const constraint of lab.constraints) {
         const verdict = verdicts.find((entry) => entry.constraintId === constraint.id) ?? null;
@@ -253,8 +254,10 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
             ? '<div class="muted">không vào mẫu review 10%</div>'
             : '';
 
-        rows.push(`<tr>
-          <td><a href="/ta/submissions/${submission.id}">#${submission.id}</a></td>
+        const anchor = anchored ? '' : ` id="s${submission.id}"`;
+        anchored = true;
+        rows.push(`<tr${anchor}>
+          <td><a href="/ta/submissions/${submission.id}?tab=${tab}">#${submission.id}</a></td>
           <td>${escapeHtml(student?.name ?? `user ${submission.studentId}`)}</td>
           <td>${escapeHtml(constraint.text)}<div class="muted">trừ ${constraint.deduction}</div></td>
           <td>${verdictBadge(verdict)}${sampleNote}</td>
@@ -394,12 +397,13 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
    * @param {import('./store.js').User} user
    * @param {import('../domain/labs.js').Lab} lab
    * @param {Submission} submission
+   * @param {'queue' | 'all'} tab the review tab the TA came from
    * @returns {Promise<void>}
    */
-  async function renderTaSubmission(res, user, lab, submission) {
+  async function renderTaSubmission(res, user, lab, submission, tab) {
     const student = store.findUser(submission.studentId);
     const verdicts = await store.listVerdictsForSubmission(submission.id);
-    const returnTo = `/ta/submissions/${submission.id}`;
+    const returnTo = `/ta/submissions/${submission.id}?tab=${tab}`;
 
     // Counted submissions of the lab in id order, so a TA can go through them one by one.
     const counted = (await store.listSubmissions({ labId: lab.id }))
@@ -411,11 +415,11 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     const pager = `<p class="pager">${
       previous === null
         ? '<span class="muted">← Bài trước</span>'
-        : `<a href="/ta/submissions/${previous.id}">← Bài trước (#${previous.id})</a>`
+        : `<a href="/ta/submissions/${previous.id}?tab=${tab}">← Bài trước (#${previous.id})</a>`
     } · ${
       next === null
         ? '<span class="muted">Bài sau →</span>'
-        : `<a href="/ta/submissions/${next.id}">Bài sau (#${next.id}) →</a>`
+        : `<a href="/ta/submissions/${next.id}?tab=${tab}">Bài sau (#${next.id}) →</a>`
     }</p>`;
 
     const highlighted = new Set(verdicts.flatMap((verdict) => verdict.evidence.map((e) => e.line)));
@@ -470,14 +474,14 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
 
       ${pager}
       <h2>Mã nguồn</h2>
-      <table class="code"><tbody>${code}</tbody></table>
+      <div class="codebox"><table class="code"><tbody>${code}</tbody></table></div>
       <p class="muted">Dòng được tô vàng là dòng được trích làm evidence.</p>
 
-      <h2>Verdict constraint</h2>
+      <h2 id="verdicts">Verdict constraint</h2>
       <table><thead><tr><th>Constraint</th><th>Verdict</th><th>Evidence</th><th>TA</th></tr></thead>
         <tbody>${rows}</tbody></table>
       ${pager}
-      <p><a href="/ta/labs/${lab.id}/review">← Về review</a></p>`;
+      <p><a href="/ta/labs/${lab.id}/review?tab=${tab}#s${submission.id}">← Về review</a></p>`;
 
     sendHtml(res, 200, layout({ title: `Bài nộp #${submission.id}`, user, body }), {
       'cache-control': 'no-store',
@@ -739,7 +743,8 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           sendError(res, 403, 'Lab này thuộc lớp khác.', { user });
           return true;
         }
-        await renderTaSubmission(res, user, lab, submission);
+        const tab = url.searchParams.get('tab') === 'all' ? 'all' : 'queue';
+        await renderTaSubmission(res, user, lab, submission, tab);
         return true;
       }
 
@@ -826,10 +831,11 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         await store.decideVerdict(verdictId, decision, evidence);
         // Only a fixed in-site path is accepted, so the form cannot redirect elsewhere.
         const next = form.fields.next ?? '';
-        redirect(
-          res,
-          next === `/ta/submissions/${submission.id}` ? next : `/ta/labs/${lab.id}/review`,
-        );
+        const onPage =
+          next === `/ta/submissions/${submission.id}?tab=all` ||
+          next === `/ta/submissions/${submission.id}?tab=queue` ||
+          next === `/ta/submissions/${submission.id}`;
+        redirect(res, onPage ? `${next}#verdicts` : `/ta/labs/${lab.id}/review`);
         return true;
       }
 

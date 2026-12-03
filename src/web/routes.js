@@ -420,6 +420,8 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
 
     const highlighted = new Set(verdicts.flatMap((verdict) => verdict.evidence.map((e) => e.line)));
     const lines = submission.sourceCode.split(/\r\n|\r|\n/);
+    // A final newline ends the last line; it does not start another one.
+    if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
     const code = lines
       .map(
         (text, index) =>

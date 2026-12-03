@@ -378,3 +378,18 @@ test('TA view: previous and next skip a replaced submission that is no longer co
     await srv.close();
   }
 });
+
+test('TA view: a final newline in the source does not add an empty last line', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, 'first\nsecond\n');
+    const ta1 = await login(srv.base, 'ta1-token');
+    const html = await (await view(srv.base, ta1, submission.id)).text();
+    assert.match(html, /<tr id="L2"/);
+    assert.doesNotMatch(html, /<tr id="L3"/);
+    assert.match(html, /· 2 dòng/);
+  } finally {
+    await srv.close();
+  }
+});

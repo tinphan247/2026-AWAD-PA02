@@ -443,15 +443,21 @@ test('TA view: going back from a submission lands on its row in the tab the TA c
   }
 });
 
-test('TA view: the source sits in a scrolling box so the verdicts stay close', async () => {
+test('TA view: verdicts are on the left and the source on the right, side by side', async () => {
   const app = createApp();
   const srv = await start(app);
   try {
     const { submission } = await seedSubmission(app, SOURCE);
     const ta1 = await login(srv.base, 'ta1-token');
     const html = await (await view(srv.base, ta1, submission.id)).text();
-    assert.match(html, /<div class="codebox"><table class="code">/);
+    assert.match(html, /<div class="split">/);
+    const left = html.indexOf('class="pane verdicts"');
+    const right = html.indexOf('class="pane source"');
+    assert.ok(left > 0 && right > left, 'verdict pane comes first, source pane second');
+    assert.ok(html.indexOf('class="vcard"') > left && html.indexOf('class="vcard"') < right);
+    assert.ok(html.indexOf('<table class="code">') > right);
     assert.match(html, /<h2 id="verdicts">/);
+    assert.match(html, /<main class="wide">/);
   } finally {
     await srv.close();
   }

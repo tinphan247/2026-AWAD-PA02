@@ -26,10 +26,10 @@ export function escapeHtml(value) {
 /** @typedef {{ id: number, name: string, role: 'admin' | 'ta' | 'student' }} SessionUser */
 
 /**
- * @param {{ title: string, user?: SessionUser | null, body: string }} input
+ * @param {{ title: string, user?: SessionUser | null, body: string, wide?: boolean }} input
  * @returns {string}
  */
-export function layout({ title, user = null, body }) {
+export function layout({ title, user = null, body, wide = false }) {
   const nav =
     user === null
       ? ''
@@ -48,6 +48,7 @@ export function layout({ title, user = null, body }) {
   nav { display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
   nav form { margin: 0; }
   main { max-width: 64rem; margin: 1.5rem auto; padding: 0 1.25rem 3rem; }
+  main.wide { max-width: 96rem; }
   table { border-collapse: collapse; width: 100%; background: #fff; }
   th, td { border: 1px solid #d1d5db; padding: .45rem .6rem; text-align: left; vertical-align: top; }
   th { background: #f3f4f6; }
@@ -64,8 +65,15 @@ export function layout({ title, user = null, body }) {
   textarea { min-height: 8rem; }
   button { font: inherit; padding: .45rem .9rem; margin-top: .5rem; cursor: pointer; }
   code { background: #f3f4f6; padding: 0 .2rem; }
-  .codebox { max-height: 26rem; overflow: auto; border: 1px solid #d1d5db; background: #fff; }
+  .split { display: grid; grid-template-columns: minmax(20rem, 2fr) 3fr; gap: 1rem; height: calc(100vh - 17rem); min-height: 24rem; }
+  .pane { overflow: auto; min-width: 0; background: #fff; border: 1px solid #d1d5db; padding: 0 .75rem .75rem; }
+  .pane h2 { position: sticky; top: 0; margin: 0 -.75rem .5rem; padding: .5rem .75rem; background: #f3f4f6; font-size: 1rem; }
+  .vcard { border-bottom: 1px solid #e5e7eb; padding: .5rem 0 .75rem; }
+  .vcard ul { margin: .25rem 0; padding-left: 1.2rem; }
+  .vcard textarea { min-height: 3.5rem; }
+  @media (max-width: 60rem) { .split { display: block; height: auto; } .pane { max-height: 32rem; margin-bottom: 1rem; } }
   table.code { font: .85rem/1.35 ui-monospace, monospace; }
+  table.code { width: auto; min-width: 100%; }
   table.code td { padding: 0 .5rem; border: 0; }
   table.code .ln { width: 1%; color: #6b7280; text-align: right; user-select: none; background: #f3f4f6; }
   table.code .src { white-space: pre; }
@@ -77,7 +85,7 @@ export function layout({ title, user = null, body }) {
 </head>
 <body>
 <header>${nav}</header>
-<main>${body}</main>
+<main${wide ? ' class="wide"' : ''}>${body}</main>
 </body>
 </html>`;
 }

@@ -434,12 +434,12 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       )
       .join('');
 
-    const rows = lab.constraints
+    const cards = lab.constraints
       .map((constraint) => {
         const verdict = verdicts.find((entry) => entry.constraintId === constraint.id) ?? null;
         const evidence =
           verdict === null || verdict.evidence.length === 0
-            ? '<span class="muted">—</span>'
+            ? ''
             : `<ul>${verdict.evidence
                 .map(
                   (line) =>
@@ -454,36 +454,39 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
                   ? ''
                   : ` · unsure: ${escapeHtml(verdict.unsureReason)}`
               }</div>`;
-        return `<tr>
-          <td>${escapeHtml(constraint.text)}<div class="muted">trừ ${constraint.deduction}</div></td>
-          <td>${verdictBadge(verdict)}${source}</td>
-          <td>${evidence}</td>
-          <td>${verdict === null ? '—' : decisionCell(verdict, returnTo)}</td>
-        </tr>`;
+        return `<article class="vcard">
+          <div><strong>${escapeHtml(constraint.text)}</strong>
+            <span class="muted">· trừ ${constraint.deduction}</span></div>
+          <div>${verdictBadge(verdict)}${source}</div>
+          ${evidence}
+          ${verdict === null ? '' : decisionCell(verdict, returnTo)}
+        </article>`;
       })
       .join('');
 
     const body = `<h1>Bài nộp #${submission.id}</h1>
       <p>Lab: <a href="/ta/labs/${lab.id}/review">${escapeHtml(lab.title)}</a> ·
-        sinh viên: ${escapeHtml(student?.name ?? `user ${submission.studentId}`)}</p>
-      <p>Trạng thái: <span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">
-        ${escapeHtml(submission.status)}</span>
+        sinh viên: ${escapeHtml(student?.name ?? `user ${submission.studentId}`)} ·
+        <span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">${escapeHtml(submission.status)}</span>
         ${submission.counted ? '' : '<span class="muted">(bài cũ, không được tính)</span>'}</p>
       <p class="muted">Nộp lúc ${escapeHtml(submission.submittedAt)} ·
-        ${Buffer.byteLength(submission.sourceCode, 'utf8')} byte mã nguồn · ${lines.length} dòng</p>
-
+        ${Buffer.byteLength(submission.sourceCode, 'utf8')} byte mã nguồn · ${lines.length} dòng ·
+        dòng tô vàng là evidence</p>
       ${pager}
-      <h2>Mã nguồn</h2>
-      <div class="codebox"><table class="code"><tbody>${code}</tbody></table></div>
-      <p class="muted">Dòng được tô vàng là dòng được trích làm evidence.</p>
 
-      <h2 id="verdicts">Verdict constraint</h2>
-      <table><thead><tr><th>Constraint</th><th>Verdict</th><th>Evidence</th><th>TA</th></tr></thead>
-        <tbody>${rows}</tbody></table>
-      ${pager}
+      <div class="split">
+        <section class="pane verdicts" aria-labelledby="verdicts">
+          <h2 id="verdicts">Verdict constraint</h2>
+          ${cards}
+        </section>
+        <section class="pane source" aria-labelledby="source-title">
+          <h2 id="source-title">Mã nguồn</h2>
+          <table class="code"><tbody>${code}</tbody></table>
+        </section>
+      </div>
       <p><a href="/ta/labs/${lab.id}/review?tab=${tab}#s${submission.id}">← Về review</a></p>`;
 
-    sendHtml(res, 200, layout({ title: `Bài nộp #${submission.id}`, user, body }), {
+    sendHtml(res, 200, layout({ title: `Bài nộp #${submission.id}`, user, body, wide: true }), {
       'cache-control': 'no-store',
       'content-security-policy':
         "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",

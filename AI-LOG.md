@@ -1426,3 +1426,23 @@
   with headless Chromium.
 - Not verified: browser Back scroll restoration (left to the browser); a
   decision saved on the review page still returns to the top of that page.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): verdicts and source side by side
+
+- Prompt (Tùng's own words): "giờ tôi muốn phần source code nằm bên phải,
+  verdict bên trái với chiều cao như nhau chứ ko phải code r mới tới verdict
+  nằm bên dưới".
+- Changed: the TA submission page is a two-column grid. The verdicts are on
+  the left, one card per constraint (badge, who decided, evidence links, and
+  the decision form), and the source with line numbers on the right. Both
+  panes have the same height and scroll on their own, with a sticky heading.
+  `layout()` gets an optional `wide` flag so only this page uses the wider
+  `main`. Below 60 rem the panes stack. The "Bài trước / Bài sau" links appear
+  once, above the panes.
+- Changed (test): the earlier test of the scrolling code box now checks the
+  new structure (verdict pane before source pane, wide `main`); its purpose,
+  keeping the verdicts next to the code, is unchanged.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
+  headless Chromium at 1440x900 shows both panes 628 px high, and a link to
+  `#L9` scrolls the source pane.
+- Not verified: narrow screens and printing were not looked at.

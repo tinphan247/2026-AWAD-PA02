@@ -298,3 +298,83 @@ test('TA view: a decision cannot redirect to any other address', async () => {
     await srv.close();
   }
 });
+
+test('TA view: the review page links each submission to its page', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, submission } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+    const res = await fetch(`${srv.base}/ta/labs/${lab.id}/review?tab=all`, {
+      headers: { cookie: ta1 },
+    });
+    assert.equal(res.status, 200);
+    assert.match(
+      await res.text(),
+      new RegExp(`<a href="/ta/submissions/${submission.id}">#${submission.id}</a>`),
+    );
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: previous and next go to the neighbouring counted submissions of the lab', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, submission: first } = await seedSubmission(app, SOURCE);
+    const store = app.testing.webStore;
+    const second = store.createSubmission({
+      labId: lab.id,
+      studentId: 5,
+      sourceCode: 'b',
+      submittedAt: '2026-12-01T10:31:00.000Z',
+    });
+    const third = store.createSubmission({
+      labId: lab.id,
+      studentId: 6,
+      sourceCode: 'c',
+      submittedAt: '2026-12-01T10:32:00.000Z',
+    });
+    const ta1 = await login(srv.base, 'ta1-token');
+
+    const middle = await (await view(srv.base, ta1, second.id)).text();
+    assert.match(middle, new RegExp(`href="/ta/submissions/${first.id}">← Bài trước`));
+    assert.match(middle, new RegExp(`href="/ta/submissions/${third.id}">Bài sau`));
+
+    const start1 = await (await view(srv.base, ta1, first.id)).text();
+    assert.doesNotMatch(start1, /href="[^"]*">← Bài trước/);
+    const end = await (await view(srv.base, ta1, third.id)).text();
+    assert.doesNotMatch(end, /href="[^"]*">Bài sau/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: previous and next skip a replaced submission that is no longer counted', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, submission: old } = await seedSubmission(app, SOURCE);
+    const store = app.testing.webStore;
+    const other = store.createSubmission({
+      labId: lab.id,
+      studentId: 5,
+      sourceCode: 'b',
+      submittedAt: '2026-12-01T10:31:00.000Z',
+    });
+    // Student 4 submits again: the first submission stops counting.
+    const replacement = store.createSubmission({
+      labId: lab.id,
+      studentId: 4,
+      sourceCode: 'c',
+      submittedAt: '2026-12-01T10:40:00.000Z',
+    });
+    const ta1 = await login(srv.base, 'ta1-token');
+    const html = await (await view(srv.base, ta1, other.id)).text();
+    assert.doesNotMatch(html, new RegExp(`/ta/submissions/${old.id}"`));
+    assert.match(html, new RegExp(`href="/ta/submissions/${replacement.id}">Bài sau`));
+  } finally {
+    await srv.close();
+  }
+});

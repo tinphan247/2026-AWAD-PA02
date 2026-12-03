@@ -254,7 +254,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
             : '';
 
         rows.push(`<tr>
-          <td>#${submission.id}</td>
+          <td><a href="/ta/submissions/${submission.id}">#${submission.id}</a></td>
           <td>${escapeHtml(student?.name ?? `user ${submission.studentId}`)}</td>
           <td>${escapeHtml(constraint.text)}<div class="muted">trừ ${constraint.deduction}</div></td>
           <td>${verdictBadge(verdict)}${sampleNote}</td>
@@ -401,6 +401,23 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     const verdicts = await store.listVerdictsForSubmission(submission.id);
     const returnTo = `/ta/submissions/${submission.id}`;
 
+    // Counted submissions of the lab in id order, so a TA can go through them one by one.
+    const counted = (await store.listSubmissions({ labId: lab.id }))
+      .filter((entry) => entry.counted)
+      .sort((a, b) => a.id - b.id);
+    const position = counted.findIndex((entry) => entry.id === submission.id);
+    const previous = position > 0 ? (counted[position - 1] ?? null) : null;
+    const next = position >= 0 ? (counted[position + 1] ?? null) : null;
+    const pager = `<p class="pager">${
+      previous === null
+        ? '<span class="muted">← Bài trước</span>'
+        : `<a href="/ta/submissions/${previous.id}">← Bài trước (#${previous.id})</a>`
+    } · ${
+      next === null
+        ? '<span class="muted">Bài sau →</span>'
+        : `<a href="/ta/submissions/${next.id}">Bài sau (#${next.id}) →</a>`
+    }</p>`;
+
     const highlighted = new Set(verdicts.flatMap((verdict) => verdict.evidence.map((e) => e.line)));
     const lines = submission.sourceCode.split(/\r\n|\r|\n/);
     const code = lines
@@ -449,6 +466,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       <p class="muted">Nộp lúc ${escapeHtml(submission.submittedAt)} ·
         ${Buffer.byteLength(submission.sourceCode, 'utf8')} byte mã nguồn · ${lines.length} dòng</p>
 
+      ${pager}
       <h2>Mã nguồn</h2>
       <table class="code"><tbody>${code}</tbody></table>
       <p class="muted">Dòng được tô vàng là dòng được trích làm evidence.</p>
@@ -456,6 +474,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       <h2>Verdict constraint</h2>
       <table><thead><tr><th>Constraint</th><th>Verdict</th><th>Evidence</th><th>TA</th></tr></thead>
         <tbody>${rows}</tbody></table>
+      ${pager}
       <p><a href="/ta/labs/${lab.id}/review">← Về review</a></p>`;
 
     sendHtml(res, 200, layout({ title: `Bài nộp #${submission.id}`, user, body }), {

@@ -1387,3 +1387,19 @@
 - Not verified: the page was not opened in a browser, and the Postgres store
   was not run (its tests are skipped without a database). The link from the
   review page to this page is a separate change.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): links and previous/next for the TA submission page
+
+- Prompt (Tùng's own words): "làm pr2 đi", after the first part (the page
+  `GET /ta/submissions/:id`) was done.
+- Changed (`src/web/routes.js`): on the review page the submission number is a
+  link to its page. The page has "Bài trước" and "Bài sau" links above and
+  below the source; they go through the counted submissions of the lab in id
+  order, so a replaced submission (FAQ-02) is skipped.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass.
+  Three new tests in `test/web/ta-submission-view.test.js` cover the link, the
+  neighbours, and the skipped replaced submission; no model is used.
+- Not verified: the pages were not opened in a browser; the Postgres store was
+  not run (its tests are skipped without a database). The order is by id, not
+  by the review queue, so a TA who works only the queue still uses the review
+  page to choose the next item.

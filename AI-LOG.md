@@ -1359,3 +1359,17 @@
   statement, `ci.yml` -> code); `npm run format:check` passes. Not verified:
   the workflow has not run on GitHub yet; a docs-only fork PR now passes
   `eval` without a key (no model call is needed for it).
+
+## 2026-12-03 — Copilot: lower CI eval request rate after Gemini 429s
+
+- Task: diagnose and fix the failing `eval` job in Actions run 47033759309.
+- Found: the checker received repeated Gemini HTTP 429 quota errors at the
+  configured 6-second request spacing. The resulting 21 `model_error` unsure
+  predictions left recall at 75.7% (target 90%) and unsure rate at 20.6%
+  (target 20%).
+- Changed: `.github/workflows/ci.yml` now spaces calls 12 seconds apart (5 per
+  minute) for both the dev gate and the report-only own cases. Evaluation
+  data, model verdict thresholds and retry behavior are unchanged.
+- Verified: lint, format check, type check and tests pass (368 pass, 12
+  skipped); no real model was called. The failed run's API quota cannot be
+  reproduced locally, so the rate change still needs confirmation in Actions.

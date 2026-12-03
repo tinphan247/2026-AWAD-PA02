@@ -173,16 +173,16 @@ jobs:
           fi
 
       # The model name comes from bin/check.mjs only (one place to configure).
-      # A call start every 6 s (10 a minute) instead of the 4 s default (15 a
-      # minute, exactly the free-tier limit), so the retries of a 429 or 503 do
-      # not push the run over it. About 10 minutes per run, inside the 30 min
-      # job limit. The spacing holds inside one run only: two eval runs at the
-      # same time still share the limit.
+      # Start calls every 12 s (5 a minute) to stay below the quota that caused
+      # 429s at the previous 10-a-minute rate. About 14 minutes for the 67
+      # semantic pairs, before retries, inside the 30 min job limit. The spacing
+      # holds inside one run only: two eval runs at the same time still share
+      # the limit.
       - name: Run checker (dev set)
         if: needs.changes.outputs.code != 'false'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          MODEL_MIN_INTERVAL_MS: '6000'
+          MODEL_MIN_INTERVAL_MS: '12000'
         run: node bin/check.mjs --dataset leetkob-eval --out runs/ci/dev/predictions.jsonl
 
       - name: Evaluate predictions (dev set, gate)
@@ -204,7 +204,7 @@ jobs:
         continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          MODEL_MIN_INTERVAL_MS: '6000'
+          MODEL_MIN_INTERVAL_MS: '12000'
         run: node bin/check.mjs --dataset leetkob-eval-extra --out runs/ci/extra/predictions.jsonl
 
       - name: Evaluate predictions (own cases, report only)

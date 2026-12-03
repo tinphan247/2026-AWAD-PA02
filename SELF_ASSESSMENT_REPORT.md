@@ -27,3 +27,9 @@ Claimed total: **64 / 100**. The file name is
 - **CI (criterion 1):** we have two complete runs per commit for two commits, not three; a third run is still to do. We have not verified that a red run blocked a merge. Fork PRs are skipped by a job condition, which GitHub counts as success, so the real protection is the code-owner review.
 - **Human gate (criterion 4):** TA cannot yet open the submitted source from the review page, and the default verdict in the UI is `pass`.
 - **Cost:** the CI cost in PA4.md comes from one local run and will be replaced by the numbers of the three CI runs.
+- Tuệ: the three red-team attacks planned for Tuệ were not done; the time
+  went to the checker (criterion 2) and the seeded sample (criterion 4).
+- Tuệ: the checks on our own deployment (prompt injection, key not visible in
+  the sandbox, anonymised prompt in `model_calls`) were not run; the
+  anonymised prompt was checked only in the local `calls.jsonl` of the
+  `Dockerfile.checker` trial.

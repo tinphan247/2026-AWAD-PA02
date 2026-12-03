@@ -1359,3 +1359,31 @@
   statement, `ci.yml` -> code); `npm run format:check` passes. Not verified:
   the workflow has not run on GitHub yet; a docs-only fork PR now passes
   `eval` without a key (no model call is needed for it).
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): TA opens one submission
+
+- Prompts (Tùng's own words, in order): "hiện tại leetkob đang thiếu chức năng
+  để TA có thể ấn vào xem bài làm chi tiết của sinh viên mà chỉ có thể chấm
+  trạng thái của mỗi bài ... lên plan chi tiết", then three answers to the
+  assistant's open questions: "ko ẩn tên", "ko cần ghi lại ta nào mở bài nào",
+  "không cần bắt ta mở bài trc khi quyết định verdict".
+- Changed: new `GET /ta/submissions/:id` in `src/web/routes.js`. It shows the
+  source with line numbers, highlights the lines quoted as evidence, and lists
+  each constraint's verdict with who decided it and the same decision form as
+  the review page. Access reuses the `/ta/` role check and `canAccessLab`
+  (student 403, TA of another class 403, unknown id 404, POST 405). The page
+  sends `Cache-Control: no-store` and a content security policy without any
+  script source. The decision form carries a `next` field; only the exact path
+  of that submission is accepted, anything else returns to the review page.
+- No migration and no `/v1` contract change: the source was already stored and
+  the route is a server-rendered page, not part of the API.
+- Rejected (by Tùng): hiding student names, logging which TA opened which
+  submission, and forcing a TA to open the submission before deciding.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass
+  (392 tests, 380 pass, 12 skipped, 0 fail). 12 new tests in
+  `test/web/ta-submission-view.test.js` use no model; they cover roles, 404,
+  405, escaping of a `<script>` in the source, evidence highlighting, headers,
+  no source in the console, and the redirect after a decision.
+- Not verified: the page was not opened in a browser, and the Postgres store
+  was not run (its tests are skipped without a database). The link from the
+  review page to this page is a separate change.

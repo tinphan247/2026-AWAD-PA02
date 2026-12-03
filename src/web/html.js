@@ -64,6 +64,11 @@ export function layout({ title, user = null, body }) {
   textarea { min-height: 8rem; }
   button { font: inherit; padding: .45rem .9rem; margin-top: .5rem; cursor: pointer; }
   code { background: #f3f4f6; padding: 0 .2rem; }
+  table.code { font: .85rem/1.35 ui-monospace, monospace; }
+  table.code td { padding: 0 .5rem; border: 0; }
+  table.code .ln { color: #6b7280; text-align: right; user-select: none; background: #f3f4f6; }
+  table.code .src { white-space: pre; }
+  table.code tr.hl { background: #fef08a; }
   ul.tabs { display: flex; gap: .5rem; list-style: none; padding: 0; }
   ul.tabs a { padding: .35rem .7rem; border: 1px solid #d1d5db; border-radius: .3rem; text-decoration: none; }
   ul.tabs a[aria-current=page] { background: #1f2937; color: #fff; }

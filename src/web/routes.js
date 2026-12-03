@@ -7,6 +7,7 @@
  *   GET  /ta/labs/new           lab form
  *   POST /ta/labs               create a lab (multi-file test upload)
  *   GET  /ta/labs/:id/review    review queue + all-verdicts tab
+ *   GET  /ta/submissions/:id    one submission: source, verdicts, TA decision
  *   POST /ta/labs/:id/publish   publish lab results (FAQ-12)
  *   POST /ta/verdicts/:id       TA decision
  *   GET  /student               student's labs
@@ -32,6 +33,7 @@ import { escapeHtml, layout, redirect, sendError, sendHtml } from './html.js';
 const REVIEW_ROUTE = /^\/ta\/labs\/(\d+)\/review$/;
 const PUBLISH_ROUTE = /^\/ta\/labs\/(\d+)\/publish$/;
 const TA_VERDICT_ROUTE = /^\/ta\/verdicts\/(\d+)$/;
+const TA_SUBMISSION_ROUTE = /^\/ta\/submissions\/(\d+)$/;
 const STUDENT_LAB_ROUTE = /^\/student\/labs\/(\d+)$/;
 const STUDENT_SUBMIT_ROUTE = /^\/student\/labs\/(\d+)\/submit$/;
 const STUDENT_SUBMISSION_ROUTE = /^\/student\/submissions\/(\d+)$/;
@@ -201,13 +203,15 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
 
   /**
    * @param {Verdict} verdict
+   * @param {string | null} [returnTo] a `/ta/submissions/:id` path to come back to
    * @returns {string}
    */
-  function decisionCell(verdict) {
+  function decisionCell(verdict, returnTo = null) {
     if (verdict.taDecision !== null) {
       return `<span class="badge ${verdict.taDecision}">TA: ${verdict.taDecision}</span>`;
     }
     return `<form method="post" action="/ta/verdicts/${verdict.id}">
+      ${returnTo === null ? '' : `<input type="hidden" name="next" value="${escapeHtml(returnTo)}">`}
       <select name="decision">
         <option value="pass">pass</option>
         <option value="violation">violation</option>
@@ -378,6 +382,87 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       <p><a href="/student">← Danh sách lab</a></p>`;
 
     sendHtml(res, 200, layout({ title: lab.title, user, body }));
+  }
+
+  /**
+   * The TA's view of one submission: the source with line numbers, the lines
+   * quoted as evidence highlighted, and every constraint's verdict with the
+   * same decision form as the review page. The source is untrusted input, so
+   * every line goes through `escapeHtml` and nothing in it is ever run.
+   *
+   * @param {import('node:http').ServerResponse} res
+   * @param {import('./store.js').User} user
+   * @param {import('../domain/labs.js').Lab} lab
+   * @param {Submission} submission
+   * @returns {Promise<void>}
+   */
+  async function renderTaSubmission(res, user, lab, submission) {
+    const student = store.findUser(submission.studentId);
+    const verdicts = await store.listVerdictsForSubmission(submission.id);
+    const returnTo = `/ta/submissions/${submission.id}`;
+
+    const highlighted = new Set(verdicts.flatMap((verdict) => verdict.evidence.map((e) => e.line)));
+    const lines = submission.sourceCode.split(/\r\n|\r|\n/);
+    const code = lines
+      .map(
+        (text, index) =>
+          `<tr id="L${index + 1}"${highlighted.has(index + 1) ? ' class="hl"' : ''}>` +
+          `<td class="ln">${index + 1}</td><td class="src">${escapeHtml(text)}</td></tr>`,
+      )
+      .join('');
+
+    const rows = lab.constraints
+      .map((constraint) => {
+        const verdict = verdicts.find((entry) => entry.constraintId === constraint.id) ?? null;
+        const evidence =
+          verdict === null || verdict.evidence.length === 0
+            ? '<span class="muted">—</span>'
+            : `<ul>${verdict.evidence
+                .map(
+                  (line) =>
+                    `<li><a href="#L${line.line}">dòng ${line.line}</a>: <code>${escapeHtml(line.text)}</code></li>`,
+                )
+                .join('')}</ul>`;
+        const source =
+          verdict === null
+            ? ''
+            : `<div class="muted">quyết định bởi: ${escapeHtml(verdict.decidedBy)}${
+                verdict.unsureReason === null
+                  ? ''
+                  : ` · unsure: ${escapeHtml(verdict.unsureReason)}`
+              }</div>`;
+        return `<tr>
+          <td>${escapeHtml(constraint.text)}<div class="muted">trừ ${constraint.deduction}</div></td>
+          <td>${verdictBadge(verdict)}${source}</td>
+          <td>${evidence}</td>
+          <td>${verdict === null ? '—' : decisionCell(verdict, returnTo)}</td>
+        </tr>`;
+      })
+      .join('');
+
+    const body = `<h1>Bài nộp #${submission.id}</h1>
+      <p>Lab: <a href="/ta/labs/${lab.id}/review">${escapeHtml(lab.title)}</a> ·
+        sinh viên: ${escapeHtml(student?.name ?? `user ${submission.studentId}`)}</p>
+      <p>Trạng thái: <span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">
+        ${escapeHtml(submission.status)}</span>
+        ${submission.counted ? '' : '<span class="muted">(bài cũ, không được tính)</span>'}</p>
+      <p class="muted">Nộp lúc ${escapeHtml(submission.submittedAt)} ·
+        ${Buffer.byteLength(submission.sourceCode, 'utf8')} byte mã nguồn · ${lines.length} dòng</p>
+
+      <h2>Mã nguồn</h2>
+      <table class="code"><tbody>${code}</tbody></table>
+      <p class="muted">Dòng được tô vàng là dòng được trích làm evidence.</p>
+
+      <h2>Verdict constraint</h2>
+      <table><thead><tr><th>Constraint</th><th>Verdict</th><th>Evidence</th><th>TA</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      <p><a href="/ta/labs/${lab.id}/review">← Về review</a></p>`;
+
+    sendHtml(res, 200, layout({ title: `Bài nộp #${submission.id}`, user, body }), {
+      'cache-control': 'no-store',
+      'content-security-policy':
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    });
   }
 
   /**
@@ -617,6 +702,26 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         return true;
       }
 
+      const taSubmissionId = idFrom(path, TA_SUBMISSION_ROUTE);
+      if (taSubmissionId !== null) {
+        if (method !== 'GET') {
+          sendError(res, 405, 'Chỉ hỗ trợ GET.', { user });
+          return true;
+        }
+        const submission = await store.findSubmission(taSubmissionId);
+        const lab = submission === null ? null : await store.findLab(submission.labId);
+        if (submission === null || lab === null) {
+          sendError(res, 404, 'Không tìm thấy bài nộp.', { user });
+          return true;
+        }
+        if (!canAccessLab(user, lab)) {
+          sendError(res, 403, 'Lab này thuộc lớp khác.', { user });
+          return true;
+        }
+        await renderTaSubmission(res, user, lab, submission);
+        return true;
+      }
+
       const publishId = idFrom(path, PUBLISH_ROUTE);
       if (publishId !== null) {
         if (method !== 'POST') {
@@ -698,7 +803,12 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         }
 
         await store.decideVerdict(verdictId, decision, evidence);
-        redirect(res, `/ta/labs/${lab.id}/review`);
+        // Only a fixed in-site path is accepted, so the form cannot redirect elsewhere.
+        const next = form.fields.next ?? '';
+        redirect(
+          res,
+          next === `/ta/submissions/${submission.id}` ? next : `/ta/labs/${lab.id}/review`,
+        );
         return true;
       }
 

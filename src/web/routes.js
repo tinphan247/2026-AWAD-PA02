@@ -229,7 +229,9 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       (submission) => submission.counted,
     );
     const allVerdicts = await store.listVerdictsForLab(lab.id);
-    const queueIds = new Set(selectReviewQueue(allVerdicts).map((verdict) => verdict.id));
+    const queueIds = new Set(
+      selectReviewQueue(allVerdicts, { seed: lab.sampleSeed }).map((verdict) => verdict.id),
+    );
 
     /** @type {string[]} */
     const rows = [];
@@ -647,7 +649,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           return true;
         }
         const allVerdicts = await store.listVerdictsForLab(lab.id);
-        const queue = selectReviewQueue(allVerdicts);
+        const queue = selectReviewQueue(allVerdicts, { seed: lab.sampleSeed });
         if (queue.some((verdict) => verdict.taDecision === null)) {
           sendError(res, 409, 'Còn mục chưa được trợ giảng quyết định, chưa thể công bố.', {
             user,

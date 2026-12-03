@@ -20,7 +20,7 @@
  */
 
 import { defaultSeed } from './store.js';
-import { isBanList } from '../domain/labs.js';
+import { isBanList, newSampleSeed } from '../domain/labs.js';
 import { enqueueJob } from '../queue/claim.js';
 
 /** @param {string} token @returns {string} */
@@ -46,6 +46,7 @@ function toLab(row) {
     createdAt: new Date(row.created_at).toISOString(),
     deadlineAt: new Date(row.deadline_at).toISOString(),
     publishedAt: row.published_at === null ? null : new Date(row.published_at).toISOString(),
+    sampleSeed: Number(row.sample_seed),
   };
 }
 
@@ -185,7 +186,7 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      */
     async listLabs(classId) {
       const { rows } = await db.query(
-        'SELECT id, class_id, title, statement, tests_json, created_by, created_at, deadline_at, published_at FROM labs ORDER BY id DESC',
+        'SELECT id, class_id, title, statement, tests_json, created_by, created_at, deadline_at, published_at, sample_seed FROM labs ORDER BY id DESC',
       );
       const labs = rows
         .filter((row) => classId === null || Number(row.class_id) === classId)
@@ -202,7 +203,7 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      */
     async findLab(id) {
       const { rows } = await db.query(
-        'SELECT id, class_id, title, statement, tests_json, created_by, created_at, deadline_at, published_at FROM labs WHERE id = $1',
+        'SELECT id, class_id, title, statement, tests_json, created_by, created_at, deadline_at, published_at, sample_seed FROM labs WHERE id = $1',
         [id],
       );
       const row = rows[0];
@@ -229,9 +230,9 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
       const effectiveDeadline = deadlineAt ?? new Date(now.getTime() + 24 * 60 * 60 * 1000);
       return db.transaction(async (tx) => {
         const { rows } = await tx.query(
-          `INSERT INTO labs (class_id, title, statement, tests_json, created_by, deadline_at)
-           VALUES ($1, $2, $3, $4, $5, $6)
-            RETURNING id, class_id, title, statement, tests_json, created_by, created_at, deadline_at, published_at`,
+          `INSERT INTO labs (class_id, title, statement, tests_json, created_by, deadline_at, sample_seed)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+            RETURNING id, class_id, title, statement, tests_json, created_by, created_at, deadline_at, published_at, sample_seed`,
           [
             classId,
             title,
@@ -239,6 +240,7 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
             JSON.stringify(tests),
             createdBy,
             effectiveDeadline.toISOString(),
+            newSampleSeed(),
           ],
         );
         const lab = toLab(rows[0]);

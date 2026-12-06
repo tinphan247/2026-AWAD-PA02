@@ -1574,3 +1574,40 @@
   heading stays sticky. A test checks both rules in the layout CSS.
 - Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
   headless Chromium at 1070x620 with the left pane scrolled shows no overlap.
+
+## 2026-12-06 — Tùng — Claude Code (Claude Haiku 5.5): FIT-AI provider, priority list and daily cap (uncommitted)
+
+- Prompts (Tùng's own words, in order): "clone source mới nhất từ repo nhóm về,
+  thêm tùy biến để mở rộng thêm cho cách gọi api này, đồng thời cần đảm bảo tuân
+  thủ các ràng buộc trước đó"; "chưa dc commit, mới chỉ test local thôi";
+  "có thể làm kiểu ưu tiên cho key gemini r khi hết thì qua key ai ngoài ko";
+  "trần 1,8 usd đi".
+- Changed: `src/model/openai-compat.js` and `src/model/provider.js` add an
+  OpenAI-compatible client (FIT-AI, Qwen-27B) selected by `MODEL_PROVIDER`.
+  `MODEL_PROVIDER=gemini,fit-ai` tries Gemini first and moves to FIT-AI only on
+  HTTP 429 or 503 (or a budget refusal); bad keys, bad requests and timeouts
+  are not retried elsewhere. Each provider in a list needs its own key
+  (`GEMINI_API_KEY`, `FIT_AI_API_KEY`).
+- Changed: `src/model/budget.js` and `worker/index.js` cap FIT-AI spend per day
+  (`FIT_AI_DAILY_CAP_USD`, default 1.8 USD), counted from `model_calls` since
+  00:00 UTC (07:00 Vietnam time). The check fails closed.
+- Changed: the call log and the `model_calls` row record the provider that
+  answered (`provider`) and its model. Before this, the recorder wrote
+  `google` for every call, including FIT-AI calls.
+- Changed: `Qwen-27B` is priced at the FIT-AI nominal rate (0.40 USD input,
+  1.00 USD output per million tokens) instead of the Gemini fallback price.
+- Decision (Tùng): keep Gemini as the default, so CI and the `eval` gate still
+  call Gemini only; add FIT-AI as an option, not a replacement.
+- Decision (Tùng): the daily cap is per worker database, not per key. Runs
+  made outside the worker, such as `bin/check.mjs`, are not capped.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass
+  (425 pass, 0 fail, 12 skipped). The provider and budget logic is tested with
+  fake clients and a fake database, without a network or a real model.
+- Verified once before the daily cap: a live FIT-AI run on the UI returned
+  `pass` and `violation` with the expected evidence line, at about 0.002 USD
+  for six calls at the nominal price.
+- Not verified: the daily-cap SQL against Postgres on this branch; the
+  FIT-AI budget at the gateway itself (the gateway's own counter was not read).
+  The course key's terms (use in another course's project) are not confirmed
+  with the lecturer yet.
+- Not committed: waiting for Tùng's go-ahead.

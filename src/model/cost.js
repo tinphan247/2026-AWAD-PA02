@@ -17,6 +17,10 @@ export const PRICING_USD_PER_MILLION = Object.freeze({
   'gemini-2.0-flash': { input: 0.1, output: 0.4 },
   // The model the worker, CI and the held-out run use (PA#4).
   'gemini-3.1-flash-lite': { input: 0.25, output: 1.5 },
+  // HCMUS FIT-AI gateway, nominal price used for budgeting (both Qwen-27B and
+  // Qwen-27B-Long); https://www.fit.hcmus.edu.vn/llm-services/. The student key
+  // is capped at 2 USD per day, reset at 07:00 Vietnam time.
+  'Qwen-27B': { input: 0.4, output: 1 },
 });
 
 /**

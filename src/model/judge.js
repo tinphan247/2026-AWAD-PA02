@@ -35,6 +35,8 @@ import { VERDICT_RESPONSE_SCHEMA, validateVerdictOutput } from './schema.js';
  *   tokensIn: number,
  *   tokensOut: number,
  *   latencyMs: number,
+ *   model?: string,
+ *   provider?: string,
  * }} ModelReply
  */
 
@@ -220,10 +222,13 @@ export async function judgeConstraint({
     return unsure(code === 'TIMEOUT' ? 'timeout' : 'model_error');
   }
 
+  // A priority list of providers (see provider.js) can answer with a different
+  // model than the one passed in; log and bill the one that actually answered.
   const call = makeCallLogEntry({
     submissionId,
     constraintId: constraint.id,
-    model,
+    provider: reply.provider ?? 'google',
+    model: reply.model ?? model,
     result: reply,
     prompt: user,
     at: now(),

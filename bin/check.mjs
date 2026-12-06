@@ -18,10 +18,13 @@
  * that log is the anonymised one (PA#3 exception in AGENTS.md). Student source
  * code is never printed.
  *
- * Only three variables are read on purpose: the key, MODEL_NAME and MODEL_OFF.
- * Timeout, pacing, parallelism and the run budget are defaults below, so the
- * CI job, Dockerfile.checker with marking.env, and a laptop run the same
- * checker. The MODEL_* tuning variables still override them for a one-off run.
+ * Core variables read on purpose: the key, MODEL_NAME, MODEL_OFF and
+ * MODEL_PROVIDER (default "gemini"; "fit-ai" / "openai-compat" calls an
+ * OpenAI-compatible gateway instead, e.g. HCMUS's FIT-AI service — see
+ * `src/model/provider.js`). Timeout, pacing, parallelism and the run budget
+ * are defaults below, so the CI job, Dockerfile.checker with marking.env, and
+ * a laptop run the same checker. The MODEL_* tuning variables still override
+ * them for a one-off run.
  *
  * The held-out run has 30 minutes. After CHECK_BUDGET_MS (25 min) no new model
  * call starts and every remaining semantic pair is written as `unsure`
@@ -35,6 +38,7 @@ import { dirname, join, resolve } from 'node:path';
 import { DatasetError, checkDataset } from '../src/checker/dataset.js';
 import { createModelSemantic } from '../src/checker/model-semantic.js';
 import { createCallLog } from '../src/model/calllog.js';
+import { resolveModelClient } from '../src/model/provider.js';
 
 const USAGE = 'usage: node bin/check.mjs --dataset <folder> --out <predictions.jsonl>';
 
@@ -53,9 +57,26 @@ if (!datasetArg || !outArg) {
 
 const dataset = resolve(datasetArg);
 const out = resolve(outArg);
-const apiKey = process.env.GEMINI_API_KEY ?? process.env.MODEL_API_KEY ?? '';
-const model = process.env.MODEL_NAME || 'gemini-3.1-flash-lite';
+// MODEL_PROVIDER picks the client (default "gemini"; "fit-ai" / "openai-compat"
+// calls an OpenAI-compatible gateway instead, e.g. HCMUS's FIT-AI service; a
+// list such as "gemini,fit-ai" tries them in order). Resolved even when the
+// model is off, so a typo in MODEL_PROVIDER still fails fast instead of
+// silently running with the model off.
+let callModel;
+let provider;
+let resolvedKey;
+try {
+  ({ callModel, provider, apiKey: resolvedKey } = resolveModelClient());
+} catch (error) {
+  console.error(/** @type {Error} */ (error).message);
+  process.exit(2);
+}
+// Single-provider mode reads GEMINI_API_KEY or MODEL_API_KEY; a priority list
+// reads one key per provider inside resolveModelClient.
+const apiKey = resolvedKey ?? process.env.GEMINI_API_KEY ?? process.env.MODEL_API_KEY ?? '';
 const modelWanted = process.env.MODEL_OFF !== '1' && apiKey !== '';
+const model =
+  process.env.MODEL_NAME || (provider === 'gemini' ? 'gemini-3.1-flash-lite' : 'Qwen-27B');
 
 /**
  * A positive number from the environment, or the default.
@@ -102,6 +123,7 @@ if (modelWanted) {
     maxRetries: MAX_RETRIES,
     retryDelayMs: RETRY_DELAY_MS,
     budgetMs: BUDGET_MS,
+    callModel,
     onModelError: (info) =>
       console.error(
         `model error ${info.solution} ${info.constraint} attempt ${info.attempt}: ` +

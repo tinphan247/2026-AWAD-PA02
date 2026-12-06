@@ -8,8 +8,8 @@
     "node": ">=24 <26"
   },
   "scripts": {
-    "dev": "node --watch src/main.js",
-    "start": "node src/main.js",
+    "dev": "node --env-file-if-exists=.env --watch src/main.js",
+    "start": "node --env-file-if-exists=.env src/main.js",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

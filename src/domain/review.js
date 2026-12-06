@@ -91,15 +91,23 @@ export function parseEvidenceLines(text) {
 
 /**
  * A TA may only mark `pass` or `violation`; `unsure` stays until they decide.
- * A `violation` needs at least one evidence line (FAQ-09).
+ * A `violation` needs at least one evidence line (FAQ-09). When `maxLine` is
+ * given (the submission's own line count), an evidence line past the end of
+ * the source is rejected too, so the TA submission page never renders a
+ * `#L<n>` link that goes nowhere.
  *
  * @param {'pass' | 'violation'} decision
  * @param {EvidenceLine[]} evidence
+ * @param {number} [maxLine]
  * @returns {string | null} an error message, or null when the decision is valid
  */
-export function validateDecision(decision, evidence) {
+export function validateDecision(decision, evidence, maxLine = Infinity) {
   if (decision === 'violation' && evidence.length === 0) {
     return 'Một quyết định violation phải kèm ít nhất một dòng evidence (line|text).';
+  }
+  const outOfRange = evidence.find((entry) => entry.line > maxLine);
+  if (outOfRange !== undefined) {
+    return `Dòng evidence ${outOfRange.line} vượt quá số dòng của mã nguồn (${maxLine} dòng).`;
   }
   return null;
 }

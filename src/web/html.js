@@ -118,15 +118,17 @@ export function redirect(res, location, extraHeaders = {}) {
  * @param {import('node:http').ServerResponse} res
  * @param {number} status
  * @param {string} message
- * @param {{ user?: SessionUser | null }} [options]
+ * @param {{ user?: SessionUser | null, backTo?: string }} [options] `backTo` is a
+ *   fixed in-site path to link back to (e.g. the page the TA came from) instead
+ *   of the default home link, so a rejected form does not strand the TA.
  * @returns {void}
  */
-export function sendError(res, status, message, { user = null } = {}) {
+export function sendError(res, status, message, { user = null, backTo = '/' } = {}) {
   const html = layout({
     title: `Lỗi ${status}`,
     user,
     body: `<h1>Lỗi ${status}</h1><p class="error">${escapeHtml(message)}</p>
-           <p><a href="/">Về trang chủ</a></p>`,
+           <p><a href="${escapeHtml(backTo)}">${backTo === '/' ? 'Về trang chủ' : '← Quay lại'}</a></p>`,
   });
   sendHtml(res, status, html);
 }

@@ -406,12 +406,25 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     const returnTo = `/ta/submissions/${submission.id}?tab=${tab}`;
 
     // Counted submissions of the lab in id order, so a TA can go through them one by one.
+    // On the queue tab, walk only submissions that actually have a queued
+    // verdict (FAQ-10): otherwise "← Về review" could land on `?tab=queue#s<id>`
+    // for a submission with no matching row, and the TA lands at the top.
     const counted = (await store.listSubmissions({ labId: lab.id }))
       .filter((entry) => entry.counted)
       .sort((a, b) => a.id - b.id);
-    const position = counted.findIndex((entry) => entry.id === submission.id);
-    const previous = position > 0 ? (counted[position - 1] ?? null) : null;
-    const next = position >= 0 ? (counted[position + 1] ?? null) : null;
+    let eligible = counted;
+    if (tab === 'queue') {
+      const allVerdicts = await store.listVerdictsForLab(lab.id);
+      const queuedSubmissionIds = new Set(
+        selectReviewQueue(allVerdicts, { seed: lab.sampleSeed }).map(
+          (verdict) => verdict.submissionId,
+        ),
+      );
+      eligible = counted.filter((entry) => queuedSubmissionIds.has(entry.id));
+    }
+    const position = eligible.findIndex((entry) => entry.id === submission.id);
+    const previous = position > 0 ? (eligible[position - 1] ?? null) : null;
+    const next = position >= 0 ? (eligible[position + 1] ?? null) : null;
     const pager = `<p class="pager">${
       previous === null
         ? '<span class="muted">← Bài trước</span>'
@@ -422,8 +435,19 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         : `<a href="/ta/submissions/${next.id}?tab=${tab}">Bài sau (#${next.id}) →</a>`
     }</p>`;
 
-    const highlighted = new Set(verdicts.flatMap((verdict) => verdict.evidence.map((e) => e.line)));
-    const lines = submission.sourceCode.split(/\r\n|\r|\n/);
+    // A TA pass does not clear the model's old evidence (`decideVerdict` only
+    // overwrites it on `violation`), so a passed verdict must not relight its
+    // stale lines.
+    const highlighted = new Set(
+      verdicts
+        .filter((verdict) => verdict.taDecision !== 'pass')
+        .flatMap((verdict) => verdict.evidence.map((e) => e.line)),
+    );
+    // Line numbers must match the hard-rule engine and the model judge
+    // (`src/checker/hard-rules/engine.js`, `src/model/judge.js`): both split on
+    // `\n` only and strip a trailing `\r`, so a lone `\r` (old Mac line endings)
+    // never starts a new line here either.
+    const lines = submission.sourceCode.split('\n').map((line) => line.replace(/\r$/, ''));
     // A final newline ends the last line; it does not start another one.
     if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
     const code = lines
@@ -821,25 +845,34 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         }
 
         const form = await readForm(req, 64 * 1024);
-        const decision = form.fields.decision;
-        if (decision !== 'pass' && decision !== 'violation') {
-          sendError(res, 400, 'Quyết định của trợ giảng phải là pass hoặc violation.', { user });
-          return true;
-        }
-        const evidence = parseEvidenceLines(form.fields.evidence ?? '');
-        const error = validateDecision(decision, evidence);
-        if (error !== null) {
-          sendError(res, 400, error, { user });
-          return true;
-        }
-
-        await store.decideVerdict(verdictId, decision, evidence);
-        // Only a fixed in-site path is accepted, so the form cannot redirect elsewhere.
+        // Only a fixed in-site path is accepted, so the form cannot redirect
+        // elsewhere. Resolved before validation too, so a rejected decision
+        // (invalid value, missing evidence, out-of-range line) still sends the
+        // TA back to the submission they were on instead of the home page.
         const next = form.fields.next ?? '';
         const onPage =
           next === `/ta/submissions/${submission.id}?tab=all` ||
           next === `/ta/submissions/${submission.id}?tab=queue` ||
           next === `/ta/submissions/${submission.id}`;
+        const backTo = onPage ? next : `/ta/labs/${lab.id}/review`;
+
+        const decision = form.fields.decision;
+        if (decision !== 'pass' && decision !== 'violation') {
+          sendError(res, 400, 'Quyết định của trợ giảng phải là pass hoặc violation.', {
+            user,
+            backTo,
+          });
+          return true;
+        }
+        const evidence = parseEvidenceLines(form.fields.evidence ?? '');
+        const maxLine = submission.sourceCode.split('\n').length;
+        const error = validateDecision(decision, evidence, maxLine);
+        if (error !== null) {
+          sendError(res, 400, error, { user, backTo });
+          return true;
+        }
+
+        await store.decideVerdict(verdictId, decision, evidence);
         redirect(res, onPage ? `${next}#verdicts` : `/ta/labs/${lab.id}/review`);
         return true;
       }

@@ -90,3 +90,11 @@ test('validateDecision requires evidence for a violation only', () => {
   assert.equal(validateDecision('violation', [{ line: 1, text: 'x' }]), null);
   assert.match(validateDecision('violation', []) ?? '', /evidence/);
 });
+
+test('validateDecision rejects an evidence line past the end of the source', () => {
+  assert.equal(validateDecision('violation', [{ line: 3, text: 'x' }], 3), null);
+  assert.match(validateDecision('violation', [{ line: 120, text: 'x' }], 40) ?? '', /120/);
+  // No maxLine given: the old, unbounded behavior is kept (callers that do not
+  // know the source length yet must not be broken).
+  assert.equal(validateDecision('violation', [{ line: 120, text: 'x' }]), null);
+});

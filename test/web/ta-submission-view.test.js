@@ -336,6 +336,25 @@ test('TA view: previous and next go to the neighbouring counted submissions of t
       sourceCode: 'c',
       submittedAt: '2026-12-01T10:32:00.000Z',
     });
+    // The default (and only) tab the pager is checked on here is the queue
+    // tab, so every submission in this walk needs a verdict that is actually
+    // in the queue (FAQ-10) — a `violation` always is.
+    const [constraint] = lab.constraints;
+    assert.ok(constraint);
+    store.addVerdict({
+      submissionId: second.id,
+      constraintId: constraint.id,
+      verdict: 'violation',
+      evidence: [{ line: 1, text: 'b' }],
+      decidedBy: 'hard_rule',
+    });
+    store.addVerdict({
+      submissionId: third.id,
+      constraintId: constraint.id,
+      verdict: 'violation',
+      evidence: [{ line: 1, text: 'c' }],
+      decidedBy: 'hard_rule',
+    });
     const ta1 = await login(srv.base, 'ta1-token');
 
     const middle = await (await view(srv.base, ta1, second.id)).text();
@@ -370,10 +389,124 @@ test('TA view: previous and next skip a replaced submission that is no longer co
       sourceCode: 'c',
       submittedAt: '2026-12-01T10:40:00.000Z',
     });
+    // The pager is checked here on the default queue tab, so `other` and
+    // `replacement` need a verdict that is actually in the queue (FAQ-10).
+    const [constraint] = lab.constraints;
+    assert.ok(constraint);
+    store.addVerdict({
+      submissionId: other.id,
+      constraintId: constraint.id,
+      verdict: 'violation',
+      evidence: [{ line: 1, text: 'b' }],
+      decidedBy: 'hard_rule',
+    });
+    store.addVerdict({
+      submissionId: replacement.id,
+      constraintId: constraint.id,
+      verdict: 'violation',
+      evidence: [{ line: 1, text: 'c' }],
+      decidedBy: 'hard_rule',
+    });
     const ta1 = await login(srv.base, 'ta1-token');
     const html = await (await view(srv.base, ta1, other.id)).text();
     assert.doesNotMatch(html, new RegExp(`/ta/submissions/${old.id}[?"]`));
     assert.match(html, new RegExp(`href="/ta/submissions/${replacement.id}\\?tab=queue">Bài sau`));
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: lines are numbered like the checker, not split on a lone \\r', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    // Old Mac line endings: three lines with no `\n` at all. The hard-rule
+    // engine (`src/checker/hard-rules/engine.js`) and the model judge
+    // (`src/model/judge.js`) both split on `\n` only, so this is one line to
+    // them; the TA page must number it the same way, not as three lines.
+    const { submission } = await seedSubmission(app, 'a\rb\rc');
+    const ta1 = await login(srv.base, 'ta1-token');
+    const html = await (await view(srv.base, ta1, submission.id)).text();
+    // A literal \r is a JS regex line terminator, so "." will not stand in for
+    // it; check the row text directly instead.
+    assert.ok(html.includes('<tr id="L1"><td class="ln">1</td><td class="src">a\rb\rc</td></tr>'));
+    assert.doesNotMatch(html, /<tr id="L2"/);
+    assert.match(html, /· 1 dòng/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: a trailing \\r before the newline is stripped from the line number, like the checker', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission } = await seedSubmission(app, 'first\r\nsecond\r\n');
+    const ta1 = await login(srv.base, 'ta1-token');
+    const html = await (await view(srv.base, ta1, submission.id)).text();
+    // seedSubmission always cites line 2 as evidence, so L2 also carries the
+    // "hl" class here; that is not what this test is about.
+    assert.match(html, /<tr id="L1"><td class="ln">1<\/td><td class="src">first<\/td>/);
+    assert.match(html, /<tr id="L2"[^>]*><td class="ln">2<\/td><td class="src">second<\/td>/);
+    assert.doesNotMatch(html, /<tr id="L3"/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: a passed verdict no longer highlights its stale model evidence', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission, flagged } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+
+    const before = await (await view(srv.base, ta1, submission.id)).text();
+    assert.match(before, /<tr id="L2" class="hl">/);
+
+    const res = await fetch(`${srv.base}/ta/verdicts/${flagged.id}`, {
+      method: 'POST',
+      headers: { cookie: ta1, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        decision: 'pass',
+        next: `/ta/submissions/${submission.id}`,
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(res.status, 303);
+
+    const after = await (await view(srv.base, ta1, submission.id)).text();
+    assert.doesNotMatch(after, /<tr id="L2" class="hl">/);
+    assert.match(after, /<tr id="L2">/);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('TA view: an evidence line past the end of the source is rejected, not saved', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { submission, flagged } = await seedSubmission(app, SOURCE);
+    const ta1 = await login(srv.base, 'ta1-token');
+
+    const res = await fetch(`${srv.base}/ta/verdicts/${flagged.id}`, {
+      method: 'POST',
+      headers: { cookie: ta1, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        decision: 'violation',
+        evidence: '120|sort(a);',
+        next: `/ta/submissions/${submission.id}`,
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(res.status, 400);
+    const html = await res.text();
+    // The rejected form sends the TA back to the submission, not to '/'.
+    assert.match(html, new RegExp(`href="/ta/submissions/${submission.id}">← Quay lại`));
+
+    const after = await (await view(srv.base, ta1, submission.id)).text();
+    assert.doesNotMatch(after, /dòng 120/);
   } finally {
     await srv.close();
   }

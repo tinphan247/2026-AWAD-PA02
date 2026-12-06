@@ -7,6 +7,7 @@
  *   GET  /ta/labs/new           lab form
  *   POST /ta/labs               create a lab (multi-file test upload)
  *   GET  /ta/labs/:id/review    review queue + all-verdicts tab
+ *   GET  /ta/submissions/:id    one submission: source, verdicts, TA decision
  *   POST /ta/labs/:id/publish   publish lab results (FAQ-12)
  *   POST /ta/verdicts/:id       TA decision
  *   GET  /student               student's labs
@@ -32,6 +33,7 @@ import { escapeHtml, layout, redirect, sendError, sendHtml } from './html.js';
 const REVIEW_ROUTE = /^\/ta\/labs\/(\d+)\/review$/;
 const PUBLISH_ROUTE = /^\/ta\/labs\/(\d+)\/publish$/;
 const TA_VERDICT_ROUTE = /^\/ta\/verdicts\/(\d+)$/;
+const TA_SUBMISSION_ROUTE = /^\/ta\/submissions\/(\d+)$/;
 const STUDENT_LAB_ROUTE = /^\/student\/labs\/(\d+)$/;
 const STUDENT_SUBMIT_ROUTE = /^\/student\/labs\/(\d+)\/submit$/;
 const STUDENT_SUBMISSION_ROUTE = /^\/student\/submissions\/(\d+)$/;
@@ -201,13 +203,15 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
 
   /**
    * @param {Verdict} verdict
+   * @param {string | null} [returnTo] a `/ta/submissions/:id` path to come back to
    * @returns {string}
    */
-  function decisionCell(verdict) {
+  function decisionCell(verdict, returnTo = null) {
     if (verdict.taDecision !== null) {
       return `<span class="badge ${verdict.taDecision}">TA: ${verdict.taDecision}</span>`;
     }
     return `<form method="post" action="/ta/verdicts/${verdict.id}">
+      ${returnTo === null ? '' : `<input type="hidden" name="next" value="${escapeHtml(returnTo)}">`}
       <select name="decision">
         <option value="pass">pass</option>
         <option value="violation">violation</option>
@@ -238,6 +242,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     for (const submission of submissions) {
       const student = store.findUser(submission.studentId);
       const verdicts = await store.listVerdictsForSubmission(submission.id);
+      let anchored = false;
 
       for (const constraint of lab.constraints) {
         const verdict = verdicts.find((entry) => entry.constraintId === constraint.id) ?? null;
@@ -249,8 +254,10 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
             ? '<div class="muted">không vào mẫu review 10%</div>'
             : '';
 
-        rows.push(`<tr>
-          <td>#${submission.id}</td>
+        const anchor = anchored ? '' : ` id="s${submission.id}"`;
+        anchored = true;
+        rows.push(`<tr${anchor}>
+          <td><a href="/ta/submissions/${submission.id}?tab=${tab}">#${submission.id}</a></td>
           <td>${escapeHtml(student?.name ?? `user ${submission.studentId}`)}</td>
           <td>${escapeHtml(constraint.text)}<div class="muted">trừ ${constraint.deduction}</div></td>
           <td>${verdictBadge(verdict)}${sampleNote}</td>
@@ -378,6 +385,138 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       <p><a href="/student">← Danh sách lab</a></p>`;
 
     sendHtml(res, 200, layout({ title: lab.title, user, body }));
+  }
+
+  /**
+   * The TA's view of one submission: the source with line numbers, the lines
+   * quoted as evidence highlighted, and every constraint's verdict with the
+   * same decision form as the review page. The source is untrusted input, so
+   * every line goes through `escapeHtml` and nothing in it is ever run.
+   *
+   * @param {import('node:http').ServerResponse} res
+   * @param {import('./store.js').User} user
+   * @param {import('../domain/labs.js').Lab} lab
+   * @param {Submission} submission
+   * @param {'queue' | 'all'} tab the review tab the TA came from
+   * @returns {Promise<void>}
+   */
+  async function renderTaSubmission(res, user, lab, submission, tab) {
+    const student = store.findUser(submission.studentId);
+    const verdicts = await store.listVerdictsForSubmission(submission.id);
+    const returnTo = `/ta/submissions/${submission.id}?tab=${tab}`;
+
+    // Counted submissions of the lab in id order, so a TA can go through them one by one.
+    // On the queue tab, walk only submissions that actually have a queued
+    // verdict (FAQ-10): otherwise "← Về review" could land on `?tab=queue#s<id>`
+    // for a submission with no matching row, and the TA lands at the top.
+    const counted = (await store.listSubmissions({ labId: lab.id }))
+      .filter((entry) => entry.counted)
+      .sort((a, b) => a.id - b.id);
+    let eligible = counted;
+    if (tab === 'queue') {
+      const allVerdicts = await store.listVerdictsForLab(lab.id);
+      const queuedSubmissionIds = new Set(
+        selectReviewQueue(allVerdicts, { seed: lab.sampleSeed }).map(
+          (verdict) => verdict.submissionId,
+        ),
+      );
+      eligible = counted.filter((entry) => queuedSubmissionIds.has(entry.id));
+    }
+    const position = eligible.findIndex((entry) => entry.id === submission.id);
+    const previous = position > 0 ? (eligible[position - 1] ?? null) : null;
+    const next = position >= 0 ? (eligible[position + 1] ?? null) : null;
+    const pager = `<p class="pager">${
+      previous === null
+        ? '<span class="muted">← Bài trước</span>'
+        : `<a href="/ta/submissions/${previous.id}?tab=${tab}">← Bài trước (#${previous.id})</a>`
+    } · ${
+      next === null
+        ? '<span class="muted">Bài sau →</span>'
+        : `<a href="/ta/submissions/${next.id}?tab=${tab}">Bài sau (#${next.id}) →</a>`
+    }</p>`;
+
+    // A TA pass does not clear the model's old evidence (`decideVerdict` only
+    // overwrites it on `violation`), so a passed verdict must not relight its
+    // stale lines.
+    const highlighted = new Set(
+      verdicts
+        .filter((verdict) => verdict.taDecision !== 'pass')
+        .flatMap((verdict) => verdict.evidence.map((e) => e.line)),
+    );
+    // Line numbers must match the hard-rule engine and the model judge
+    // (`src/checker/hard-rules/engine.js`, `src/model/judge.js`): both split on
+    // `\n` only and strip a trailing `\r`, so a lone `\r` (old Mac line endings)
+    // never starts a new line here either.
+    const lines = submission.sourceCode.split('\n').map((line) => line.replace(/\r$/, ''));
+    // A final newline ends the last line; it does not start another one.
+    if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+    const code = lines
+      .map(
+        (text, index) =>
+          `<tr id="L${index + 1}"${highlighted.has(index + 1) ? ' class="hl"' : ''}>` +
+          `<td class="ln">${index + 1}</td><td class="src">${escapeHtml(text)}</td></tr>`,
+      )
+      .join('');
+
+    const rows = lab.constraints
+      .map((constraint) => {
+        const verdict = verdicts.find((entry) => entry.constraintId === constraint.id) ?? null;
+        const evidence =
+          verdict === null || verdict.evidence.length === 0
+            ? '<span class="muted">—</span>'
+            : `<ul>${verdict.evidence
+                .map(
+                  (line) =>
+                    `<li><a href="#L${line.line}">dòng ${line.line}</a>: <code>${escapeHtml(line.text)}</code></li>`,
+                )
+                .join('')}</ul>`;
+        const source =
+          verdict === null
+            ? ''
+            : `<div class="muted">bởi ${escapeHtml(verdict.decidedBy)}${
+                verdict.unsureReason === null
+                  ? ''
+                  : ` · unsure: ${escapeHtml(verdict.unsureReason)}`
+              }</div>`;
+        return `<tr>
+          <td>${escapeHtml(constraint.text)}<div class="muted">trừ ${constraint.deduction}</div></td>
+          <td>${verdictBadge(verdict)}${source}</td>
+          <td>${evidence}</td>
+          <td>${verdict === null ? '—' : decisionCell(verdict, returnTo)}</td>
+        </tr>`;
+      })
+      .join('');
+
+    const body = `<h1>Bài nộp #${submission.id}</h1>
+      <p>Lab: <a href="/ta/labs/${lab.id}/review">${escapeHtml(lab.title)}</a> ·
+        sinh viên: ${escapeHtml(student?.name ?? `user ${submission.studentId}`)} ·
+        <span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">${escapeHtml(submission.status)}</span>
+        ${submission.counted ? '' : '<span class="muted">(bài cũ, không được tính)</span>'}</p>
+      <p class="muted">Nộp lúc ${escapeHtml(submission.submittedAt)} ·
+        ${Buffer.byteLength(submission.sourceCode, 'utf8')} byte mã nguồn · ${lines.length} dòng ·
+        dòng tô vàng là evidence</p>
+      ${pager}
+
+      <div class="split">
+        <section class="pane verdicts" aria-labelledby="verdicts">
+          <h2 id="verdicts">Verdict constraint</h2>
+          <table class="vtable">
+            <thead><tr><th>Constraint</th><th>Verdict</th><th>Evidence</th><th>TA</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </section>
+        <section class="pane source" aria-labelledby="source-title">
+          <h2 id="source-title">Mã nguồn</h2>
+          <table class="code"><tbody>${code}</tbody></table>
+        </section>
+      </div>
+      <p><a href="/ta/labs/${lab.id}/review?tab=${tab}#s${submission.id}">← Về review</a></p>`;
+
+    sendHtml(res, 200, layout({ title: `Bài nộp #${submission.id}`, user, body, wide: true }), {
+      'cache-control': 'no-store',
+      'content-security-policy':
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    });
   }
 
   /**
@@ -617,6 +756,27 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         return true;
       }
 
+      const taSubmissionId = idFrom(path, TA_SUBMISSION_ROUTE);
+      if (taSubmissionId !== null) {
+        if (method !== 'GET') {
+          sendError(res, 405, 'Chỉ hỗ trợ GET.', { user });
+          return true;
+        }
+        const submission = await store.findSubmission(taSubmissionId);
+        const lab = submission === null ? null : await store.findLab(submission.labId);
+        if (submission === null || lab === null) {
+          sendError(res, 404, 'Không tìm thấy bài nộp.', { user });
+          return true;
+        }
+        if (!canAccessLab(user, lab)) {
+          sendError(res, 403, 'Lab này thuộc lớp khác.', { user });
+          return true;
+        }
+        const tab = url.searchParams.get('tab') === 'all' ? 'all' : 'queue';
+        await renderTaSubmission(res, user, lab, submission, tab);
+        return true;
+      }
+
       const publishId = idFrom(path, PUBLISH_ROUTE);
       if (publishId !== null) {
         if (method !== 'POST') {
@@ -685,20 +845,35 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         }
 
         const form = await readForm(req, 64 * 1024);
+        // Only a fixed in-site path is accepted, so the form cannot redirect
+        // elsewhere. Resolved before validation too, so a rejected decision
+        // (invalid value, missing evidence, out-of-range line) still sends the
+        // TA back to the submission they were on instead of the home page.
+        const next = form.fields.next ?? '';
+        const onPage =
+          next === `/ta/submissions/${submission.id}?tab=all` ||
+          next === `/ta/submissions/${submission.id}?tab=queue` ||
+          next === `/ta/submissions/${submission.id}`;
+        const backTo = onPage ? next : `/ta/labs/${lab.id}/review`;
+
         const decision = form.fields.decision;
         if (decision !== 'pass' && decision !== 'violation') {
-          sendError(res, 400, 'Quyết định của trợ giảng phải là pass hoặc violation.', { user });
+          sendError(res, 400, 'Quyết định của trợ giảng phải là pass hoặc violation.', {
+            user,
+            backTo,
+          });
           return true;
         }
         const evidence = parseEvidenceLines(form.fields.evidence ?? '');
-        const error = validateDecision(decision, evidence);
+        const maxLine = submission.sourceCode.split('\n').length;
+        const error = validateDecision(decision, evidence, maxLine);
         if (error !== null) {
-          sendError(res, 400, error, { user });
+          sendError(res, 400, error, { user, backTo });
           return true;
         }
 
         await store.decideVerdict(verdictId, decision, evidence);
-        redirect(res, `/ta/labs/${lab.id}/review`);
+        redirect(res, onPage ? `${next}#verdicts` : `/ta/labs/${lab.id}/review`);
         return true;
       }
 

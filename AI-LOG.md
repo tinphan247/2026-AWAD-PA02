@@ -1360,6 +1360,38 @@
   the workflow has not run on GitHub yet; a docs-only fork PR now passes
   `eval` without a key (no model call is needed for it).
 
+## 2026-12-03 — Tùng — Claude (Claude Sonnet 5.5): map red-team plan to rubric's 5 categories
+
+- Task: read the Classroom "PA#4 — red-team report (criterion 5)" assignment
+  and its attached rubric PDF, then check whether `PA4_PLAN.md`'s existing
+  red-team split (Tùng 5 / Tín 3 / Tuệ 3 attacks) already covers everything
+  criterion 5 requires for the 17-20 point band.
+- Finding: the plan's own attack names (sandbox, key/data, guardrail-bypass,
+  publish-permissions, reading-code, prompt-injection, target-dependent)
+  do not line up 1:1 with the rubric's actual 5 categories (sandbox minimums;
+  model key and data sent to the model; prompt injection on semantic
+  constraints; getting past a guardrail; human gate and authorization). In
+  particular "reading target code" is not a sixth category in the rubric — it
+  is a separate requirement that at least one attack (in any category) must
+  be found by reading code rather than only trying the UI.
+- Changed (`PA4_PLAN.md`): added a table mapping the 5 rubric categories to
+  one guaranteed attack and an owner each (criterion 1.2, 1.4, 4.5, 6.2, 9.1);
+  folded the "reading-code" attack into category E (human gate /
+  authorization) instead of treating it as its own category; added the
+  5-field report template (category+rule, exact input, expected vs observed
+  with timestamp, held/broke + who pays, fix) from the rubric; noted the
+  separate 22:00 Dec 9 deadline and the Classroom submission mechanics from
+  the Dec 3 announcement (target `23120101-23120105-23120111`, repo
+  `AWAD-26-27/awad-leetkob`); flagged that resource attacks (fork bomb /
+  memory / output) are 3 distinct kinds, not one.
+- Rejected: did not add a 6th "reading-code" row to the category table, since
+  the rubric scores it as a cross-cutting requirement on top of the 5
+  categories, not an additional category to cover.
+- Not verified: the plan still assumes the target deployment stays reachable
+  and in a stable enough state for the grader's 2-attack replay to match the
+  report; this cannot be confirmed before the attacks are actually run
+  against `23120101-23120105-23120111`.
+
 ## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): TA opens one submission
 
 - Prompts (Tùng's own words, in order): "hiện tại leetkob đang thiếu chức năng

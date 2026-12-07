@@ -1,10 +1,27 @@
 /**
  * Daily spending on one model, read from the `model_calls` table (PA#4).
- *
- * FIT-AI budgets are per key and per day, reset at 07:00 Vietnam time, which
- * is 00:00 UTC. The worker sums what it has already spent since that reset
- * before it calls the model, so the limit holds across restarts.
+ * The app-side check is best effort: parallel in-flight calls can pass the
+ * check before either call is recorded. The default cap leaves headroom below
+ * FIT-AI's 2 USD key limit.
  */
+
+export const DEFAULT_FIT_AI_DAILY_CAP_USD = 1.8;
+const MAX_FIT_AI_DAILY_CAP_USD = 2;
+
+/**
+ * Parse and validate the optional FIT-AI daily cap.
+ * @param {string | undefined} raw
+ * @returns {number}
+ */
+export function parseDailyCapUsd(raw) {
+  if (raw === undefined || raw.trim() === '') return DEFAULT_FIT_AI_DAILY_CAP_USD;
+
+  const cap = Number(raw);
+  if (!Number.isFinite(cap) || cap < 0 || cap > MAX_FIT_AI_DAILY_CAP_USD) {
+    throw new Error('FIT_AI_DAILY_CAP_USD must be a finite number from 0 to 2');
+  }
+  return cap;
+}
 
 /**
  * @param {Date} now

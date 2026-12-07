@@ -124,10 +124,10 @@ export function createOpenAiCompatClient({ baseUrl }) {
         ? choice.message.content
         : '';
 
-    const usage = payload.usage ?? {};
+    const usage = payload?.usage ?? {};
     return {
       text,
-      requestId: typeof payload.id === 'string' ? payload.id : '',
+      requestId: typeof payload?.id === 'string' ? payload.id : '',
       tokensIn: Number(usage.prompt_tokens ?? 0),
       tokensOut: Number(usage.completion_tokens ?? 0),
       latencyMs,

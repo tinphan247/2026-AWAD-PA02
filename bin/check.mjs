@@ -57,26 +57,26 @@ if (!datasetArg || !outArg) {
 
 const dataset = resolve(datasetArg);
 const out = resolve(outArg);
-// MODEL_PROVIDER picks the client (default "gemini"; "fit-ai" / "openai-compat"
-// calls an OpenAI-compatible gateway instead, e.g. HCMUS's FIT-AI service; a
-// list such as "gemini,fit-ai" tries them in order). Resolved even when the
-// model is off, so a typo in MODEL_PROVIDER still fails fast instead of
-// silently running with the model off.
-let callModel;
-let provider;
-let resolvedKey;
-try {
-  ({ callModel, provider, apiKey: resolvedKey } = resolveModelClient());
-} catch (error) {
-  console.error(/** @type {Error} */ (error).message);
-  process.exit(2);
+// With MODEL_OFF=1, do not resolve provider keys at all. This keeps hard-rule
+// checking independent from model credentials and provider-list configuration.
+const modelOff = process.env.MODEL_OFF === '1';
+/** @type {ReturnType<typeof resolveModelClient> | null} */
+let modelClient = null;
+if (!modelOff) {
+  try {
+    modelClient = resolveModelClient();
+  } catch (error) {
+    console.error(/** @type {Error} */ (error).message);
+    process.exit(2);
+  }
 }
-// Single-provider mode reads GEMINI_API_KEY or MODEL_API_KEY; a priority list
-// reads one key per provider inside resolveModelClient.
-const apiKey = resolvedKey ?? process.env.GEMINI_API_KEY ?? process.env.MODEL_API_KEY ?? '';
-const modelWanted = process.env.MODEL_OFF !== '1' && apiKey !== '';
-const model =
-  process.env.MODEL_NAME || (provider === 'gemini' ? 'gemini-3.1-flash-lite' : 'Qwen-27B');
+const fallbackApiKey =
+  modelClient?.provider === 'gemini'
+    ? process.env.MODEL_API_KEY || process.env.GEMINI_API_KEY || ''
+    : process.env.MODEL_API_KEY || '';
+const apiKey = modelOff ? '' : (modelClient?.apiKey ?? fallbackApiKey);
+const modelWanted = !modelOff && modelClient !== null && apiKey !== '';
+const model = modelClient?.model ?? 'gemini-3.1-flash-lite';
 
 /**
  * A positive number from the environment, or the default.
@@ -109,7 +109,7 @@ mkdirSync(dirname(out), { recursive: true });
 
 /** @type {import('../src/checker/dataset.js').SemanticCheck | null} */
 let semantic = null;
-if (modelWanted) {
+if (modelWanted && modelClient !== null) {
   // A fresh log per run, next to the predictions. The prompt it stores is the
   // anonymised one the model saw (PA#3 exception in AGENTS.md), never the
   // submitted source.
@@ -123,7 +123,7 @@ if (modelWanted) {
     maxRetries: MAX_RETRIES,
     retryDelayMs: RETRY_DELAY_MS,
     budgetMs: BUDGET_MS,
-    callModel,
+    callModel: modelClient.callModel,
     onModelError: (info) =>
       console.error(
         `model error ${info.solution} ${info.constraint} attempt ${info.attempt}: ` +

@@ -8,7 +8,7 @@ import {
   withDailyBudget,
   withProvider,
 } from '../../src/model/provider.js';
-import { spentTodayUsd } from '../../src/model/budget.js';
+import { parseDailyCapUsd, spentTodayUsd } from '../../src/model/budget.js';
 
 const REPLY = { text: '{}', requestId: 'r', tokensIn: 1, tokensOut: 1, latencyMs: 1 };
 
@@ -140,10 +140,61 @@ test('a priority list rejects unknown and duplicated providers', () => {
   assert.throws(() => resolveModelClient({ provider: 'gemini,gemini', env }), /listed twice/);
 });
 
-test('a single provider keeps the old behavior: the key comes from MODEL_API_KEY, not the resolver', () => {
+test('single Gemini mode leaves legacy key resolution to the entry point', () => {
   const resolved = resolveModelClient({ provider: 'gemini', env: {} });
   assert.equal(resolved.provider, 'gemini');
   assert.equal(resolved.apiKey, null);
+  assert.equal(resolved.model, 'gemini-3.1-flash-lite');
+});
+
+test('single FIT-AI mode uses its own key before any Gemini key', () => {
+  const resolved = resolveModelClient({
+    provider: 'fit-ai',
+    env: { FIT_AI_API_KEY: 'fit-key', GEMINI_API_KEY: 'google-key' },
+  });
+  assert.equal(resolved.apiKey, 'fit-key');
+  assert.equal(resolved.model, 'Qwen-27B');
+});
+
+test('single FIT-AI mode may use MODEL_API_KEY but never selects GEMINI_API_KEY', () => {
+  const resolved = resolveModelClient({
+    provider: 'fit-ai',
+    env: {
+      FIT_AI_API_KEY: '',
+      MODEL_API_KEY: 'generic-key',
+      GEMINI_API_KEY: 'google-key',
+    },
+  });
+  assert.equal(resolved.apiKey, 'generic-key');
+  const withoutFitKey = resolveModelClient({
+    provider: 'fit-ai',
+    env: { GEMINI_API_KEY: 'google-key' },
+  });
+  assert.equal(withoutFitKey.apiKey, null);
+});
+
+test('a priority list reports its first provider model for the pipeline default', () => {
+  const resolved = resolveModelClient({
+    provider: 'gemini,fit-ai',
+    env: {
+      GEMINI_API_KEY: 'g',
+      FIT_AI_API_KEY: 'f',
+      GEMINI_MODEL: 'Gemini-Custom',
+      FIT_AI_MODEL: 'Qwen-Custom',
+    },
+  });
+  assert.equal(resolved.model, 'Gemini-Custom');
+  assert.equal(resolved.provider, 'gemini,fit-ai');
+});
+
+test('daily cap defaults when blank and rejects malformed or out-of-range values', () => {
+  assert.equal(parseDailyCapUsd(undefined), 1.8);
+  assert.equal(parseDailyCapUsd('  '), 1.8);
+  assert.equal(parseDailyCapUsd('0'), 0);
+  assert.equal(parseDailyCapUsd('1.8'), 1.8);
+  for (const value of ['1,8', 'NaN', 'Infinity', '-0.1', '2.01']) {
+    assert.throws(() => parseDailyCapUsd(value), /finite number from 0 to 2/);
+  }
 });
 
 test('the daily budget blocks a call once today spend reaches the cap', async () => {

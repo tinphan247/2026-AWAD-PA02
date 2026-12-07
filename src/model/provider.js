@@ -27,10 +27,10 @@ export const FIT_AI_BASE_URL = 'https://api-fit.hcmus.edu.vn/v1';
 /** @type {ReadonlySet<string>} */
 const OPENAI_COMPAT_PROVIDERS = new Set(['openai-compat', 'fit-ai']);
 
+/** @typedef {{ keyEnv: string, modelEnv: string, defaultModel: string }} ProviderSettings */
 /**
  * Per-provider settings used when a priority list is configured.
- *
- * @type {Readonly<Record<string, { keyEnv: string, modelEnv: string, defaultModel: string }>>}
+ * @type {Readonly<Record<string, ProviderSettings> & { gemini: ProviderSettings, 'fit-ai': ProviderSettings }>}
  */
 const LIST_PROVIDERS = Object.freeze({
   gemini: {
@@ -68,7 +68,9 @@ export function withProvider(call, name) {
 }
 
 /**
- * Refuse to call the model once today's spend on it has reached the daily cap.
+ * Best-effort guard: refuse when today's recorded spend has reached the cap.
+ * Parallel calls can pass this read before either result has been recorded, so
+ * the configured headroom is important near the gateway limit.
  * The refusal carries `code = 'BUDGET'` so a priority list can move on to the
  * next provider. Fails closed: a spend that cannot be read is treated as spent.
  *
@@ -142,21 +144,33 @@ export function parseProviderList(provider) {
 }
 
 /**
+ * Prefer the first non-empty key, treating blank `.env` entries as unset.
+ * @param {...(string | undefined)} values
+ * @returns {string | null}
+ */
+function firstConfiguredKey(...values) {
+  return values.find((value) => value !== undefined && value.trim() !== '') ?? null;
+}
+
+/**
  * @param {{ provider?: string, baseUrl?: string, env?: NodeJS.ProcessEnv, dailyBudget?: DailyBudget | null }} [options]
  * @returns {{
  *   callModel: import('./judge.js').CallModel,
  *   provider: string,
  *   apiKey: string | null,
+ *   model: string,
  * }} `apiKey` is the key the pipeline checks before it calls the model; for a
- *   priority list it is the first provider's key, and each provider uses its
- *   own key inside `callModel`.
+ *   priority list it is the first provider's key. `model` is the effective
+ *   single-provider model or the first model in a priority list.
+ * @param {{ provider?: string, baseUrl?: string, env?: NodeJS.ProcessEnv, dailyBudget?: DailyBudget | null }} [options]
  */
-export function resolveModelClient({
-  provider = process.env.MODEL_PROVIDER || 'gemini',
-  baseUrl = process.env.MODEL_BASE_URL || FIT_AI_BASE_URL,
-  env = process.env,
-  dailyBudget = null,
-} = {}) {
+export function resolveModelClient(options = {}) {
+  const {
+    provider = process.env.MODEL_PROVIDER || 'gemini',
+    baseUrl = process.env.MODEL_BASE_URL || FIT_AI_BASE_URL,
+    env = process.env,
+    dailyBudget = null,
+  } = options;
   const names = parseProviderList(provider);
   if (names.length === 0) names.push('gemini');
 
@@ -166,7 +180,12 @@ export function resolveModelClient({
 
   const normalized = names[0] ?? 'gemini';
   if (normalized === 'gemini') {
-    return { callModel: callGemini, provider: 'gemini', apiKey: null };
+    return {
+      callModel: callGemini,
+      provider: 'gemini',
+      apiKey: null,
+      model: env.MODEL_NAME || env.GEMINI_MODEL || LIST_PROVIDERS.gemini.defaultModel,
+    };
   }
 
   if (OPENAI_COMPAT_PROVIDERS.has(normalized)) {
@@ -174,7 +193,8 @@ export function resolveModelClient({
     return {
       callModel: withProvider(dailyBudget ? withDailyBudget(fit, dailyBudget) : fit, 'fit-ai'),
       provider: normalized,
-      apiKey: null,
+      apiKey: firstConfiguredKey(env.FIT_AI_API_KEY, env.MODEL_API_KEY),
+      model: env.MODEL_NAME || env.FIT_AI_MODEL || LIST_PROVIDERS['fit-ai'].defaultModel,
     };
   }
 
@@ -184,11 +204,6 @@ export function resolveModelClient({
   );
 }
 
-/**
- * @param {string[]} names
- * @param {string} baseUrl
- * @param {NodeJS.ProcessEnv} env
- */
 /**
  * @param {string[]} names
  * @param {string} baseUrl
@@ -207,8 +222,8 @@ function resolveList(names, baseUrl, env, dailyBudget) {
     if (clients.some((client) => client.name === name)) {
       throw new Error(`resolveModelClient: provider "${name}" is listed twice in MODEL_PROVIDER`);
     }
-    const apiKey = env[settings.keyEnv] ?? '';
-    if (apiKey === '') {
+    const apiKey = firstConfiguredKey(env[settings.keyEnv]);
+    if (apiKey === null) {
       throw new Error(
         `resolveModelClient: MODEL_PROVIDER lists "${name}" but ${settings.keyEnv} is not set`,
       );
@@ -230,5 +245,6 @@ function resolveList(names, baseUrl, env, dailyBudget) {
     callModel: createFallbackClient(clients),
     provider: clients.map((client) => client.name).join(','),
     apiKey: clients[0]?.apiKey ?? null,
+    model: clients[0]?.model ?? LIST_PROVIDERS.gemini.defaultModel,
   };
 }

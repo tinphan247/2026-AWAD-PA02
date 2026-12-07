@@ -201,3 +201,22 @@ test('callOpenAiCompat: a missing choices array yields empty text rather than th
   );
   assert.equal(result.text, '');
 });
+
+test('callOpenAiCompat: a null JSON body yields an empty malformed reply without throwing', async () => {
+  const callOpenAiCompat = createOpenAiCompatClient({ baseUrl: BASE_URL });
+  const result = await withFetch(
+    async () => jsonResponse(null),
+    () =>
+      callOpenAiCompat({
+        apiKey: 'sk-test',
+        model: 'Qwen-27B',
+        system: 's',
+        user: 'u',
+        timeoutMs: 1000,
+      }),
+  );
+  assert.equal(result.text, '');
+  assert.equal(result.requestId, '');
+  assert.equal(result.tokensIn, 0);
+  assert.equal(result.tokensOut, 0);
+});

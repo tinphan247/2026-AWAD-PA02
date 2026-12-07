@@ -2,7 +2,7 @@ import { createHardRules } from '../src/checker/hard-rules/index.js';
 import { createJudge } from '../src/judge/pipeline.js';
 import { createCallRecorder } from '../src/judge/recorder.js';
 import { resolveModelClient } from '../src/model/provider.js';
-import { spentTodayUsd } from '../src/model/budget.js';
+import { parseDailyCapUsd, spentTodayUsd } from '../src/model/budget.js';
 import { runWorker } from '../src/queue/worker.js';
 import { createPostgresDb } from '../src/repo/postgres.js';
 
@@ -14,20 +14,26 @@ if (databaseUrl === '') {
   process.exit(1);
 }
 
+// FIT-AI student keys have a 2 USD per-key daily budget. The 1.8 USD default
+// leaves headroom; the application check remains best effort under concurrency.
+const rawDailyCapUsd = process.env.FIT_AI_DAILY_CAP_USD;
+let dailyCapUsd;
+try {
+  dailyCapUsd = parseDailyCapUsd(rawDailyCapUsd);
+} catch (error) {
+  console.error(`worker: ${/** @type {Error} */ (error).message}`);
+  process.exit(1);
+}
 // MODEL_PROVIDER picks the client (default "gemini"; "fit-ai" / "openai-compat"
 // calls an OpenAI-compatible gateway such as HCMUS's FIT-AI service instead).
 // An unknown value is a startup error, not a silent fallback to Gemini.
 const db = createPostgresDb(databaseUrl);
-// FIT-AI student keys have a 2 USD per-key daily budget. An empty setting uses
-// that service limit; Gemini is not capped here.
-const rawDailyCapUsd = process.env.FIT_AI_DAILY_CAP_USD;
-const dailyCapUsd =
-  rawDailyCapUsd === undefined || rawDailyCapUsd.trim() === '' ? 2 : Number(rawDailyCapUsd);
 let callModel;
 let provider;
 let apiKey;
+let model;
 try {
-  ({ callModel, provider, apiKey } = resolveModelClient({
+  ({ callModel, provider, apiKey, model } = resolveModelClient({
     dailyBudget: {
       capUsd: dailyCapUsd,
       spentToday: (model) => spentTodayUsd(db, model, new Date()),
@@ -37,9 +43,12 @@ try {
   console.error(`worker: ${/** @type {Error} */ (error).message}`);
   process.exit(1);
 }
-// Single-provider mode uses MODEL_API_KEY (or GEMINI_API_KEY); a priority list
-// reads one key per provider inside resolveModelClient.
-apiKey ??= process.env.MODEL_API_KEY ?? process.env.GEMINI_API_KEY ?? '';
+// Gemini keeps the legacy MODEL_API_KEY / GEMINI_API_KEY fallback. FIT-AI
+// resolves FIT_AI_API_KEY first and must never receive a Gemini key by fallback.
+apiKey ??=
+  provider === 'gemini'
+    ? process.env.MODEL_API_KEY || process.env.GEMINI_API_KEY || ''
+    : process.env.MODEL_API_KEY || '';
 if (apiKey === '') {
   console.warn('worker: no model key; semantic constraints will be unsure');
 }
@@ -53,7 +62,7 @@ const judge = createJudge({
   db,
   rules: await createHardRules(),
   apiKey,
-  model: process.env.MODEL_NAME || (provider === 'gemini' ? 'gemini-3.1-flash-lite' : 'Qwen-27B'),
+  model,
   timeoutMs: Number(process.env.MODEL_TIMEOUT_MS ?? 20_000),
   recorder: createCallRecorder({ db, filePath: process.env.MODEL_CALL_LOG || null }),
   callModel,

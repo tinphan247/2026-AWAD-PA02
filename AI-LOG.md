@@ -1616,3 +1616,22 @@
 - Not verified: whether the class-issued student key may be used in shared or
   deployed environments; the service page describes it as a per-class course
   key. Keep the key in worker environment configuration and out of the repo.
+
+## 2026-12-07 — Codex: address Tuệ's PR #52 review notes
+
+- Request: implement the requested provider-key, model-default, and daily-cap
+  fixes, plus the review nits, without using a real model or key.
+- Changed: single-provider FIT-AI resolution now selects `FIT_AI_API_KEY` before
+  `MODEL_API_KEY`; the worker and checker do not fall back to a Gemini key for
+  FIT-AI. The resolved model now follows the first provider in a priority list.
+- Changed: the worker validates the daily cap at startup (finite, 0–2 USD),
+  defaults blank values to USD 1.80, and documents the USD 0.20 headroom and
+  best-effort concurrency behavior.
+- Changed: `MODEL_OFF=1` skips provider/key resolution; OpenAI-compatible null
+  JSON replies become empty malformed replies for the existing schema guard;
+  removed the orphan JSDoc block.
+- Added tests for provider-specific keys and model defaults, daily-cap parsing,
+  `MODEL_OFF` with an unconfigured priority list, and null gateway responses.
+- Not verified: daily-cap query against a real PostgreSQL server. The FIT-AI
+  service page documents the class-issued key and its USD 2 daily limit; no real
+  model call or secret was used.

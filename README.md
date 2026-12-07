@@ -137,8 +137,17 @@ The server listens on `127.0.0.1:3000` by default. Override with `PORT` /
   regardless of provider; only the HTTP shape differs. The same secrets rule
   applies: a FIT-AI key is read only from the environment, never committed,
   never passed into the sandbox, and never printed (brief, minimum 9).
-- The checker reads only `GEMINI_API_KEY` (or `MODEL_API_KEY`), `MODEL_NAME`,
-  `MODEL_PROVIDER` and `MODEL_OFF`. Its defaults: 30 s per call, a call start
+- A priority list such as `MODEL_PROVIDER=gemini,fit-ai` uses one key per
+  provider and each provider's `GEMINI_MODEL` / `FIT_AI_MODEL`; the pipeline
+  default model follows the first provider. A single `fit-ai` provider uses
+  `FIT_AI_API_KEY` (or `MODEL_API_KEY`) and never falls back to a Gemini key.
+- The worker's FIT-AI daily cap defaults to USD 1.80, leaving USD 0.20 below the
+  gateway's USD 2 key limit. It sums `model_calls` since 00:00 UTC and fails
+  closed if the database read fails. The check is best effort: parallel calls
+  can pass before either is recorded, so in-flight calls can exceed the app cap.
+- The checker reads `MODEL_PROVIDER`, `MODEL_OFF` and the configured provider
+  keys. `MODEL_OFF=1` bypasses provider/key resolution and runs hard rules only.
+  Its defaults: 30 s per call, a call start
   every 4 s, up to 6 pairs waiting on the model at once, a 429 / 503 / timeout
   retried 6 times after 20 s. The wait for a slot or a retry does not count
   against the call's timeout.

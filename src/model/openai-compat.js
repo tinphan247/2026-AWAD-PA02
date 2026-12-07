@@ -18,9 +18,8 @@
  */
 
 const DEFAULT_TIMEOUT_MS = 20_000;
-// Comfortably under every tier's output cap on the FIT-AI gateway (4,000 for
-// Qwen-27B, 10,000 for Qwen-27B-Long) — a verdict + a handful of evidence
-// lines never needs more than this.
+// Comfortably under the FIT-AI student model's 4,000-token output cap — a
+// verdict + a handful of evidence lines never needs more than this.
 const DEFAULT_MAX_TOKENS = 1024;
 
 /**

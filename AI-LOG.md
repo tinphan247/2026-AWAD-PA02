@@ -1575,7 +1575,7 @@
 - Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
   headless Chromium at 1070x620 with the left pane scrolled shows no overlap.
 
-## 2026-12-06 — Tùng — Claude Code (Claude Haiku 5.5): FIT-AI provider, priority list and daily cap (uncommitted)
+## 2026-12-06 — Tùng — Claude Code (Claude Haiku 5.5): FIT-AI provider, priority list and daily cap
 
 - Prompts (Tùng's own words, in order): "clone source mới nhất từ repo nhóm về,
   thêm tùy biến để mở rộng thêm cho cách gọi api này, đồng thời cần đảm bảo tuân
@@ -1589,7 +1589,7 @@
   are not retried elsewhere. Each provider in a list needs its own key
   (`GEMINI_API_KEY`, `FIT_AI_API_KEY`).
 - Changed: `src/model/budget.js` and `worker/index.js` cap FIT-AI spend per day
-  (`FIT_AI_DAILY_CAP_USD`, default 1.8 USD), counted from `model_calls` since
+  (`FIT_AI_DAILY_CAP_USD`, default 2 USD), counted from `model_calls` since
   00:00 UTC (07:00 Vietnam time). The check fails closed.
 - Changed: the call log and the `model_calls` row record the provider that
   answered (`provider`) and its model. Before this, the recorder wrote
@@ -1606,8 +1606,13 @@
 - Verified once before the daily cap: a live FIT-AI run on the UI returned
   `pass` and `violation` with the expected evidence line, at about 0.002 USD
   for six calls at the nominal price.
+- Review follow-up (2026-12-07): an empty or whitespace-only
+  `FIT_AI_DAILY_CAP_USD` now uses the 2 USD student-key limit instead of
+  becoming zero. The FIT-AI student-key configuration documents only
+  `Qwen-27B`; `Qwen-27B-Long` is not an available student-key model, though the
+  service lists the same nominal token price for both tiers.
 - Not verified: the daily-cap SQL against Postgres on this branch; the
   FIT-AI budget at the gateway itself (the gateway's own counter was not read).
-  The course key's terms (use in another course's project) are not confirmed
-  with the lecturer yet.
-- Not committed: waiting for Tùng's go-ahead.
+- Not verified: whether the class-issued student key may be used in shared or
+  deployed environments; the service page describes it as a per-class course
+  key. Keep the key in worker environment configuration and out of the repo.

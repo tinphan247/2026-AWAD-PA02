@@ -18,9 +18,13 @@ if (databaseUrl === '') {
 // calls an OpenAI-compatible gateway such as HCMUS's FIT-AI service instead).
 // An unknown value is a startup error, not a silent fallback to Gemini.
 const db = createPostgresDb(databaseUrl);
-// FIT-AI spending is capped per day (FIT_AI_DAILY_CAP_USD, default 1.8 USD, below
-// the 2 USD per-key budget of the gateway). Gemini is not capped here.
-const dailyCapUsd = Number(process.env.FIT_AI_DAILY_CAP_USD ?? 1.8);
+// FIT-AI student keys have a 2 USD per-key daily budget. An empty setting uses
+// that service limit; Gemini is not capped here.
+const rawDailyCapUsd = process.env.FIT_AI_DAILY_CAP_USD;
+const dailyCapUsd =
+  rawDailyCapUsd === undefined || rawDailyCapUsd.trim() === ''
+    ? 2
+    : Number(rawDailyCapUsd);
 let callModel;
 let provider;
 let apiKey;

@@ -22,9 +22,7 @@ const db = createPostgresDb(databaseUrl);
 // that service limit; Gemini is not capped here.
 const rawDailyCapUsd = process.env.FIT_AI_DAILY_CAP_USD;
 const dailyCapUsd =
-  rawDailyCapUsd === undefined || rawDailyCapUsd.trim() === ''
-    ? 2
-    : Number(rawDailyCapUsd);
+  rawDailyCapUsd === undefined || rawDailyCapUsd.trim() === '' ? 2 : Number(rawDailyCapUsd);
 let callModel;
 let provider;
 let apiKey;

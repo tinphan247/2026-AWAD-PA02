@@ -315,7 +315,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         const anchor = anchored ? '' : ` id="s${submission.id}"`;
         anchored = true;
         rows.push(`<tr${anchor}>
-          <td><a href="/ta/submissions/${submission.id}?tab=${tab}"><strong>#${submission.id}</strong></a></td>
+          <td><a href="/ta/submissions/${submission.id}?tab=${tab}">#${submission.id}</a></td>
           <td>${escapeHtml(student?.name ?? `user ${submission.studentId}`)}</td>
           <td>${escapeHtml(constraint.text)}<div class="muted">trừ ${constraint.deduction}</div></td>
           <td>${verdictBadge(verdict)}${sampleNote}</td>

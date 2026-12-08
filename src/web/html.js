@@ -238,6 +238,78 @@ h2 {
   }
 }
 
+/* Keep the existing TA submission view styled alongside the new LMS workspace. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(30rem, 1.3fr) 1fr;
+  gap: 1rem;
+  height: calc(100vh - 17rem);
+  min-height: 24rem;
+}
+.pane {
+  overflow: auto;
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0 0.75rem 0.75rem;
+}
+.pane h2 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -0.75rem 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-surface-muted);
+  font-size: 1rem;
+}
+table.vtable {
+  font-size: 0.9rem;
+}
+table.vtable ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+table.vtable textarea {
+  min-height: 2.75rem;
+}
+table.vtable select,
+table.vtable button {
+  margin-top: 0.25rem;
+}
+@media (max-width: 60rem) {
+  .split {
+    display: block;
+    height: auto;
+  }
+  .pane {
+    max-height: 32rem;
+    margin-bottom: 1rem;
+  }
+}
+table.code {
+  width: auto;
+  min-width: 100%;
+  font: 0.85rem/1.35 var(--font-mono);
+}
+table.code td {
+  padding: 0 0.5rem;
+  border-bottom: 0;
+}
+table.code .ln {
+  width: 1%;
+  color: var(--color-text-muted);
+  text-align: right;
+  user-select: none;
+  background: var(--color-surface-muted);
+}
+table.code .src {
+  white-space: pre;
+}
+table.code tr.hl {
+  background: var(--color-accent-bg);
+}
+
 .table-wrap {
   overflow-x: auto;
   background: var(--color-surface);

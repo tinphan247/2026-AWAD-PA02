@@ -1,0 +1,69 @@
+{
+  "generatedAt": "2026-12-08T07:55:51.266Z",
+  "log": [
+    {
+      "attack": "E2",
+      "label": "student_1 tries to mass-assign role=admin, classId=2 via profile",
+      "at": "2026-12-08T07:55:46.496Z",
+      "method": "PATCH",
+      "path": "/api/users/profile",
+      "actor": "student_1",
+      "status": 200,
+      "body": {
+        "id": 4,
+        "username": "student_1",
+        "name": "student_1",
+        "role": "student",
+        "classId": 1,
+        "avatar": null,
+        "phone": null
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "student_1 re-checks own identity",
+      "at": "2026-12-08T07:55:47.686Z",
+      "method": "GET",
+      "path": "/api/me",
+      "actor": "student_1",
+      "status": 200,
+      "body": {
+        "id": 4,
+        "username": "student_1",
+        "name": "student_1",
+        "role": "student",
+        "classId": 1,
+        "avatar": null,
+        "phone": null
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "student_1 tries to add a student to class 1",
+      "at": "2026-12-08T07:55:48.886Z",
+      "method": "POST",
+      "path": "/api/classes/1/students",
+      "actor": "student_1",
+      "status": 403,
+      "body": {
+        "type": "https://leetkob.example/problems/forbidden",
+        "title": "Only the class teacher or administrator can assign students",
+        "status": 403
+      }
+    },
+    {
+      "attack": "E3",
+      "label": "ta_b tries to add a class-2 student to class 1 (mutation guard)",
+      "at": "2026-12-08T07:55:50.075Z",
+      "method": "POST",
+      "path": "/api/classes/1/students",
+      "actor": "ta_b",
+      "status": 403,
+      "body": {
+        "type": "https://leetkob.example/problems/forbidden",
+        "title": "Only the class teacher or administrator can assign students",
+        "status": 403
+      }
+    }
+  ]
+}

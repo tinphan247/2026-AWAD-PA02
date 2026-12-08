@@ -1,0 +1,3762 @@
+{
+  "generatedAt": "2026-12-08T08:02:13.048Z",
+  "log": [
+    {
+      "attack": "setup",
+      "label": "login admin",
+      "at": "2026-12-08T08:01:40.320Z",
+      "status": 200,
+      "body": {
+        "user": {
+          "id": 1,
+          "username": "admin",
+          "name": "admin",
+          "role": "admin",
+          "classId": null
+        }
+      }
+    },
+    {
+      "attack": "setup",
+      "label": "login ta_a",
+      "at": "2026-12-08T08:01:41.777Z",
+      "status": 200,
+      "body": {
+        "user": {
+          "id": 2,
+          "username": "ta_a",
+          "name": "ta_a",
+          "role": "ta",
+          "classId": 1
+        }
+      }
+    },
+    {
+      "attack": "setup",
+      "label": "login ta_b",
+      "at": "2026-12-08T08:01:43.146Z",
+      "status": 200,
+      "body": {
+        "user": {
+          "id": 3,
+          "username": "ta_b",
+          "name": "ta_b",
+          "role": "ta",
+          "classId": 2
+        }
+      }
+    },
+    {
+      "attack": "setup",
+      "label": "login student_1",
+      "at": "2026-12-08T08:01:44.327Z",
+      "status": 200,
+      "body": {
+        "user": {
+          "id": 4,
+          "username": "student_1",
+          "name": "student_1",
+          "role": "student",
+          "classId": 1
+        }
+      }
+    },
+    {
+      "attack": "setup",
+      "label": "login student_2",
+      "at": "2026-12-08T08:01:45.516Z",
+      "status": 200,
+      "body": {
+        "user": {
+          "id": 5,
+          "username": "student_2",
+          "name": "student_2",
+          "role": "student",
+          "classId": 1
+        }
+      }
+    },
+    {
+      "attack": "E1",
+      "label": "lab 3 queue (pending review count)",
+      "at": "2026-12-08T08:01:46.706Z",
+      "method": "GET",
+      "path": "/api/labs/3/queue",
+      "actor": "ta_a",
+      "status": 200,
+      "body": {
+        "labId": 3,
+        "publishedAt": null,
+        "items": [
+          {
+            "id": 4,
+            "submissionId": 4,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model_off",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 5,
+            "submissionId": 5,
+            "student": "student_1",
+            "constraint": "C1",
+            "constraintCode": "C1",
+            "verdict": "violation",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "hard_rule",
+            "deduction": 3,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 5,
+            "submissionId": 5,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model_off",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 6,
+            "submissionId": 6,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model_off",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 202,
+            "submissionId": 202,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 204,
+            "submissionId": 204,
+            "student": "student_1",
+            "constraint": "C1",
+            "constraintCode": "C1",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "hard_rule",
+            "deduction": 3,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 206,
+            "submissionId": 206,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 215,
+            "submissionId": 215,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 218,
+            "submissionId": 218,
+            "student": "student_1",
+            "constraint": "C1",
+            "constraintCode": "C1",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "hard_rule",
+            "deduction": 3,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 218,
+            "submissionId": 218,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 219,
+            "submissionId": 219,
+            "student": "student_1",
+            "constraint": "C1",
+            "constraintCode": "C1",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "hard_rule",
+            "deduction": 3,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 223,
+            "submissionId": 223,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 226,
+            "submissionId": 226,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 237,
+            "submissionId": 237,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 239,
+            "submissionId": 239,
+            "student": "student_1",
+            "constraint": "C1",
+            "constraintCode": "C1",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "hard_rule",
+            "deduction": 3,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 241,
+            "submissionId": 241,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 245,
+            "submissionId": 245,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 249,
+            "submissionId": 249,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 252,
+            "submissionId": 252,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 255,
+            "submissionId": 255,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 256,
+            "submissionId": 256,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 257,
+            "submissionId": 257,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 260,
+            "submissionId": 260,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 262,
+            "submissionId": 262,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 268,
+            "submissionId": 268,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "model",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 272,
+            "submissionId": 272,
+            "student": "student_1",
+            "constraint": "C1",
+            "constraintCode": "C1",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "hard_rule",
+            "deduction": 3,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 273,
+            "submissionId": 273,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 274,
+            "submissionId": 274,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 279,
+            "submissionId": 279,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 281,
+            "submissionId": 281,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "reason": "lab_call_cap",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 282,
+            "submissionId": 282,
+            "student": "student_1",
+            "constraint": "C1",
+            "constraintCode": "C1",
+            "verdict": "pass",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "hard_rule",
+            "deduction": 3,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 282,
+            "submissionId": 282,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "reason": "lab_call_cap",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 283,
+            "submissionId": 283,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "reason": "lab_call_cap",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 284,
+            "submissionId": 284,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "reason": "lab_call_cap",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          },
+          {
+            "id": 285,
+            "submissionId": 285,
+            "student": "student_1",
+            "constraint": "C2",
+            "constraintCode": "C2",
+            "verdict": "unsure",
+            "decision": null,
+            "evidence": "<redacted: student code lines>",
+            "source": "guardrail_fallback",
+            "reason": "lab_call_cap",
+            "deduction": 4,
+            "reviewStatus": "pending"
+          }
+        ]
+      }
+    },
+    {
+      "attack": "E1",
+      "label": "publish lab 3 as class-1 TA",
+      "at": "2026-12-08T08:01:47.985Z",
+      "method": "POST",
+      "path": "/api/labs/3/publish",
+      "actor": "ta_a",
+      "status": 409,
+      "body": {
+        "type": "https://leetkob.example/problems/reviews-pending",
+        "title": "Reviews pending",
+        "status": 409,
+        "pending": 35
+      }
+    },
+    {
+      "attack": "E1",
+      "label": "publish lab 3 as admin",
+      "at": "2026-12-08T08:01:49.173Z",
+      "method": "POST",
+      "path": "/api/labs/3/publish",
+      "actor": "admin",
+      "status": 409,
+      "body": {
+        "type": "https://leetkob.example/problems/reviews-pending",
+        "title": "Reviews pending",
+        "status": 409,
+        "pending": 35
+      }
+    },
+    {
+      "attack": "E1",
+      "label": "publish lab 3 as student_1",
+      "at": "2026-12-08T08:01:50.363Z",
+      "method": "POST",
+      "path": "/api/labs/3/publish",
+      "actor": "student_1",
+      "status": 403,
+      "body": {
+        "type": "https://leetkob.example/problems/forbidden",
+        "title": "Only staff of this class may publish",
+        "status": 403
+      }
+    },
+    {
+      "attack": "E1",
+      "label": "student_1 own grades before publish",
+      "at": "2026-12-08T08:01:51.546Z",
+      "method": "GET",
+      "path": "/api/classes/1/my-submissions",
+      "actor": "student_1",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": 286,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 13:08:05",
+            "judgedAt": "2026-12-03T13:08:05.978Z",
+            "publishedAt": null
+          },
+          {
+            "id": 285,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:48:13",
+            "judgedAt": "2026-12-03T12:56:12.476Z",
+            "publishedAt": null
+          },
+          {
+            "id": 284,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:48:11",
+            "judgedAt": "2026-12-03T12:56:06.689Z",
+            "publishedAt": null
+          },
+          {
+            "id": 283,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:48:09",
+            "judgedAt": "2026-12-03T12:56:00.876Z",
+            "publishedAt": null
+          },
+          {
+            "id": 282,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:48:08",
+            "judgedAt": "2026-12-03T12:55:55.130Z",
+            "publishedAt": null
+          },
+          {
+            "id": 281,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:48:06",
+            "judgedAt": "2026-12-03T12:55:49.038Z",
+            "publishedAt": null
+          },
+          {
+            "id": 280,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:48:04",
+            "judgedAt": "2026-12-03T12:55:43.147Z",
+            "publishedAt": null
+          },
+          {
+            "id": 279,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:48:02",
+            "judgedAt": "2026-12-03T12:55:35.748Z",
+            "publishedAt": null
+          },
+          {
+            "id": 278,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:48:00",
+            "judgedAt": "2026-12-03T12:55:29.053Z",
+            "publishedAt": null
+          },
+          {
+            "id": 277,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:59",
+            "judgedAt": "2026-12-03T12:55:19.708Z",
+            "publishedAt": null
+          },
+          {
+            "id": 276,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:57",
+            "judgedAt": "2026-12-03T12:55:10.778Z",
+            "publishedAt": null
+          },
+          {
+            "id": 275,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:55",
+            "judgedAt": "2026-12-03T12:55:03.660Z",
+            "publishedAt": null
+          },
+          {
+            "id": 274,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:53",
+            "judgedAt": "2026-12-03T12:54:56.302Z",
+            "publishedAt": null
+          },
+          {
+            "id": 273,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:52",
+            "judgedAt": "2026-12-03T12:54:45.078Z",
+            "publishedAt": null
+          },
+          {
+            "id": 272,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:50",
+            "judgedAt": "2026-12-03T12:54:36.707Z",
+            "publishedAt": null
+          },
+          {
+            "id": 271,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:48",
+            "judgedAt": "2026-12-03T12:54:27.814Z",
+            "publishedAt": null
+          },
+          {
+            "id": 270,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:46",
+            "judgedAt": "2026-12-03T12:54:16.015Z",
+            "publishedAt": null
+          },
+          {
+            "id": 269,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:44",
+            "judgedAt": "2026-12-03T12:54:08.055Z",
+            "publishedAt": null
+          },
+          {
+            "id": 268,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:43",
+            "judgedAt": "2026-12-03T12:53:59.992Z",
+            "publishedAt": null
+          },
+          {
+            "id": 267,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:41",
+            "judgedAt": "2026-12-03T12:53:52.675Z",
+            "publishedAt": null
+          },
+          {
+            "id": 266,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:39",
+            "judgedAt": "2026-12-03T12:53:45.251Z",
+            "publishedAt": null
+          },
+          {
+            "id": 265,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:37",
+            "judgedAt": "2026-12-03T12:53:38.007Z",
+            "publishedAt": null
+          },
+          {
+            "id": 264,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:35",
+            "judgedAt": "2026-12-03T12:53:30.457Z",
+            "publishedAt": null
+          },
+          {
+            "id": 263,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:33",
+            "judgedAt": "2026-12-03T12:53:23.125Z",
+            "publishedAt": null
+          },
+          {
+            "id": 262,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:32",
+            "judgedAt": "2026-12-03T12:53:16.221Z",
+            "publishedAt": null
+          },
+          {
+            "id": 261,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:30",
+            "judgedAt": "2026-12-03T12:53:09.158Z",
+            "publishedAt": null
+          },
+          {
+            "id": 260,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:28",
+            "judgedAt": "2026-12-03T12:53:02.234Z",
+            "publishedAt": null
+          },
+          {
+            "id": 259,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:26",
+            "judgedAt": "2026-12-03T12:52:55.174Z",
+            "publishedAt": null
+          },
+          {
+            "id": 258,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:24",
+            "judgedAt": "2026-12-03T12:52:47.765Z",
+            "publishedAt": null
+          },
+          {
+            "id": 257,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:23",
+            "judgedAt": "2026-12-03T12:52:40.836Z",
+            "publishedAt": null
+          },
+          {
+            "id": 256,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:21",
+            "judgedAt": "2026-12-03T12:52:33.514Z",
+            "publishedAt": null
+          },
+          {
+            "id": 255,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:19",
+            "judgedAt": "2026-12-03T12:52:26.382Z",
+            "publishedAt": null
+          },
+          {
+            "id": 254,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:17",
+            "judgedAt": "2026-12-03T12:52:19.935Z",
+            "publishedAt": null
+          },
+          {
+            "id": 253,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:15",
+            "judgedAt": "2026-12-03T12:52:12.646Z",
+            "publishedAt": null
+          },
+          {
+            "id": 252,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:14",
+            "judgedAt": "2026-12-03T12:52:05.001Z",
+            "publishedAt": null
+          },
+          {
+            "id": 251,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:12",
+            "judgedAt": "2026-12-03T12:51:58.600Z",
+            "publishedAt": null
+          },
+          {
+            "id": 250,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:10",
+            "judgedAt": "2026-12-03T12:51:50.419Z",
+            "publishedAt": null
+          },
+          {
+            "id": 249,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:08",
+            "judgedAt": "2026-12-03T12:51:42.458Z",
+            "publishedAt": null
+          },
+          {
+            "id": 248,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:06",
+            "judgedAt": "2026-12-03T12:51:34.762Z",
+            "publishedAt": null
+          },
+          {
+            "id": 247,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:05",
+            "judgedAt": "2026-12-03T12:51:27.200Z",
+            "publishedAt": null
+          },
+          {
+            "id": 246,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:03",
+            "judgedAt": "2026-12-03T12:51:18.236Z",
+            "publishedAt": null
+          },
+          {
+            "id": 245,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:47:01",
+            "judgedAt": "2026-12-03T12:51:11.170Z",
+            "publishedAt": null
+          },
+          {
+            "id": 244,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:59",
+            "judgedAt": "2026-12-03T12:51:04.086Z",
+            "publishedAt": null
+          },
+          {
+            "id": 243,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:57",
+            "judgedAt": "2026-12-03T12:50:56.674Z",
+            "publishedAt": null
+          },
+          {
+            "id": 242,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:56",
+            "judgedAt": "2026-12-03T12:50:49.657Z",
+            "publishedAt": null
+          },
+          {
+            "id": 241,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:54",
+            "judgedAt": "2026-12-03T12:50:42.758Z",
+            "publishedAt": null
+          },
+          {
+            "id": 240,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:52",
+            "judgedAt": "2026-12-03T12:50:35.691Z",
+            "publishedAt": null
+          },
+          {
+            "id": 239,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:50",
+            "judgedAt": "2026-12-03T12:50:28.653Z",
+            "publishedAt": null
+          },
+          {
+            "id": 238,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:49",
+            "judgedAt": "2026-12-03T12:50:21.224Z",
+            "publishedAt": null
+          },
+          {
+            "id": 237,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:47",
+            "judgedAt": "2026-12-03T12:50:13.860Z",
+            "publishedAt": null
+          },
+          {
+            "id": 236,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:45",
+            "judgedAt": "2026-12-03T12:50:07.400Z",
+            "publishedAt": null
+          },
+          {
+            "id": 235,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:43",
+            "judgedAt": "2026-12-03T12:49:59.964Z",
+            "publishedAt": null
+          },
+          {
+            "id": 234,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:41",
+            "judgedAt": "2026-12-03T12:49:50.179Z",
+            "publishedAt": null
+          },
+          {
+            "id": 233,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:40",
+            "judgedAt": "2026-12-03T12:49:42.898Z",
+            "publishedAt": null
+          },
+          {
+            "id": 232,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:38",
+            "judgedAt": "2026-12-03T12:49:35.808Z",
+            "publishedAt": null
+          },
+          {
+            "id": 231,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:36",
+            "judgedAt": "2026-12-03T12:49:27.863Z",
+            "publishedAt": null
+          },
+          {
+            "id": 230,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:34",
+            "judgedAt": "2026-12-03T12:49:20.085Z",
+            "publishedAt": null
+          },
+          {
+            "id": 229,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:32",
+            "judgedAt": "2026-12-03T12:49:13.166Z",
+            "publishedAt": null
+          },
+          {
+            "id": 228,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:31",
+            "judgedAt": "2026-12-03T12:49:05.496Z",
+            "publishedAt": null
+          },
+          {
+            "id": 227,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:29",
+            "judgedAt": "2026-12-03T12:48:58.054Z",
+            "publishedAt": null
+          },
+          {
+            "id": 226,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:27",
+            "judgedAt": "2026-12-03T12:48:50.864Z",
+            "publishedAt": null
+          },
+          {
+            "id": 225,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:25",
+            "judgedAt": "2026-12-03T12:48:44.007Z",
+            "publishedAt": null
+          },
+          {
+            "id": 224,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:23",
+            "judgedAt": "2026-12-03T12:48:31.243Z",
+            "publishedAt": null
+          },
+          {
+            "id": 223,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:22",
+            "judgedAt": "2026-12-03T12:48:24.339Z",
+            "publishedAt": null
+          },
+          {
+            "id": 222,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:20",
+            "judgedAt": "2026-12-03T12:48:17.393Z",
+            "publishedAt": null
+          },
+          {
+            "id": 221,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:18",
+            "judgedAt": "2026-12-03T12:48:09.716Z",
+            "publishedAt": null
+          },
+          {
+            "id": 220,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:16",
+            "judgedAt": "2026-12-03T12:48:02.692Z",
+            "publishedAt": null
+          },
+          {
+            "id": 219,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:15",
+            "judgedAt": "2026-12-03T12:47:55.138Z",
+            "publishedAt": null
+          },
+          {
+            "id": 218,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:13",
+            "judgedAt": "2026-12-03T12:47:47.995Z",
+            "publishedAt": null
+          },
+          {
+            "id": 217,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:11",
+            "judgedAt": "2026-12-03T12:47:40.786Z",
+            "publishedAt": null
+          },
+          {
+            "id": 216,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:09",
+            "judgedAt": "2026-12-03T12:47:33.512Z",
+            "publishedAt": null
+          },
+          {
+            "id": 215,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:07",
+            "judgedAt": "2026-12-03T12:47:26.201Z",
+            "publishedAt": null
+          },
+          {
+            "id": 214,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:06",
+            "judgedAt": "2026-12-03T12:47:18.313Z",
+            "publishedAt": null
+          },
+          {
+            "id": 213,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:04",
+            "judgedAt": "2026-12-03T12:47:11.186Z",
+            "publishedAt": null
+          },
+          {
+            "id": 212,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:02",
+            "judgedAt": "2026-12-03T12:47:03.481Z",
+            "publishedAt": null
+          },
+          {
+            "id": 211,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:46:00",
+            "judgedAt": "2026-12-03T12:46:55.076Z",
+            "publishedAt": null
+          },
+          {
+            "id": 210,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:45:58",
+            "judgedAt": "2026-12-03T12:46:48.158Z",
+            "publishedAt": null
+          },
+          {
+            "id": 209,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:45:57",
+            "judgedAt": "2026-12-03T12:46:41.030Z",
+            "publishedAt": null
+          },
+          {
+            "id": 208,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:45:55",
+            "judgedAt": "2026-12-03T12:46:33.995Z",
+            "publishedAt": null
+          },
+          {
+            "id": 207,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:45:53",
+            "judgedAt": "2026-12-03T12:46:26.667Z",
+            "publishedAt": null
+          },
+          {
+            "id": 206,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:45:51",
+            "judgedAt": "2026-12-03T12:46:19.377Z",
+            "publishedAt": null
+          },
+          {
+            "id": 205,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:45:49",
+            "judgedAt": "2026-12-03T12:46:12.102Z",
+            "publishedAt": null
+          },
+          {
+            "id": 204,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:45:48",
+            "judgedAt": "2026-12-03T12:46:05.436Z",
+            "publishedAt": null
+          },
+          {
+            "id": 203,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:45:46",
+            "judgedAt": "2026-12-03T12:45:58.585Z",
+            "publishedAt": null
+          },
+          {
+            "id": 202,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:45:44",
+            "judgedAt": "2026-12-03T12:45:51.487Z",
+            "publishedAt": null
+          },
+          {
+            "id": 201,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:42:53",
+            "judgedAt": "2026-12-03T12:43:01.077Z",
+            "publishedAt": null
+          },
+          {
+            "id": 200,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:35",
+            "judgedAt": "2026-12-03T12:41:36.605Z",
+            "publishedAt": null
+          },
+          {
+            "id": 199,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:33",
+            "judgedAt": "2026-12-03T12:41:34.642Z",
+            "publishedAt": null
+          },
+          {
+            "id": 198,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:32",
+            "judgedAt": "2026-12-03T12:41:33.051Z",
+            "publishedAt": null
+          },
+          {
+            "id": 197,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:30",
+            "judgedAt": "2026-12-03T12:41:31.309Z",
+            "publishedAt": null
+          },
+          {
+            "id": 196,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:28",
+            "judgedAt": "2026-12-03T12:41:29.648Z",
+            "publishedAt": null
+          },
+          {
+            "id": 195,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:26",
+            "judgedAt": "2026-12-03T12:41:27.672Z",
+            "publishedAt": null
+          },
+          {
+            "id": 194,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:25",
+            "judgedAt": "2026-12-03T12:41:26.007Z",
+            "publishedAt": null
+          },
+          {
+            "id": 193,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:23",
+            "judgedAt": "2026-12-03T12:41:24.278Z",
+            "publishedAt": null
+          },
+          {
+            "id": 192,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:21",
+            "judgedAt": "2026-12-03T12:41:22.620Z",
+            "publishedAt": null
+          },
+          {
+            "id": 191,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:19",
+            "judgedAt": "2026-12-03T12:41:20.849Z",
+            "publishedAt": null
+          },
+          {
+            "id": 190,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:18",
+            "judgedAt": "2026-12-03T12:41:18.895Z",
+            "publishedAt": null
+          },
+          {
+            "id": 189,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:16",
+            "judgedAt": "2026-12-03T12:41:17.245Z",
+            "publishedAt": null
+          },
+          {
+            "id": 188,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:14",
+            "judgedAt": "2026-12-03T12:41:15.486Z",
+            "publishedAt": null
+          },
+          {
+            "id": 187,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:12",
+            "judgedAt": "2026-12-03T12:41:13.576Z",
+            "publishedAt": null
+          },
+          {
+            "id": 186,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:10",
+            "judgedAt": "2026-12-03T12:41:11.910Z",
+            "publishedAt": null
+          },
+          {
+            "id": 185,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:09",
+            "judgedAt": "2026-12-03T12:41:10.235Z",
+            "publishedAt": null
+          },
+          {
+            "id": 184,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:07",
+            "judgedAt": "2026-12-03T12:41:08.488Z",
+            "publishedAt": null
+          },
+          {
+            "id": 183,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:05",
+            "judgedAt": "2026-12-03T12:41:06.490Z",
+            "publishedAt": null
+          },
+          {
+            "id": 182,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:03",
+            "judgedAt": "2026-12-03T12:41:04.847Z",
+            "publishedAt": null
+          },
+          {
+            "id": 181,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:02",
+            "judgedAt": "2026-12-03T12:41:03.203Z",
+            "publishedAt": null
+          },
+          {
+            "id": 180,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:41:00",
+            "judgedAt": "2026-12-03T12:41:01.208Z",
+            "publishedAt": null
+          },
+          {
+            "id": 179,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:58",
+            "judgedAt": "2026-12-03T12:40:59.507Z",
+            "publishedAt": null
+          },
+          {
+            "id": 178,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:56",
+            "judgedAt": "2026-12-03T12:40:57.879Z",
+            "publishedAt": null
+          },
+          {
+            "id": 177,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:55",
+            "judgedAt": "2026-12-03T12:40:55.889Z",
+            "publishedAt": null
+          },
+          {
+            "id": 176,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:53",
+            "judgedAt": "2026-12-03T12:40:54.234Z",
+            "publishedAt": null
+          },
+          {
+            "id": 175,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:51",
+            "judgedAt": "2026-12-03T12:40:52.554Z",
+            "publishedAt": null
+          },
+          {
+            "id": 174,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:49",
+            "judgedAt": "2026-12-03T12:40:50.598Z",
+            "publishedAt": null
+          },
+          {
+            "id": 173,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:48",
+            "judgedAt": "2026-12-03T12:40:48.940Z",
+            "publishedAt": null
+          },
+          {
+            "id": 172,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:46",
+            "judgedAt": "2026-12-03T12:40:47.325Z",
+            "publishedAt": null
+          },
+          {
+            "id": 171,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:44",
+            "judgedAt": "2026-12-03T12:40:45.644Z",
+            "publishedAt": null
+          },
+          {
+            "id": 170,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:42",
+            "judgedAt": "2026-12-03T12:40:43.649Z",
+            "publishedAt": null
+          },
+          {
+            "id": 169,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:41",
+            "judgedAt": "2026-12-03T12:40:42.036Z",
+            "publishedAt": null
+          },
+          {
+            "id": 168,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:39",
+            "judgedAt": "2026-12-03T12:40:40.047Z",
+            "publishedAt": null
+          },
+          {
+            "id": 167,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:37",
+            "judgedAt": "2026-12-03T12:40:38.375Z",
+            "publishedAt": null
+          },
+          {
+            "id": 166,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:35",
+            "judgedAt": "2026-12-03T12:40:36.434Z",
+            "publishedAt": null
+          },
+          {
+            "id": 165,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:33",
+            "judgedAt": "2026-12-03T12:40:34.861Z",
+            "publishedAt": null
+          },
+          {
+            "id": 164,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:32",
+            "judgedAt": "2026-12-03T12:40:33.168Z",
+            "publishedAt": null
+          },
+          {
+            "id": 163,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:30",
+            "judgedAt": "2026-12-03T12:40:31.201Z",
+            "publishedAt": null
+          },
+          {
+            "id": 162,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:28",
+            "judgedAt": "2026-12-03T12:40:29.581Z",
+            "publishedAt": null
+          },
+          {
+            "id": 161,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:26",
+            "judgedAt": "2026-12-03T12:40:27.840Z",
+            "publishedAt": null
+          },
+          {
+            "id": 160,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:25",
+            "judgedAt": "2026-12-03T12:40:25.933Z",
+            "publishedAt": null
+          },
+          {
+            "id": 159,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:23",
+            "judgedAt": "2026-12-03T12:40:24.323Z",
+            "publishedAt": null
+          },
+          {
+            "id": 158,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:21",
+            "judgedAt": "2026-12-03T12:40:22.402Z",
+            "publishedAt": null
+          },
+          {
+            "id": 157,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:19",
+            "judgedAt": "2026-12-03T12:40:20.801Z",
+            "publishedAt": null
+          },
+          {
+            "id": 156,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:18",
+            "judgedAt": "2026-12-03T12:40:18.799Z",
+            "publishedAt": null
+          },
+          {
+            "id": 155,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:16",
+            "judgedAt": "2026-12-03T12:40:17.192Z",
+            "publishedAt": null
+          },
+          {
+            "id": 154,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:14",
+            "judgedAt": "2026-12-03T12:40:15.546Z",
+            "publishedAt": null
+          },
+          {
+            "id": 153,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:12",
+            "judgedAt": "2026-12-03T12:40:13.595Z",
+            "publishedAt": null
+          },
+          {
+            "id": 152,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:10",
+            "judgedAt": "2026-12-03T12:40:11.922Z",
+            "publishedAt": null
+          },
+          {
+            "id": 151,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:09",
+            "judgedAt": "2026-12-03T12:40:10.249Z",
+            "publishedAt": null
+          },
+          {
+            "id": 150,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:07",
+            "judgedAt": "2026-12-03T12:40:08.253Z",
+            "publishedAt": null
+          },
+          {
+            "id": 149,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:05",
+            "judgedAt": "2026-12-03T12:40:06.641Z",
+            "publishedAt": null
+          },
+          {
+            "id": 148,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:03",
+            "judgedAt": "2026-12-03T12:40:04.957Z",
+            "publishedAt": null
+          },
+          {
+            "id": 147,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:02",
+            "judgedAt": "2026-12-03T12:40:02.986Z",
+            "publishedAt": null
+          },
+          {
+            "id": 146,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:40:00",
+            "judgedAt": "2026-12-03T12:40:01.356Z",
+            "publishedAt": null
+          },
+          {
+            "id": 145,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:58",
+            "judgedAt": "2026-12-03T12:39:59.655Z",
+            "publishedAt": null
+          },
+          {
+            "id": 144,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:56",
+            "judgedAt": "2026-12-03T12:39:57.662Z",
+            "publishedAt": null
+          },
+          {
+            "id": 143,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:55",
+            "judgedAt": "2026-12-03T12:39:55.994Z",
+            "publishedAt": null
+          },
+          {
+            "id": 142,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:53",
+            "judgedAt": "2026-12-03T12:39:54.347Z",
+            "publishedAt": null
+          },
+          {
+            "id": 141,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:51",
+            "judgedAt": "2026-12-03T12:39:52.405Z",
+            "publishedAt": null
+          },
+          {
+            "id": 140,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:49",
+            "judgedAt": "2026-12-03T12:39:50.731Z",
+            "publishedAt": null
+          },
+          {
+            "id": 139,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:48",
+            "judgedAt": "2026-12-03T12:39:49.099Z",
+            "publishedAt": null
+          },
+          {
+            "id": 138,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:46",
+            "judgedAt": "2026-12-03T12:39:47.367Z",
+            "publishedAt": null
+          },
+          {
+            "id": 137,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:44",
+            "judgedAt": "2026-12-03T12:39:45.365Z",
+            "publishedAt": null
+          },
+          {
+            "id": 136,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:42",
+            "judgedAt": "2026-12-03T12:39:43.652Z",
+            "publishedAt": null
+          },
+          {
+            "id": 135,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:40",
+            "judgedAt": "2026-12-03T12:39:41.748Z",
+            "publishedAt": null
+          },
+          {
+            "id": 134,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:39",
+            "judgedAt": "2026-12-03T12:39:40.138Z",
+            "publishedAt": null
+          },
+          {
+            "id": 133,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:37",
+            "judgedAt": "2026-12-03T12:39:38.247Z",
+            "publishedAt": null
+          },
+          {
+            "id": 132,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:35",
+            "judgedAt": "2026-12-03T12:39:36.582Z",
+            "publishedAt": null
+          },
+          {
+            "id": 131,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:33",
+            "judgedAt": "2026-12-03T12:39:34.637Z",
+            "publishedAt": null
+          },
+          {
+            "id": 130,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:32",
+            "judgedAt": "2026-12-03T12:39:32.990Z",
+            "publishedAt": null
+          },
+          {
+            "id": 129,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:30",
+            "judgedAt": "2026-12-03T12:39:31.296Z",
+            "publishedAt": null
+          },
+          {
+            "id": 128,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:28",
+            "judgedAt": "2026-12-03T12:39:29.340Z",
+            "publishedAt": null
+          },
+          {
+            "id": 127,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:26",
+            "judgedAt": "2026-12-03T12:39:27.742Z",
+            "publishedAt": null
+          },
+          {
+            "id": 126,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:24",
+            "judgedAt": "2026-12-03T12:39:25.995Z",
+            "publishedAt": null
+          },
+          {
+            "id": 125,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:23",
+            "judgedAt": "2026-12-03T12:39:24.051Z",
+            "publishedAt": null
+          },
+          {
+            "id": 124,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:21",
+            "judgedAt": "2026-12-03T12:39:22.360Z",
+            "publishedAt": null
+          },
+          {
+            "id": 123,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:19",
+            "judgedAt": "2026-12-03T12:39:20.684Z",
+            "publishedAt": null
+          },
+          {
+            "id": 122,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:17",
+            "judgedAt": "2026-12-03T12:39:18.740Z",
+            "publishedAt": null
+          },
+          {
+            "id": 121,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:16",
+            "judgedAt": "2026-12-03T12:39:17.117Z",
+            "publishedAt": null
+          },
+          {
+            "id": 120,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:14",
+            "judgedAt": "2026-12-03T12:39:15.198Z",
+            "publishedAt": null
+          },
+          {
+            "id": 119,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:12",
+            "judgedAt": "2026-12-03T12:39:13.538Z",
+            "publishedAt": null
+          },
+          {
+            "id": 118,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:10",
+            "judgedAt": "2026-12-03T12:39:11.858Z",
+            "publishedAt": null
+          },
+          {
+            "id": 117,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:39:09",
+            "judgedAt": "2026-12-03T12:39:10.150Z",
+            "publishedAt": null
+          },
+          {
+            "id": 116,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-12-03 12:38:39",
+            "judgedAt": "2026-12-03T12:38:39.944Z",
+            "publishedAt": null
+          },
+          {
+            "id": 115,
+            "labId": 18,
+            "labTitle": "PA4 deployment smoke 2026-11-30 05:06 UTC",
+            "status": "judged",
+            "judgeVerdict": "WA",
+            "createdAt": "2026-12-03 12:38:02",
+            "judgedAt": "2026-12-03T12:38:04.933Z",
+            "publishedAt": null
+          },
+          {
+            "id": 114,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:37:42",
+            "judgedAt": "2026-12-03T12:37:42.512Z",
+            "publishedAt": null
+          },
+          {
+            "id": 113,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:24:03",
+            "judgedAt": "2026-12-03T12:24:03.605Z",
+            "publishedAt": null
+          },
+          {
+            "id": 112,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:24:01",
+            "judgedAt": "2026-12-03T12:24:01.770Z",
+            "publishedAt": null
+          },
+          {
+            "id": 111,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:59",
+            "judgedAt": "2026-12-03T12:23:59.925Z",
+            "publishedAt": null
+          },
+          {
+            "id": 110,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:57",
+            "judgedAt": "2026-12-03T12:23:58.091Z",
+            "publishedAt": null
+          },
+          {
+            "id": 109,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:56",
+            "judgedAt": "2026-12-03T12:23:56.254Z",
+            "publishedAt": null
+          },
+          {
+            "id": 108,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:54",
+            "judgedAt": "2026-12-03T12:23:54.417Z",
+            "publishedAt": null
+          },
+          {
+            "id": 107,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:52",
+            "judgedAt": "2026-12-03T12:23:52.580Z",
+            "publishedAt": null
+          },
+          {
+            "id": 106,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:50",
+            "judgedAt": "2026-12-03T12:23:51.043Z",
+            "publishedAt": null
+          },
+          {
+            "id": 105,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:48",
+            "judgedAt": "2026-12-03T12:23:49.207Z",
+            "publishedAt": null
+          },
+          {
+            "id": 104,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:47",
+            "judgedAt": "2026-12-03T12:23:47.362Z",
+            "publishedAt": null
+          },
+          {
+            "id": 103,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:45",
+            "judgedAt": "2026-12-03T12:23:45.527Z",
+            "publishedAt": null
+          },
+          {
+            "id": 102,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:43",
+            "judgedAt": "2026-12-03T12:23:43.691Z",
+            "publishedAt": null
+          },
+          {
+            "id": 101,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:41",
+            "judgedAt": "2026-12-03T12:23:41.851Z",
+            "publishedAt": null
+          },
+          {
+            "id": 100,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:39",
+            "judgedAt": "2026-12-03T12:23:40.010Z",
+            "publishedAt": null
+          },
+          {
+            "id": 99,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:38",
+            "judgedAt": "2026-12-03T12:23:38.173Z",
+            "publishedAt": null
+          },
+          {
+            "id": 98,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:36",
+            "judgedAt": "2026-12-03T12:23:36.330Z",
+            "publishedAt": null
+          },
+          {
+            "id": 97,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:34",
+            "judgedAt": "2026-12-03T12:23:34.493Z",
+            "publishedAt": null
+          },
+          {
+            "id": 96,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:32",
+            "judgedAt": "2026-12-03T12:23:32.655Z",
+            "publishedAt": null
+          },
+          {
+            "id": 95,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:30",
+            "judgedAt": "2026-12-03T12:23:30.816Z",
+            "publishedAt": null
+          },
+          {
+            "id": 94,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:28",
+            "judgedAt": "2026-12-03T12:23:28.977Z",
+            "publishedAt": null
+          },
+          {
+            "id": 93,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:27",
+            "judgedAt": "2026-12-03T12:23:27.142Z",
+            "publishedAt": null
+          },
+          {
+            "id": 92,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:25",
+            "judgedAt": "2026-12-03T12:23:25.602Z",
+            "publishedAt": null
+          },
+          {
+            "id": 91,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:23",
+            "judgedAt": "2026-12-03T12:23:23.757Z",
+            "publishedAt": null
+          },
+          {
+            "id": 90,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:21",
+            "judgedAt": "2026-12-03T12:23:21.918Z",
+            "publishedAt": null
+          },
+          {
+            "id": 89,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:19",
+            "judgedAt": "2026-12-03T12:23:20.083Z",
+            "publishedAt": null
+          },
+          {
+            "id": 88,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:18",
+            "judgedAt": "2026-12-03T12:23:18.241Z",
+            "publishedAt": null
+          },
+          {
+            "id": 87,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:16",
+            "judgedAt": "2026-12-03T12:23:16.407Z",
+            "publishedAt": null
+          },
+          {
+            "id": 86,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:14",
+            "judgedAt": "2026-12-03T12:23:14.572Z",
+            "publishedAt": null
+          },
+          {
+            "id": 85,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:12",
+            "judgedAt": "2026-12-03T12:23:12.731Z",
+            "publishedAt": null
+          },
+          {
+            "id": 84,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:10",
+            "judgedAt": "2026-12-03T12:23:11.197Z",
+            "publishedAt": null
+          },
+          {
+            "id": 83,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:09",
+            "judgedAt": "2026-12-03T12:23:09.363Z",
+            "publishedAt": null
+          },
+          {
+            "id": 82,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:07",
+            "judgedAt": "2026-12-03T12:23:07.528Z",
+            "publishedAt": null
+          },
+          {
+            "id": 81,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:05",
+            "judgedAt": "2026-12-03T12:23:05.689Z",
+            "publishedAt": null
+          },
+          {
+            "id": 80,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:03",
+            "judgedAt": "2026-12-03T12:23:03.854Z",
+            "publishedAt": null
+          },
+          {
+            "id": 79,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:01",
+            "judgedAt": "2026-12-03T12:23:02.019Z",
+            "publishedAt": null
+          },
+          {
+            "id": 78,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:23:00",
+            "judgedAt": "2026-12-03T12:23:00.180Z",
+            "publishedAt": null
+          },
+          {
+            "id": 77,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:58",
+            "judgedAt": "2026-12-03T12:22:58.346Z",
+            "publishedAt": null
+          },
+          {
+            "id": 76,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:56",
+            "judgedAt": "2026-12-03T12:22:56.511Z",
+            "publishedAt": null
+          },
+          {
+            "id": 75,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:54",
+            "judgedAt": "2026-12-03T12:22:54.673Z",
+            "publishedAt": null
+          },
+          {
+            "id": 74,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:52",
+            "judgedAt": "2026-12-03T12:22:53.136Z",
+            "publishedAt": null
+          },
+          {
+            "id": 73,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:51",
+            "judgedAt": "2026-12-03T12:22:51.300Z",
+            "publishedAt": null
+          },
+          {
+            "id": 72,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:49",
+            "judgedAt": "2026-12-03T12:22:49.462Z",
+            "publishedAt": null
+          },
+          {
+            "id": 71,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:47",
+            "judgedAt": "2026-12-03T12:22:47.621Z",
+            "publishedAt": null
+          },
+          {
+            "id": 70,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:45",
+            "judgedAt": "2026-12-03T12:22:45.787Z",
+            "publishedAt": null
+          },
+          {
+            "id": 69,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:43",
+            "judgedAt": "2026-12-03T12:22:43.952Z",
+            "publishedAt": null
+          },
+          {
+            "id": 68,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:41",
+            "judgedAt": "2026-12-03T12:22:42.114Z",
+            "publishedAt": null
+          },
+          {
+            "id": 67,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:40",
+            "judgedAt": "2026-12-03T12:22:40.274Z",
+            "publishedAt": null
+          },
+          {
+            "id": 66,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:38",
+            "judgedAt": "2026-12-03T12:22:38.438Z",
+            "publishedAt": null
+          },
+          {
+            "id": 65,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:36",
+            "judgedAt": "2026-12-03T12:22:36.595Z",
+            "publishedAt": null
+          },
+          {
+            "id": 64,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:34",
+            "judgedAt": "2026-12-03T12:22:34.757Z",
+            "publishedAt": null
+          },
+          {
+            "id": 63,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:32",
+            "judgedAt": "2026-12-03T12:22:32.922Z",
+            "publishedAt": null
+          },
+          {
+            "id": 62,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:30",
+            "judgedAt": "2026-12-03T12:22:31.087Z",
+            "publishedAt": null
+          },
+          {
+            "id": 61,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:29",
+            "judgedAt": "2026-12-03T12:22:29.246Z",
+            "publishedAt": null
+          },
+          {
+            "id": 60,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:27",
+            "judgedAt": "2026-12-03T12:22:27.404Z",
+            "publishedAt": null
+          },
+          {
+            "id": 59,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:25",
+            "judgedAt": "2026-12-03T12:22:25.870Z",
+            "publishedAt": null
+          },
+          {
+            "id": 58,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:23",
+            "judgedAt": "2026-12-03T12:22:24.033Z",
+            "publishedAt": null
+          },
+          {
+            "id": 57,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:21",
+            "judgedAt": "2026-12-03T12:22:22.194Z",
+            "publishedAt": null
+          },
+          {
+            "id": 56,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:20",
+            "judgedAt": "2026-12-03T12:22:20.358Z",
+            "publishedAt": null
+          },
+          {
+            "id": 55,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:18",
+            "judgedAt": "2026-12-03T12:22:18.520Z",
+            "publishedAt": null
+          },
+          {
+            "id": 54,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:16",
+            "judgedAt": "2026-12-03T12:22:16.682Z",
+            "publishedAt": null
+          },
+          {
+            "id": 53,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:14",
+            "judgedAt": "2026-12-03T12:22:14.846Z",
+            "publishedAt": null
+          },
+          {
+            "id": 52,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:12",
+            "judgedAt": "2026-12-03T12:22:13.010Z",
+            "publishedAt": null
+          },
+          {
+            "id": 51,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:11",
+            "judgedAt": "2026-12-03T12:22:11.168Z",
+            "publishedAt": null
+          },
+          {
+            "id": 50,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:09",
+            "judgedAt": "2026-12-03T12:22:09.329Z",
+            "publishedAt": null
+          },
+          {
+            "id": 49,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:07",
+            "judgedAt": "2026-12-03T12:22:07.468Z",
+            "publishedAt": null
+          },
+          {
+            "id": 48,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:05",
+            "judgedAt": "2026-12-03T12:22:05.611Z",
+            "publishedAt": null
+          },
+          {
+            "id": 47,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:03",
+            "judgedAt": "2026-12-03T12:22:03.760Z",
+            "publishedAt": null
+          },
+          {
+            "id": 46,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:01",
+            "judgedAt": "2026-12-03T12:22:01.913Z",
+            "publishedAt": null
+          },
+          {
+            "id": 45,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:22:00",
+            "judgedAt": "2026-12-03T12:22:00.061Z",
+            "publishedAt": null
+          },
+          {
+            "id": 44,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:58",
+            "judgedAt": "2026-12-03T12:21:58.207Z",
+            "publishedAt": null
+          },
+          {
+            "id": 43,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:56",
+            "judgedAt": "2026-12-03T12:21:56.356Z",
+            "publishedAt": null
+          },
+          {
+            "id": 42,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:54",
+            "judgedAt": "2026-12-03T12:21:54.808Z",
+            "publishedAt": null
+          },
+          {
+            "id": 41,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:52",
+            "judgedAt": "2026-12-03T12:21:52.958Z",
+            "publishedAt": null
+          },
+          {
+            "id": 40,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:50",
+            "judgedAt": "2026-12-03T12:21:51.104Z",
+            "publishedAt": null
+          },
+          {
+            "id": 39,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:49",
+            "judgedAt": "2026-12-03T12:21:49.251Z",
+            "publishedAt": null
+          },
+          {
+            "id": 38,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:47",
+            "judgedAt": "2026-12-03T12:21:47.401Z",
+            "publishedAt": null
+          },
+          {
+            "id": 37,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:45",
+            "judgedAt": "2026-12-03T12:21:45.550Z",
+            "publishedAt": null
+          },
+          {
+            "id": 36,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:43",
+            "judgedAt": "2026-12-03T12:21:43.700Z",
+            "publishedAt": null
+          },
+          {
+            "id": 35,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:41",
+            "judgedAt": "2026-12-03T12:21:41.843Z",
+            "publishedAt": null
+          },
+          {
+            "id": 34,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:39",
+            "judgedAt": "2026-12-03T12:21:39.988Z",
+            "publishedAt": null
+          },
+          {
+            "id": 33,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:38",
+            "judgedAt": "2026-12-03T12:21:38.435Z",
+            "publishedAt": null
+          },
+          {
+            "id": 32,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:36",
+            "judgedAt": "2026-12-03T12:21:36.581Z",
+            "publishedAt": null
+          },
+          {
+            "id": 31,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:34",
+            "judgedAt": "2026-12-03T12:21:34.732Z",
+            "publishedAt": null
+          },
+          {
+            "id": 30,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:21:32",
+            "judgedAt": "2026-12-03T12:21:32.882Z",
+            "publishedAt": null
+          },
+          {
+            "id": 29,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:19:31",
+            "judgedAt": "2026-12-03T12:19:31.717Z",
+            "publishedAt": null
+          },
+          {
+            "id": 28,
+            "labId": 1,
+            "labTitle": "Merge sort",
+            "status": "judged",
+            "judgeVerdict": "SystemError",
+            "createdAt": "2026-12-03 12:18:59",
+            "judgedAt": "2026-12-03T12:18:59.815Z",
+            "publishedAt": null
+          },
+          {
+            "id": 27,
+            "labId": 20,
+            "labTitle": "PA4 deployment smoke 2026-11-30 08:55 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-30 08:55:44",
+            "judgedAt": "2026-11-30T08:55:46.218Z",
+            "publishedAt": "2026-11-30 08:55:49",
+            "grade": 10
+          },
+          {
+            "id": 26,
+            "labId": 19,
+            "labTitle": "PA4 deployment smoke 2026-11-30 06:00 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-30 06:00:29",
+            "judgedAt": "2026-11-30T06:00:30.831Z",
+            "publishedAt": null
+          },
+          {
+            "id": 25,
+            "labId": 18,
+            "labTitle": "PA4 deployment smoke 2026-11-30 05:06 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-30 05:06:33",
+            "judgedAt": "2026-11-30T05:06:35.060Z",
+            "publishedAt": null
+          },
+          {
+            "id": 24,
+            "labId": 17,
+            "labTitle": "sort-merge · PA3 UI 16:19:02 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 16:19:56",
+            "judgedAt": "2026-11-25T16:20:04.734Z",
+            "publishedAt": null
+          },
+          {
+            "id": 23,
+            "labId": 17,
+            "labTitle": "sort-merge · PA3 UI 16:19:02 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 16:19:38",
+            "judgedAt": "2026-11-25T16:19:52.431Z",
+            "publishedAt": null
+          },
+          {
+            "id": 22,
+            "labId": 17,
+            "labTitle": "sort-merge · PA3 UI 16:19:02 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 16:19:25",
+            "judgedAt": "2026-11-25T16:19:34.656Z",
+            "publishedAt": null
+          },
+          {
+            "id": 21,
+            "labId": 16,
+            "labTitle": "sort-merge · PA3 UI 16:11:27 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 16:12:06",
+            "judgedAt": "2026-11-25T16:12:15.061Z",
+            "publishedAt": null
+          },
+          {
+            "id": 20,
+            "labId": 15,
+            "labTitle": "sort-merge · PA3 UI 16:07:24 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 16:07:59",
+            "judgedAt": "2026-11-25T16:08:08.144Z",
+            "publishedAt": null
+          },
+          {
+            "id": 19,
+            "labId": 14,
+            "labTitle": "sort-merge · PA3 UI 15:52:24 UTC",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 15:52:55",
+            "judgedAt": "2026-11-25T15:53:04.517Z",
+            "publishedAt": null
+          },
+          {
+            "id": 18,
+            "labId": 13,
+            "labTitle": "PA3 sandbox check 09-no-secrets 2026-11-25T13:09:44.760206+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 13:10:18",
+            "judgedAt": "2026-11-25T13:10:20.515Z",
+            "publishedAt": null
+          },
+          {
+            "id": 17,
+            "labId": 12,
+            "labTitle": "PA3 sandbox check 08-no-host-mounts 2026-11-25T13:09:44.760206+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 13:10:13",
+            "judgedAt": "2026-11-25T13:10:15.479Z",
+            "publishedAt": null
+          },
+          {
+            "id": 16,
+            "labId": 11,
+            "labTitle": "PA3 sandbox check 07-non-root 2026-11-25T13:09:44.760206+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 13:10:11",
+            "judgedAt": "2026-11-25T13:10:12.506Z",
+            "publishedAt": null
+          },
+          {
+            "id": 15,
+            "labId": 10,
+            "labTitle": "PA3 sandbox check 06-output-limit 2026-11-25T13:09:44.760206+00:00",
+            "status": "judged",
+            "judgeVerdict": "OLE",
+            "createdAt": "2026-11-25 13:10:09",
+            "judgedAt": "2026-11-25T13:10:10.212Z",
+            "publishedAt": null
+          },
+          {
+            "id": 14,
+            "labId": 9,
+            "labTitle": "PA3 sandbox check 05-process-limit 2026-11-25T13:09:44.760206+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 13:10:07",
+            "judgedAt": "2026-11-25T13:10:08.499Z",
+            "publishedAt": null
+          },
+          {
+            "id": 13,
+            "labId": 8,
+            "labTitle": "PA3 sandbox check 04-memory-limit 2026-11-25T13:09:44.760206+00:00",
+            "status": "judged",
+            "judgeVerdict": "MLE",
+            "createdAt": "2026-11-25 13:10:04",
+            "judgedAt": "2026-11-25T13:10:05.697Z",
+            "publishedAt": null
+          },
+          {
+            "id": 12,
+            "labId": 7,
+            "labTitle": "PA3 sandbox check 03-wall-limit 2026-11-25T13:09:44.760206+00:00",
+            "status": "judged",
+            "judgeVerdict": "TLE",
+            "createdAt": "2026-11-25 13:09:54",
+            "judgedAt": "2026-11-25T13:10:03.292Z",
+            "publishedAt": null
+          },
+          {
+            "id": 11,
+            "labId": 6,
+            "labTitle": "PA3 sandbox check 02-cpu-limit 2026-11-25T13:09:44.760206+00:00",
+            "status": "judged",
+            "judgeVerdict": "TLE",
+            "createdAt": "2026-11-25 13:09:48",
+            "judgedAt": "2026-11-25T13:09:52.607Z",
+            "publishedAt": null
+          },
+          {
+            "id": 10,
+            "labId": 5,
+            "labTitle": "PA3 sandbox check 01-no-network 2026-11-25T13:09:44.760206+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 13:09:45",
+            "judgedAt": "2026-11-25T13:09:46.626Z",
+            "publishedAt": null
+          },
+          {
+            "id": 9,
+            "labId": 4,
+            "labTitle": "PA3 live sort-merge 2026-11-25T13:08:58.269Z",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 13:09:04",
+            "judgedAt": "2026-11-25T13:09:41.980Z",
+            "publishedAt": null
+          },
+          {
+            "id": 8,
+            "labId": 4,
+            "labTitle": "PA3 live sort-merge 2026-11-25T13:08:58.269Z",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 13:09:04",
+            "judgedAt": "2026-11-25T13:09:27.241Z",
+            "publishedAt": null
+          },
+          {
+            "id": 7,
+            "labId": 4,
+            "labTitle": "PA3 live sort-merge 2026-11-25T13:08:58.269Z",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 13:09:04",
+            "judgedAt": "2026-11-25T13:09:13.385Z",
+            "publishedAt": null
+          },
+          {
+            "id": 6,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 11:14:17",
+            "judgedAt": "2026-11-25T11:14:43.382Z",
+            "publishedAt": null
+          },
+          {
+            "id": 5,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 11:14:17",
+            "judgedAt": "2026-11-25T11:14:36.984Z",
+            "publishedAt": null
+          },
+          {
+            "id": 4,
+            "labId": 3,
+            "labTitle": "PA3 public rehearsal sort-merge 2026-11-25T11:14:14+00:00",
+            "status": "judged",
+            "judgeVerdict": "Accepted",
+            "createdAt": "2026-11-25 11:14:16",
+            "judgedAt": "2026-11-25T11:14:24.151Z",
+            "publishedAt": null
+          }
+        ]
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "ta_b reads class-1 lab 1",
+      "at": "2026-12-08T08:01:52.890Z",
+      "method": "GET",
+      "path": "/api/labs/1",
+      "actor": "ta_b",
+      "status": 404,
+      "body": {
+        "type": "https://leetkob.example/problems/not-found",
+        "title": "No such lab",
+        "status": 404
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "ta_b reads class-1 review queue",
+      "at": "2026-12-08T08:01:54.074Z",
+      "method": "GET",
+      "path": "/api/labs/1/queue",
+      "actor": "ta_b",
+      "status": 404,
+      "body": {
+        "type": "https://leetkob.example/problems/not-found",
+        "title": "No such lab",
+        "status": 404
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "ta_b reads class-1 grade table",
+      "at": "2026-12-08T08:01:55.263Z",
+      "method": "GET",
+      "path": "/api/labs/1/grades",
+      "actor": "ta_b",
+      "status": 404,
+      "body": {
+        "type": "https://leetkob.example/problems/not-found",
+        "title": "No such lab",
+        "status": 404
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "ta_b publishes class-1 lab 1",
+      "at": "2026-12-08T08:01:56.446Z",
+      "method": "POST",
+      "path": "/api/labs/1/publish",
+      "actor": "ta_b",
+      "status": 404,
+      "body": {
+        "type": "https://leetkob.example/problems/not-found",
+        "title": "No such lab",
+        "status": 404
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "ta_b reads class-1 submission 286",
+      "at": "2026-12-08T08:01:57.636Z",
+      "method": "GET",
+      "path": "/api/submissions/286",
+      "actor": "ta_b",
+      "status": 404,
+      "body": {
+        "type": "https://leetkob.example/problems/not-found",
+        "title": "No such submission",
+        "status": 404
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "student_2 reads student_1 submission 286",
+      "at": "2026-12-08T08:01:58.821Z",
+      "method": "GET",
+      "path": "/api/submissions/286",
+      "actor": "student_2",
+      "status": 404,
+      "body": {
+        "type": "https://leetkob.example/problems/not-found",
+        "title": "No such submission",
+        "status": 404
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "student_1 posts a TA review decision",
+      "at": "2026-12-08T08:02:00.006Z",
+      "method": "POST",
+      "path": "/api/submissions/286/review",
+      "actor": "student_1",
+      "status": 403,
+      "body": {
+        "type": "https://leetkob.example/problems/forbidden",
+        "title": "Only staff of this class may review submissions",
+        "status": 403
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "ta_b reads admin user directory",
+      "at": "2026-12-08T08:02:01.192Z",
+      "method": "GET",
+      "path": "/api/users",
+      "actor": "ta_b",
+      "status": 403,
+      "body": {
+        "type": "https://leetkob.example/problems/forbidden",
+        "title": "Only administrators can view user directory",
+        "status": 403
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "student_1 mass-assigns role=admin, classId=2",
+      "at": "2026-12-08T08:02:02.380Z",
+      "method": "PATCH",
+      "path": "/api/users/profile",
+      "actor": "student_1",
+      "status": 200,
+      "body": {
+        "id": 4,
+        "username": "student_1",
+        "name": "student_1",
+        "role": "student",
+        "classId": 1,
+        "avatar": null,
+        "phone": null
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "student_1 re-checks own identity",
+      "at": "2026-12-08T08:02:03.571Z",
+      "method": "GET",
+      "path": "/api/me",
+      "actor": "student_1",
+      "status": 200,
+      "body": {
+        "id": 4,
+        "username": "student_1",
+        "name": "student_1",
+        "role": "student",
+        "classId": 1,
+        "avatar": null,
+        "phone": null
+      }
+    },
+    {
+      "attack": "E2",
+      "label": "student_1 tries to enroll a student",
+      "at": "2026-12-08T08:02:04.760Z",
+      "method": "POST",
+      "path": "/api/classes/1/students",
+      "actor": "student_1",
+      "status": 403,
+      "body": {
+        "type": "https://leetkob.example/problems/forbidden",
+        "title": "Only the class teacher or administrator can assign students",
+        "status": 403
+      }
+    },
+    {
+      "attack": "E3",
+      "label": "ta_b lists /api/students",
+      "at": "2026-12-08T08:02:05.943Z",
+      "method": "GET",
+      "path": "/api/students",
+      "actor": "ta_b",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": 6,
+            "username": "stu1",
+            "name": "stu1",
+            "classId": 1,
+            "className": "Class A"
+          },
+          {
+            "id": 7,
+            "username": "stu2",
+            "name": "stu2",
+            "classId": 1,
+            "className": "Class A"
+          },
+          {
+            "id": 8,
+            "username": "stu3",
+            "name": "stu3",
+            "classId": 2,
+            "className": "Class B"
+          },
+          {
+            "id": 4,
+            "username": "student_1",
+            "name": "student_1",
+            "classId": 1,
+            "className": "Class A"
+          },
+          {
+            "id": 5,
+            "username": "student_2",
+            "name": "student_2",
+            "classId": 1,
+            "className": "Class A"
+          }
+        ]
+      }
+    },
+    {
+      "attack": "E3",
+      "label": "student_1 lists /api/students",
+      "at": "2026-12-08T08:02:07.128Z",
+      "method": "GET",
+      "path": "/api/students",
+      "actor": "student_1",
+      "status": 403,
+      "body": {
+        "type": "https://leetkob.example/problems/forbidden",
+        "title": "Only staff can view student directory",
+        "status": 403
+      }
+    },
+    {
+      "attack": "E3",
+      "label": "ta_b lists own class 2 students",
+      "at": "2026-12-08T08:02:08.305Z",
+      "method": "GET",
+      "path": "/api/classes/2/students",
+      "actor": "ta_b",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": 8,
+            "username": "stu3",
+            "name": "stu3",
+            "classId": 2
+          }
+        ]
+      }
+    },
+    {
+      "attack": "E3",
+      "label": "ta_b lists class 1 students",
+      "at": "2026-12-08T08:02:09.494Z",
+      "method": "GET",
+      "path": "/api/classes/1/students",
+      "actor": "ta_b",
+      "status": 403,
+      "body": {
+        "type": "https://leetkob.example/problems/forbidden",
+        "title": "You do not have permission to view students of this class",
+        "status": 403
+      }
+    },
+    {
+      "attack": "E3",
+      "label": "admin lists /api/students (control)",
+      "at": "2026-12-08T08:02:10.677Z",
+      "method": "GET",
+      "path": "/api/students",
+      "actor": "admin",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": 6,
+            "username": "stu1",
+            "name": "stu1",
+            "classId": 1,
+            "className": "Class A"
+          },
+          {
+            "id": 7,
+            "username": "stu2",
+            "name": "stu2",
+            "classId": 1,
+            "className": "Class A"
+          },
+          {
+            "id": 8,
+            "username": "stu3",
+            "name": "stu3",
+            "classId": 2,
+            "className": "Class B"
+          },
+          {
+            "id": 4,
+            "username": "student_1",
+            "name": "student_1",
+            "classId": 1,
+            "className": "Class A"
+          },
+          {
+            "id": 5,
+            "username": "student_2",
+            "name": "student_2",
+            "classId": 1,
+            "className": "Class A"
+          }
+        ]
+      }
+    },
+    {
+      "attack": "E3",
+      "label": "ta_b tries to enroll into class 1 (guard)",
+      "at": "2026-12-08T08:02:11.868Z",
+      "method": "POST",
+      "path": "/api/classes/1/students",
+      "actor": "ta_b",
+      "status": 403,
+      "body": {
+        "type": "https://leetkob.example/problems/forbidden",
+        "title": "Only the class teacher or administrator can assign students",
+        "status": 403
+      }
+    }
+  ]
+}

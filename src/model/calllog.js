@@ -16,6 +16,7 @@ import { callCostUsd } from './cost.js';
  *   at: string,
  *   submissionId: number,
  *   constraintId: number,
+ *   provider: string,
  *   model: string,
  *   requestId: string,
  *   tokensIn: number,
@@ -33,6 +34,7 @@ import { callCostUsd } from './cost.js';
  * @param {{
  *   submissionId: number,
  *   constraintId: number,
+ *   provider: string,
  *   model: string,
  *   result: { requestId: string, tokensIn: number, tokensOut: number, latencyMs: number },
  *   prompt: string,
@@ -40,11 +42,20 @@ import { callCostUsd } from './cost.js';
  * }} input
  * @returns {CallLogEntry}
  */
-export function makeCallLogEntry({ submissionId, constraintId, model, result, prompt, at }) {
+export function makeCallLogEntry({
+  submissionId,
+  constraintId,
+  provider,
+  model,
+  result,
+  prompt,
+  at,
+}) {
   return {
     at: at.toISOString(),
     submissionId,
     constraintId,
+    provider,
     model,
     requestId: result.requestId,
     tokensIn: result.tokensIn,

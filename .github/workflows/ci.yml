@@ -73,9 +73,9 @@ jobs:
         run: npm run test:sandbox
 
   # Decides whether a change affects the model run. PRs and pushes to main use
-  # the changed-file list; docs-only changes set code=false. Everything else,
-  # including `leetkob-eval*/**/statement.md` (sent to the model), tags and
-  # workflow_dispatch, sets code=true. Any doubt (diff error, empty diff) does too.
+  # the changed-file list. Only known documentation formats are docs-only;
+  # source, data, config and unknown file types set code=true even under docs/.
+  # Tags and workflow_dispatch always set code=true. Any doubt does too.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -121,7 +121,11 @@ jobs:
           code=false
           while IFS= read -r f; do
             case "$f" in
-              docs/*) kind=docs ;;
+              docs/*)
+                case "$f" in
+                  *.md|*.txt|*.pdf|*.doc|*.docx|*.rtf|*.png|*.jpg|*.jpeg|*.gif|*.webp|*.svg) kind=docs ;;
+                  *) kind=code ;;
+                esac ;;
               */*) kind=code ;;
               *.md) kind=docs ;;
               *) kind=code ;;

@@ -345,8 +345,17 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
              <button type="submit" class="btn-accent">Công bố kết quả</button>
            </form>`;
 
+    const pendingCount = allVerdicts.filter(
+      (verdict) => queueIds.has(verdict.id) && verdict.taDecision === null,
+    ).length;
+
     const kpis = `<div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-label">Bài được tính</div><div class="kpi-value">${submissions.length}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Chờ TA duyệt</div><div class="kpi-value">${
+        pendingCount === 0
+          ? '<span class="badge pass">Sẵn sàng công bố</span>'
+          : `${pendingCount} mục`
+      }</div></div>
       <div class="kpi-card"><div class="kpi-label">Bộ test</div><div class="kpi-value">${lab.tests.length}</div></div>
       <div class="kpi-card"><div class="kpi-label">Model calls</div><div class="kpi-value">${cost.calls}</div></div>
       <div class="kpi-card"><div class="kpi-label">Chi phí (USD)</div><div class="kpi-value">$${cost.costUsd.toFixed(6)}</div></div>
@@ -433,63 +442,73 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       )
       .join('');
 
-    const latestBlock =
+    const submissionTab =
       latest === null
         ? ''
-        : `<div class="card" style="padding: 0.85rem 1rem; margin-bottom: 1rem; background: var(--color-surface-muted);">
-             Bài nộp gần nhất: <a href="/student/submissions/${latest.id}"><strong>#${latest.id}</strong></a>
-             — <span class="badge ${latest.status === 'judged' ? 'pass' : 'pending'}">${latest.status}</span>
-           </div>`;
+        : `<a class="lc-tab" href="/student/submissions/${latest.id}">Bài nộp #${latest.id} <span class="badge ${latest.status === 'judged' ? 'pass' : 'pending'}">${latest.status}</span></a>`;
 
-    const body = `<div class="page-header">
-        <div>
-          <h1>${escapeHtml(lab.title)}</h1>
-          <p class="page-meta">Hạn nộp: ${escapeHtml(lab.deadlineAt)} · ${lab.tests.length} test</p>
-        </div>
-        <a class="btn btn-secondary" href="/student">← Danh sách lab</a>
-      </div>
-      <div class="split-workspace">
-        <div>
-          <div class="card">
-            <h2>Đề bài</h2>
+    const body = `<div class="lc-shell">
+        <section class="lc-card" aria-label="Đề bài và constraint">
+          <div class="lc-card-head">
+            <div class="lc-tabs">
+              <span class="lc-tab active">Đề bài</span>
+              ${submissionTab}
+            </div>
+          </div>
+          <div class="lc-card-body">
+            <h1 style="font-size:1.35rem; margin:0;">${escapeHtml(lab.title)}</h1>
+            <div class="lc-meta-pills">
+              <span class="lc-pill">Hạn nộp: ${escapeHtml(lab.deadlineAt)}</span>
+              <span class="lc-pill">${lab.tests.length} test</span>
+              <span class="lc-pill">${lab.constraints.length} constraint</span>
+            </div>
             <div class="statement-body">${escapeHtml(lab.statement)}</div>
-          </div>
 
-          <h2>Constraint và mức trừ</h2>
-          <div class="table-wrap">
-            <table><thead><tr><th>Constraint</th><th>Trừ</th><th>Cách soát</th></tr></thead>
-            <tbody>${constraintRows}</tbody></table>
-          </div>
+            <h2 class="lc-section-title">Constraint và mức trừ</h2>
+            <table>
+              <thead><tr><th>Constraint</th><th>Trừ</th><th>Cách soát</th></tr></thead>
+              <tbody>${constraintRows}</tbody>
+            </table>
 
-          <div class="notice">
-            <svg class="alert-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-            <div>Bài nộp được soát bằng <strong>luật cứng</strong> và <strong>model ngôn ngữ</strong>. Model chỉ nhận đề bài, constraint và code <em>đã bỏ comment, tên và MSSV</em> (FAQ-06). Model không quyết định điểm; trợ giảng xem lại verdict trước khi công bố (FAQ-08).</div>
+            <div class="notice" style="margin-top:1rem; margin-bottom:0;">
+              <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <div>Bài nộp được soát bằng <strong>luật cứng</strong> và <strong>model ngôn ngữ</strong>. Model chỉ nhận đề bài, constraint và code <em>đã bỏ comment, tên và MSSV</em> (FAQ-06). Model không quyết định điểm; trợ giảng xem lại verdict trước khi công bố (FAQ-08).</div>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div class="sticky-pane">
-          <div class="card card-teal">
-            <h2>Nộp bài</h2>
-            <p class="muted" style="margin-top:0;">Chỉ bài nộp cuối cùng của mỗi sinh viên được tính (FAQ-02). Nộp lại sẽ thay thế bài trước.</p>
-            ${latestBlock}
-            <form method="post" action="/student/labs/${lab.id}/submit">
-              <label for="sourceCode">Mã nguồn C++</label>
-              <div class="code-editor-wrap">
-                <div class="code-editor-toolbar">
-                  <span>C++17 / C++20</span>
-                  <span class="editor-stats">0 dòng · 0 byte</span>
-                </div>
-                <textarea id="sourceCode" class="code-editor" name="sourceCode" placeholder="#include <iostream>&#10;int main() {&#10;  return 0;&#10;}" required></textarea>
-              </div>
-              <div style="margin-top: 1rem;">
-                <button type="submit" style="width: 100%;">Nộp</button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <section class="lc-card" aria-label="Trình soạn thảo mã nguồn">
+          <form id="student-submit-form" class="lc-editor-form" method="post" action="/student/labs/${lab.id}/submit">
+            <div class="lc-card-head">
+              <label for="sourceCode" style="margin:0; display:inline-flex; align-items:center; gap:0.4rem;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2.2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                <span>Code</span>
+              </label>
+            </div>
+            <div class="lc-subbar">
+              <span><strong>C++</strong></span>
+              <span class="muted">Tự động lưu nháp khi gõ</span>
+            </div>
+            <div class="lc-editor-body">
+              <div class="lc-gutter" aria-hidden="true">1</div>
+              <textarea id="sourceCode" class="code-editor" name="sourceCode" placeholder="#include <iostream>&#10;int main() {&#10;  return 0;&#10;}" required></textarea>
+            </div>
+            <div class="lc-card-foot">
+              <span>Chỉ bài nộp cuối cùng được tính (FAQ-02)</span>
+              <span class="editor-stats" style="font-family:var(--font-mono);">Ln 1, Col 1 · 0 byte</span>
+            </div>
+          </form>
+        </section>
       </div>`;
 
-    sendHtml(res, 200, layout({ title: lab.title, user, body }));
+    const headerNav = '<a class="btn btn-secondary btn-sm" href="/student">← Danh sách lab</a>';
+    const headerCenter =
+      '<button type="submit" form="student-submit-form" class="btn btn-primary btn-sm" style="gap:0.4rem;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Nộp bài</button>';
+    sendHtml(
+      res,
+      200,
+      layout({ title: lab.title, user, body, full: true, headerNav, headerCenter }),
+    );
   }
 
   /**
@@ -592,15 +611,39 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       })
       .join('');
 
-    const body = `<h1>Bài nộp #${submission.id}</h1>
-      <p>Lab: <a href="/ta/labs/${lab.id}/review">${escapeHtml(lab.title)}</a> ·
-        sinh viên: ${escapeHtml(student?.name ?? `user ${submission.studentId}`)} ·
-        <span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">${escapeHtml(submission.status)}</span>
-        ${submission.counted ? '' : '<span class="muted">(bài cũ, không được tính)</span>'}</p>
-      <p class="muted">Nộp lúc ${escapeHtml(submission.submittedAt)} ·
-        ${Buffer.byteLength(submission.sourceCode, 'utf8')} byte mã nguồn · ${lines.length} dòng ·
-        dòng tô vàng là evidence</p>
-      ${pager}
+    const testStrip =
+      submission.tests.length === 0
+        ? '<span class="muted">Chưa có kết quả test</span>'
+        : submission.tests
+            .map(
+              (test) =>
+                `<span class="badge ${test.verdict === 'AC' ? 'pass' : 'violation'}">${escapeHtml(test.name)}: ${test.verdict}</span>`,
+            )
+            .join('');
+
+    const progressNote =
+      position >= 0 ? `<span class="muted">Bài ${position + 1} / ${eligible.length}</span>` : '';
+
+    const body = `<div class="grading-bar">
+        <div>
+          <h1 style="margin-bottom:0.2rem;">Bài nộp #${submission.id}</h1>
+          <p style="margin:0;">Lab: <a href="/ta/labs/${lab.id}/review">${escapeHtml(lab.title)}</a> ·
+            sinh viên: <strong>${escapeHtml(student?.name ?? `user ${submission.studentId}`)}</strong> ·
+            <span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">${escapeHtml(submission.status)}</span>
+            ${submission.counted ? '' : '<span class="muted">(bài cũ, không được tính)</span>'}</p>
+          <p class="muted" style="margin:0.2rem 0 0;">Nộp lúc ${escapeHtml(submission.submittedAt)} ·
+            ${Buffer.byteLength(submission.sourceCode, 'utf8')} byte mã nguồn · ${lines.length} dòng ·
+            dòng tô vàng là evidence</p>
+          <div class="test-strip">
+            <span class="muted">Autograder:</span> ${testStrip}
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.5rem;">
+          ${progressNote}
+          ${pager}
+          <a class="btn btn-secondary btn-sm" href="/ta/labs/${lab.id}/review?tab=${tab}#s${submission.id}">← Về review</a>
+        </div>
+      </div>
 
       <div class="split">
         <section class="pane verdicts" aria-labelledby="verdicts">
@@ -611,11 +654,10 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           </table>
         </section>
         <section class="pane source" aria-labelledby="source-title">
-          <h2 id="source-title">Mã nguồn</h2>
+          <h2 id="source-title"><span>Mã nguồn</span><span class="muted" style="font-family:var(--font-mono); font-size:0.8rem;">${lines.length} dòng · ${Buffer.byteLength(submission.sourceCode, 'utf8')} byte</span></h2>
           <table class="code"><tbody>${code}</tbody></table>
         </section>
-      </div>
-      <p><a href="/ta/labs/${lab.id}/review?tab=${tab}#s${submission.id}">← Về review</a></p>`;
+      </div>`;
 
     sendHtml(res, 200, layout({ title: `Bài nộp #${submission.id}`, user, body, wide: true }), {
       'cache-control': 'no-store',

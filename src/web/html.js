@@ -88,21 +88,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   box-shadow: var(--shadow-sm);
 }
 .topbar-inner {
-  max-width: 78rem;
+  max-width: 96rem;
   margin: 0 auto;
-  padding: 0.75rem 1.25rem;
+  padding: 0.42rem 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.45rem;
   font-weight: 700;
-  font-size: 1.05rem;
+  font-size: 0.98rem;
   color: var(--color-text);
   letter-spacing: -0.01em;
 }
@@ -111,8 +111,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
+  width: 1.65rem;
+  height: 1.65rem;
   border-radius: var(--radius-sm);
   background: var(--color-primary);
   color: #FFFFFF;
@@ -121,26 +121,26 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .nav-user {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
   flex-wrap: wrap;
 }
 .nav-user form { margin: 0; }
 .user-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
   background: var(--color-surface-muted);
   border: 1px solid var(--color-border);
   border-radius: 999px;
-  padding: 0.25rem 0.7rem;
-  font-size: 0.875rem;
+  padding: 0.18rem 0.6rem;
+  font-size: 0.82rem;
   color: var(--color-text-strong);
 }
 .role-tag {
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
-  padding: 0.1rem 0.4rem;
+  padding: 0.08rem 0.38rem;
   border-radius: 999px;
   background: var(--color-surface-tint);
   color: var(--color-text);
@@ -148,11 +148,16 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 main {
   max-width: 78rem;
-  margin: 1.5rem auto;
-  padding: 0 1.25rem 3.5rem;
+  margin: 1rem auto;
+  padding: 0 1.25rem 2.5rem;
 }
 main.wide {
   max-width: 96rem;
+}
+main.lc-main {
+  max-width: 100%;
+  margin: 0;
+  padding: 0.5rem;
 }
 
 h1 {
@@ -238,13 +243,161 @@ h2 {
   }
 }
 
-/* Keep the existing TA submission view styled alongside the new LMS workspace. */
+/* LeetCode-style 2-card student lab workspace. */
+.lc-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+@media (min-width: 1024px) {
+  .lc-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    height: calc(100vh - 3.65rem);
+    min-height: 28rem;
+  }
+}
+.lc-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.lc-card-head {
+  padding: 0 0.85rem;
+  min-height: 2.35rem;
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-weight: 600;
+  font-size: 0.86rem;
+  color: var(--color-text);
+}
+.lc-subbar {
+  padding: 0.3rem 0.85rem;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+}
+.lc-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 100%;
+}
+.lc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  border-bottom: 2px solid transparent;
+}
+.lc-tab.active {
+  color: var(--color-text-strong);
+  border-bottom-color: var(--color-primary);
+}
+.lc-tab:hover {
+  text-decoration: none;
+  color: var(--color-text-strong);
+}
+.lc-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.85rem;
+}
+.lc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+.lc-card-body {
+  padding: 1rem 1.2rem;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.lc-section-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 1.1rem 0 0.5rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--color-border);
+}
+.lc-editor-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.lc-editor-body {
+  display: flex;
+  flex: 1;
+  min-height: 18rem;
+  overflow: hidden;
+  background: var(--color-surface);
+}
+.lc-gutter {
+  width: 2.75rem;
+  padding: 0.75rem 0.5rem 0.75rem 0.25rem;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  user-select: none;
+  overflow: hidden;
+  white-space: pre;
+}
+.lc-editor-form textarea.code-editor {
+  flex: 1;
+  min-height: 18rem;
+  resize: none;
+  padding: 0.75rem 0.85rem 0.75rem 0.35rem;
+  background: var(--color-surface);
+  border: none;
+}
+.lc-card-foot {
+  padding: 0.38rem 0.85rem;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* Gradescope-inspired TA submission grading workspace. */
 .split {
   display: grid;
-  grid-template-columns: minmax(30rem, 1.3fr) 1fr;
+  grid-template-columns: minmax(30rem, 1.35fr) minmax(24rem, 1fr);
   gap: 1rem;
-  height: calc(100vh - 17rem);
-  min-height: 24rem;
+  height: calc(100vh - 15.5rem);
+  min-height: 26rem;
 }
 .pane {
   overflow: auto;
@@ -252,19 +405,77 @@ h2 {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  padding: 0 0.75rem 0.75rem;
+  box-shadow: var(--shadow-sm);
+  padding: 0 0.85rem 0.85rem;
+}
+.pane.source {
+  order: 1;
+}
+.pane.verdicts {
+  order: 2;
 }
 .pane h2 {
   position: sticky;
   top: 0;
   z-index: 1;
-  margin: 0 -0.75rem 0.5rem;
-  padding: 0.5rem 0.75rem;
+  margin: 0 -0.85rem 0.65rem;
+  padding: 0.6rem 0.85rem;
   background: var(--color-surface-muted);
-  font-size: 1rem;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.98rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.grading-bar {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-teal);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 0.9rem 1.1rem;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  flex-wrap: wrap;
+}
+.pager a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.pager a:hover {
+  text-decoration: none;
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+.test-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-top: 0.45rem;
 }
 table.vtable {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+}
+table.vtable th,
+table.vtable td {
+  padding: 0.55rem 0.6rem;
 }
 table.vtable ul {
   margin: 0;
@@ -290,10 +501,10 @@ table.vtable button {
 table.code {
   width: auto;
   min-width: 100%;
-  font: 0.85rem/1.35 var(--font-mono);
+  font: 0.85rem/1.45 var(--font-mono);
 }
 table.code td {
-  padding: 0 0.5rem;
+  padding: 0.08rem 0.55rem;
   border-bottom: 0;
 }
 table.code .ln {
@@ -302,12 +513,22 @@ table.code .ln {
   text-align: right;
   user-select: none;
   background: var(--color-surface-muted);
+  border-right: 1px solid var(--color-border);
 }
 table.code .src {
   white-space: pre;
 }
 table.code tr.hl {
   background: var(--color-accent-bg);
+}
+table.code tr.hl .ln {
+  background: #FDE68A;
+  color: var(--color-warning);
+  font-weight: 700;
+}
+table.code tr:target {
+  background: var(--color-surface-tint);
+  outline: 2px solid var(--color-primary);
 }
 
 .table-wrap {
@@ -613,15 +834,28 @@ const ENHANCE_SCRIPT = `
   });
 
   document.querySelectorAll('textarea.code-editor').forEach((area) => {
-    const stats = area.closest('.code-editor-wrap')?.querySelector('.editor-stats');
+    const card = area.closest('.lc-card, .code-editor-wrap');
+    const stats = card?.querySelector('.editor-stats');
+    const gutter = card?.querySelector('.lc-gutter');
     const updateStats = () => {
-      if (!stats) return;
       const text = area.value;
-      const lines = text.length === 0 ? 0 : text.split(/\\r?\\n/).length;
+      const lines = text.length === 0 ? 1 : text.split(/\\r?\\n/).length;
+      if (gutter) {
+        gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\\n');
+      }
+      if (!stats) return;
+      const before = text.slice(0, area.selectionStart || 0).split(/\\r?\\n/);
+      const ln = before.length;
+      const col = (before[before.length - 1] || '').length + 1;
       const bytes = new TextEncoder().encode(text).length;
-      stats.textContent = lines + ' dòng · ' + bytes + ' byte';
+      stats.textContent = 'Ln ' + ln + ', Col ' + col + ' · ' + bytes + ' byte';
     };
     area.addEventListener('input', updateStats);
+    area.addEventListener('click', updateStats);
+    area.addEventListener('keyup', updateStats);
+    area.addEventListener('scroll', () => {
+      if (gutter) gutter.scrollTop = area.scrollTop;
+    });
     area.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
         e.preventDefault();
@@ -647,33 +881,47 @@ const ENHANCE_SCRIPT = `
 </script>`;
 
 /**
- * @param {{ title: string, user?: SessionUser | null, body: string, wide?: boolean }} input
+ * @param {{ title: string, user?: SessionUser | null, body: string, wide?: boolean, full?: boolean, headerNav?: string, headerCenter?: string }} input
  * @returns {string}
  */
-export function layout({ title, user = null, body, wide = false }) {
+export function layout({
+  title,
+  user = null,
+  body,
+  wide = false,
+  full = false,
+  headerNav = '',
+  headerCenter = '',
+}) {
   const homeHref = user === null ? '/' : user.role === 'student' ? '/student' : '/ta';
   const nav =
     user === null
       ? `<div class="topbar-inner">
            <a class="brand" href="/">
              <span class="brand-icon" aria-hidden="true">
-               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
              </span>
              <span>LeeTKOB</span>
            </a>
          </div>`
       : `<div class="topbar-inner">
-           <a class="brand" href="${homeHref}">
-             <span class="brand-icon" aria-hidden="true">
-               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-             </span>
-             <span>LeeTKOB</span>
-           </a>
+           <div style="display:flex; align-items:center; gap:0.75rem;">
+             <a class="brand" href="${homeHref}">
+               <span class="brand-icon" aria-hidden="true">
+                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+               </span>
+               <span>LeeTKOB</span>
+             </a>
+             ${headerNav}
+           </div>
+           ${headerCenter ? `<div>${headerCenter}</div>` : ''}
            <div class="nav-user">
              <span class="user-pill">${escapeHtml(user.name)} <span class="role-tag">${escapeHtml(user.role)}</span></span>
              <form method="post" action="/logout"><button type="submit" class="btn-secondary btn-sm">Đăng xuất</button></form>
            </div>
          </div>`;
+
+  const mainClass = full ? ' class="lc-main"' : wide ? ' class="wide"' : '';
 
   return `<!doctype html>
 <html lang="vi">
@@ -685,7 +933,7 @@ export function layout({ title, user = null, body, wide = false }) {
 </head>
 <body>
 <header class="topbar">${nav}</header>
-<main${wide ? ' class="wide"' : ''}>${body}</main>
+<main${mainClass}>${body}</main>
 ${ENHANCE_SCRIPT}
 </body>
 </html>`;

@@ -442,12 +442,36 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       )
       .join('');
 
+    const classLabs = (await store.listLabs(user.classId)).slice().sort((a, b) => a.id - b.id);
+    const drawerItems = classLabs
+      .map(
+        (
+          item,
+        ) => `<a class="drawer-item${item.id === lab.id ? ' active' : ''}" href="/student/labs/${item.id}">
+            <span>${item.id}. ${escapeHtml(item.title)}</span>
+            <span class="muted" style="font-size:0.78rem; white-space:nowrap;">${item.tests.length} test</span>
+          </a>`,
+      )
+      .join('');
+
+    const drawerHtml = `<div id="lab-drawer-backdrop" class="drawer-backdrop"></div>
+      <aside id="lab-drawer" class="drawer-panel" aria-hidden="true" aria-label="Danh sách lab">
+        <div class="drawer-head">
+          <a class="drawer-title" href="/student">Danh sách lab <span aria-hidden="true">›</span></a>
+          <button type="button" class="btn-ghost-list" data-drawer-close aria-label="Đóng">✕</button>
+        </div>
+        <div class="drawer-search-wrap">
+          <input id="drawer-lab-search" class="drawer-search" type="search" placeholder="Tìm lab...">
+        </div>
+        <nav class="drawer-list">${drawerItems}</nav>
+      </aside>`;
+
     const submissionTab =
       latest === null
         ? ''
         : `<a class="lc-tab" href="/student/submissions/${latest.id}">Bài nộp #${latest.id} <span class="badge ${latest.status === 'judged' ? 'pass' : 'pending'}">${latest.status}</span></a>`;
 
-    const body = `<div class="lc-shell">
+    const body = `${drawerHtml}<div class="lc-shell">
         <section class="lc-card" aria-label="Đề bài và constraint">
           <div class="lc-card-head">
             <div class="lc-tabs">
@@ -501,13 +525,24 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         </section>
       </div>`;
 
-    const headerNav = '<a class="btn btn-secondary btn-sm" href="/student">← Danh sách lab</a>';
+    const headerNav =
+      '<button type="button" class="btn-ghost-list" data-drawer-open aria-controls="lab-drawer" aria-expanded="false">' +
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>' +
+      '<span>Danh sách lab</span></button>';
     const headerCenter =
       '<button type="submit" form="student-submit-form" class="btn btn-primary btn-sm" style="gap:0.4rem;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Nộp bài</button>';
     sendHtml(
       res,
       200,
-      layout({ title: lab.title, user, body, full: true, headerNav, headerCenter }),
+      layout({
+        title: lab.title,
+        user,
+        body,
+        full: true,
+        hideBrandText: true,
+        headerNav,
+        headerCenter,
+      }),
     );
   }
 

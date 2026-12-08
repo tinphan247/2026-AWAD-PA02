@@ -815,6 +815,118 @@ ul.tabs a[aria-current=page] {
   color: var(--color-text-strong);
 }
 
+.btn-ghost-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: transparent;
+  border: none;
+  color: var(--color-text-strong);
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-ghost-list:hover {
+  background: var(--color-neutral-bg);
+}
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.35);
+  z-index: 40;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+.drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.drawer-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 24rem;
+  max-width: 90vw;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.16);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(-100%);
+  transition: transform 200ms ease;
+}
+.drawer-panel.open {
+  transform: translateX(0);
+}
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.drawer-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--color-text-strong);
+}
+.drawer-title:hover {
+  text-decoration: none;
+  color: var(--color-primary);
+}
+.drawer-search-wrap {
+  padding: 0.75rem 1rem 0.5rem;
+}
+.drawer-search {
+  width: 100%;
+  padding: 0.45rem 0.75rem;
+  font: inherit;
+  font-size: 0.88rem;
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+.drawer-list {
+  flex: 1;
+  overflow: auto;
+  padding: 0.35rem 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.drawer-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-strong);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.drawer-item:hover {
+  text-decoration: none;
+  background: var(--color-surface-muted);
+}
+.drawer-item.active {
+  background: var(--color-text-strong);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+.drawer-item.active .muted {
+  color: #CBD5E1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
@@ -877,11 +989,42 @@ const ENHANCE_SCRIPT = `
       fileSummary.textContent = count === 0 ? 'Chưa chọn file nào' : 'Đã chọn ' + count + ' file test';
     });
   }
+
+  const drawer = document.getElementById('lab-drawer');
+  const backdrop = document.getElementById('lab-drawer-backdrop');
+  const openBtn = document.querySelector('[data-drawer-open]');
+  const setDrawer = (isOpen) => {
+    if (!drawer || !backdrop) return;
+    drawer.classList.toggle('open', isOpen);
+    backdrop.classList.toggle('open', isOpen);
+    drawer.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+    if (openBtn) openBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    if (isOpen) document.getElementById('drawer-lab-search')?.focus();
+  };
+  if (openBtn) openBtn.addEventListener('click', () => setDrawer(true));
+  if (backdrop) backdrop.addEventListener('click', () => setDrawer(false));
+  document.querySelectorAll('[data-drawer-close]').forEach((btn) => {
+    btn.addEventListener('click', () => setDrawer(false));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drawer?.classList.contains('open')) setDrawer(false);
+  });
+
+  const searchInput = document.getElementById('drawer-lab-search');
+  if (searchInput && drawer) {
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      drawer.querySelectorAll('.drawer-item').forEach((item) => {
+        const text = (item.textContent || '').toLowerCase();
+        item.style.display = text.includes(q) ? '' : 'none';
+      });
+    });
+  }
 })();
 </script>`;
 
 /**
- * @param {{ title: string, user?: SessionUser | null, body: string, wide?: boolean, full?: boolean, headerNav?: string, headerCenter?: string }} input
+ * @param {{ title: string, user?: SessionUser | null, body: string, wide?: boolean, full?: boolean, hideBrandText?: boolean, headerNav?: string, headerCenter?: string }} input
  * @returns {string}
  */
 export function layout({
@@ -890,10 +1033,12 @@ export function layout({
   body,
   wide = false,
   full = false,
+  hideBrandText = false,
   headerNav = '',
   headerCenter = '',
 }) {
   const homeHref = user === null ? '/' : user.role === 'student' ? '/student' : '/ta';
+  const brandLabel = hideBrandText ? '' : '<span>LeeTKOB</span>';
   const nav =
     user === null
       ? `<div class="topbar-inner">
@@ -905,12 +1050,12 @@ export function layout({
            </a>
          </div>`
       : `<div class="topbar-inner">
-           <div style="display:flex; align-items:center; gap:0.75rem;">
-             <a class="brand" href="${homeHref}">
+           <div style="display:flex; align-items:center; gap:0.5rem;">
+             <a class="brand" href="${homeHref}" aria-label="LeeTKOB">
                <span class="brand-icon" aria-hidden="true">
                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
                </span>
-               <span>LeeTKOB</span>
+               ${brandLabel}
              </a>
              ${headerNav}
            </div>

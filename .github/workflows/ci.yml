@@ -72,11 +72,10 @@ jobs:
       - name: Attack tests
         run: npm run test:sandbox
 
-  # Decides whether a PR changes anything the model run depends on. A PR whose
-  # diff only touches docs (`docs/**` or a `*.md` file at the repository root)
-  # sets code=false; everything else, including `leetkob-eval*/**/statement.md`
-  # (sent to the model), sets code=true. Pushes, tags and workflow_dispatch
-  # always set code=true. Any doubt (diff error, empty diff) sets code=true.
+  # Decides whether a change affects the model run. PRs and pushes to main use
+  # the changed-file list; docs-only changes set code=false. Everything else,
+  # including `leetkob-eval*/**/statement.md` (sent to the model), tags and
+  # workflow_dispatch, sets code=true. Any doubt (diff error, empty diff) does too.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -97,12 +96,26 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "$EVENT" != "pull_request" ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          if ! files=$(git diff --name-only "$BASE...$HEAD") || [ -z "$files" ]; then
-            echo "Could not list the PR diff; treating it as a code change." >&2
+          if [ "$EVENT" = "pull_request" ]; then
+            if ! files=$(git diff --name-only "$BASE...$HEAD") || [ -z "$files" ]; then
+              echo "Could not list the PR diff; treating it as a code change." >&2
+              echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          elif [ "$EVENT" = "push" ] && [ "$REF_TYPE" = "branch" ] && [ "$REF_NAME" = "main" ]; then
+            if [ -z "$BEFORE" ] || [[ "$BEFORE" =~ ^0+$ ]]; then
+              echo "Push has no usable before SHA; treating it as a code change." >&2
+              echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            if ! files=$(git diff --name-only "$BEFORE" "$SHA") || [ -z "$files" ]; then
+              echo "Could not list the push diff; treating it as a code change." >&2
+              echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          else
             echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           code=false
@@ -127,7 +140,7 @@ jobs:
   # would run fork code with the secret.
   #
   # The job itself always runs (`!cancelled()`), so the required check always
-  # reports. On a docs-only PR (changes.code == 'false') the model steps are
+  # reports. On a docs-only change (changes.code == 'false') the model steps are
   # skipped at step level and the job passes without a model call. The steps
   # test `!= 'false'`, so if the `changes` job fails (empty output) the model
   # still runs: a broken filter can never skip the gate.
@@ -139,9 +152,9 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - name: Docs-only PR, model call skipped
+      - name: Docs-only change, model call skipped
         if: needs.changes.outputs.code == 'false'
-        run: echo "This PR only changes docs; the eval gate does not call the model."
+        run: echo "This change only touches docs; the eval gate does not call the model."
 
       - name: Checkout
         uses: actions/checkout@v4

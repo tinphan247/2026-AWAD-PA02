@@ -151,6 +151,9 @@ main {
   margin: 1.5rem auto;
   padding: 0 1.25rem 3.5rem;
 }
+main.wide {
+  max-width: 96rem;
+}
 
 h1 {
   font-size: 1.6rem;
@@ -572,10 +575,10 @@ const ENHANCE_SCRIPT = `
 </script>`;
 
 /**
- * @param {{ title: string, user?: SessionUser | null, body: string }} input
+ * @param {{ title: string, user?: SessionUser | null, body: string, wide?: boolean }} input
  * @returns {string}
  */
-export function layout({ title, user = null, body }) {
+export function layout({ title, user = null, body, wide = false }) {
   const homeHref = user === null ? '/' : user.role === 'student' ? '/student' : '/ta';
   const nav =
     user === null
@@ -610,7 +613,7 @@ export function layout({ title, user = null, body }) {
 </head>
 <body>
 <header class="topbar">${nav}</header>
-<main>${body}</main>
+<main${wide ? ' class="wide"' : ''}>${body}</main>
 ${ENHANCE_SCRIPT}
 </body>
 </html>`;
@@ -643,17 +646,19 @@ export function redirect(res, location, extraHeaders = {}) {
  * @param {import('node:http').ServerResponse} res
  * @param {number} status
  * @param {string} message
- * @param {{ user?: SessionUser | null }} [options]
+ * @param {{ user?: SessionUser | null, backTo?: string }} [options] `backTo` is a
+ *   fixed in-site path to link back to (e.g. the page the TA came from) instead
+ *   of the default home link, so a rejected form does not strand the TA.
  * @returns {void}
  */
-export function sendError(res, status, message, { user = null } = {}) {
+export function sendError(res, status, message, { user = null, backTo = '/' } = {}) {
   const html = layout({
     title: `Lỗi ${status}`,
     user,
     body: `<div class="card">
       <h1>Lỗi ${status}</h1>
       <div class="error" role="alert">${escapeHtml(message)}</div>
-      <p><a class="btn btn-secondary" href="/">Về trang chủ</a></p>
+      <p><a class="btn btn-secondary" href="${escapeHtml(backTo)}">${backTo === '/' ? 'Về trang chủ' : '← Quay lại'}</a></p>
     </div>`,
   });
   sendHtml(res, status, html);

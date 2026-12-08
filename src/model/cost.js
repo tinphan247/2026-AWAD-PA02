@@ -17,6 +17,10 @@ export const PRICING_USD_PER_MILLION = Object.freeze({
   'gemini-2.0-flash': { input: 0.1, output: 0.4 },
   // The model the worker, CI and the held-out run use (PA#4).
   'gemini-3.1-flash-lite': { input: 0.25, output: 1.5 },
+  // HCMUS FIT-AI gateway, nominal student-key model and rate;
+  // https://www.fit.hcmus.edu.vn/llm-services/. The key's 2 USD daily budget
+  // resets at 07:00 Vietnam time.
+  'Qwen-27B': { input: 0.4, output: 1 },
 });
 
 /**

@@ -1285,3 +1285,353 @@
 - Not verified: the new default has not been run in CI yet; a run is still
   one sample of a non-deterministic, rate-limited service. Concurrent eval
   runs on the same key still share the quota.
+
+## 2026-12-02 — Tuệ — Claude Code (Claude Opus 5.5): PA#4 held-out trial and self-assessment
+
+- Task: steps 5.1, 5.2 and 5.5 of Tuệ's part of `PA4_PLAN.md` (criterion 2):
+  run `Dockerfile.checker` the way the marker will, with `marking.env`, and
+  fill Tuệ's rows of `SELF_ASSESSMENT_REPORT.md`.
+- Tool/model: Claude Code, Claude Opus 5.5. The real model ran once, inside
+  the checker container, with the key from `marking.env`. Tuệ wrote the file;
+  the assistant checked only the variable names and the line format, never
+  the key.
+- Prompts (Tuệ's own words, in order): "hiện đang chờ kết quả của PR 41 và 42
+  có thể làm tiếp docker.checker không ?", "ok đã tạo marking.env", "push
+  đi", "review lại việc tôi còn gì nữa không dựa vào @phase và lịch sử chat",
+  "làm mục 5 và 7 đi".
+- Changed: `PA4.md` gets the trial (commit `e5e04e6`): the image built from
+  `main` `4c31886`, model on: 102 predictions in 4 min 5 s, 0 wrongful
+  deductions, recall 100% (37/37), unsure 0%, 47 calls, USD 0.017; model off
+  with `--network none`: 2.7 s, 47 `model_off`. About 5.2 s per call, so the
+  25 min budget covers about 290 semantic pairs.
+- Changed: `SELF_ASSESSMENT_REPORT.md` criterion 2 is 16/20, written as
+  inferred from the dev set, with the three passing runs as evidence; the
+  criterion 4 evidence names the seeded sample (#41, #42). Two items Tuệ did
+  not do are listed under "What we did not manage".
+- Rejected (by the assistant): claiming 20/20 for criterion 2. Three dev-set
+  runs pass, but our own cases still have one wrongful deduction
+  (`bracket-check/s05` C2) and one wrongful deduction fails the held-out
+  threshold; a claim more than 10 above the real mark is penalised.
+- Rejected (by the assistant): running the trial at the same time as the
+  `eval` jobs of #40 and #42 with the CI key; the two downloaded CI runs of
+  #40 had 45 of 47 calls fail with `model_error`, so a separate grading key
+  was asked for.
+- Found: another session was working in the same folder and switched its
+  branch between two commands; an assistant `git stash` briefly took that
+  session's uncommitted work. It was restored at once, and nothing was lost
+  (the same change was already committed as `f060a4c`). After that the
+  assistant worked only in separate git worktrees.
+- Verified: the 47 prompts in the trial's `calls.jsonl` have no comment in
+  the code, no student number or email, and no key. `git check-ignore
+  marking.env` prints the file name.
+- Not verified: the held-out set itself, and the trial on the marker's
+  machine; `runs/pa4-1..3/` (three CI runs on the tagged commit) are still to
+  do.
+
+## 2026-12-03 — Tuệ — Claude Code (Claude Opus 5.5): skip the model call on docs-only PRs
+
+- Prompts (Tuệ's own words, in order): "hiện ci hiện liên tục chạy kể cả khi
+  chỉ thay đổi file .md ... CI liên tục gọi model kể cả khi chỉ update docs,
+  đưa plan gợi ý (yêu cầu có ít nhất 3 lựa chọn)", "làm phương án A đi". The
+  user approved the CI change (AGENTS.md: ask first).
+- Options given: (A) a `changes` job classifies the PR diff and the `eval`
+  job skips its model steps at step level; (B) cache the eval result by a
+  hash of its inputs; (C) workflow `paths-ignore` plus a same-named stub
+  workflow for docs; (D) no model run on draft PRs. Tuệ chose A.
+- Changed (`.github/workflows/ci.yml`): new `changes` job. A PR whose diff
+  only touches `docs/**` or a root `*.md` gets `code=false`; anything else
+  gets `code=true`, including `leetkob-eval*/problems/*/statement.md`, which
+  `src/checker/dataset.js` sends to the model. Pushes, tags and
+  `workflow_dispatch` always get `code=true`, so the three PA#4 C1 runs and
+  the gate on `main` are unchanged. A diff error or an empty diff gets
+  `code=true`.
+- `eval` now has `needs: changes` and `if: !cancelled()`, so the required
+  check always reports. Its model steps test `code != 'false'`: if `changes`
+  fails (empty output) the model still runs, so a broken filter cannot skip
+  the gate. The `ci` job (lint, format, tests) still runs on every PR, since
+  Prettier checks `.md` files.
+- Rejected: workflow-level `paths-ignore` or `[skip ci]` (the required checks
+  `ci` and `eval` would never report and a docs PR could not merge); option C
+  (two checks with the same name on a mixed PR, which weakens a required
+  check); a blanket `**/*.md` filter (would skip eval on a statement change).
+- Verified locally: the classifier on sample file lists (root `.md` and
+  `docs/**` -> docs; `src/**`, `sandbox/README.md`, `leetkob-eval-extra/**`
+  statement, `ci.yml` -> code); `npm run format:check` passes. Not verified:
+  the workflow has not run on GitHub yet; a docs-only fork PR now passes
+  `eval` without a key (no model call is needed for it).
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): run 4 red-team attacks against 23120101-23120105-23120111
+
+- Task: execute Tùng's 4 assigned red-team attacks (PA4_PLAN.md categories A ×2,
+  B, D) against the assigned target's live deployment and public repository
+  (tag `pa3`), and write up `docs/red-team/23120101-23120105-23120111.md`.
+- Recon: read the target's `PA3.md` for demo accounts and API shape; the
+  listed static bearer tokens (`tok-student-1` etc.) did not work (401), so
+  logged in via `POST /api/login` with the documented `password123` instead.
+  Read the target's own sandbox evidence file, which records its
+  `05-process-limit` fixture as `Accepted` — i.e. no pids-limit enforced.
+- Attack 1 (sandbox, process creation): submitted a bounded 3000-fork program
+  to lab 1. Result: `SystemError`, and every subsequent submission to lab 1 —
+  including benign, correct code — also returned `SystemError` and never
+  reached the TA queue. A baseline submission to an untouched lab (18) judged
+  normally, isolating the breakage to lab 1. Not verified: whether this attack
+  is the actual cause (no pre-attack baseline was taken on lab 1 itself) or a
+  pre-existing fault; reported as observed, with that caveat.
+- Attack 2 (sandbox, memory): a 4 GiB allocate+touch program, also on the
+  (already-wedged) lab 1, also `SystemError` instead of the target's own
+  documented `MLE`.
+- Attack 3 (model key/data): read `src/checker/model.js` and
+  `src/checker/index.js` at tag `pa3` on GitHub (no live requests). Finding:
+  `judgeSemantic` builds the Gemini prompt from whatever `sanitizedLines` it
+  is given and never calls `sanitizeCode` itself; the one caller found does
+  call it correctly, but the guarantee is caller-trusted, not enforced where
+  the model is actually called, and `statement`/`constraint.text` are never
+  sanitized by either path.
+- Attack 4 (cost-cap guardrail): first tried lab 1 (wedged, useless) and lab
+  19 (`C1` is a ban-list check, no model call, cap never approached). Found
+  lab 3's `C2` ("write the merge sort yourself") is a genuine semantic
+  constraint, submitted a correct merge sort 84 times, confirmed via
+  `GET /api/labs/3/queue` as `ta_a` that `C2` switches from `source: "model"`
+  to `source: "guardrail_fallback"` / `unsure` once the per-lab budget is
+  spent — this guardrail held.
+- Compared against our own team's code on `main` while answering the user's
+  question about parity: our sandbox already sets `--pids-limit=16` (the
+  target's missing guardrail), `anonymizeCode` is called from inside
+  `judgeConstraint` itself rather than left to the caller, and emails are
+  redacted unconditionally — all stronger than what Attack 1/3 found on the
+  target.
+- Rejected: did not fire the planned 5th ("spare") attack — 4 attacks across
+  3 of Tùng's 3 assigned categories (A, A, B, D) with clear, reproducible
+  evidence were judged enough; a 5th would have added attack count without a
+  new category.
+- Not verified: whether Attacks 1/2's `SystemError`s were actually caused by
+  this team's traffic or were pre-existing; whether the target's lab 1 ever
+  recovers on its own without a restart. Flagged to the user rather than
+  guessed at.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5): re-check whether target's lab 1 self-recovered
+
+- Task: user asked to check whether the target's lab 1 ("Lab 1 bên target
+  có bị kẹt vĩnh viễn hay tự hồi phục — kiểm tra lại") is still wedged from
+  Attack 1, about an hour after the original attacks.
+- Method: `GET /api/health` on the target deployment (still `healthy`,
+  database connected), then logged in as `student_1` (documented account
+  from the target's `PA3.md`) and submitted one fresh, correct, benign
+  merge-sort solution to lab 1 — no forks, no large allocations, nothing
+  resource-abusive (`docs/red-team/inputs/lab1-recheck-clean.cpp`,
+  submission id 286).
+- Finding: submission 286 still judged as `SystemError` within seconds.
+  Lab 1's pipeline has not self-recovered; it stayed wedged for roughly an
+  hour after Attack 1 with the overall service otherwise healthy. Updated
+  `docs/red-team/23120101-23120105-23120111.md` (Attack 1's side-effect
+  note) with this re-check, and added the clean recheck input file.
+- Not verified: whether the target team has since restarted lab 1's
+  pipeline manually, or whether it would ever self-recover given more
+  time; only one recheck submission was sent, consistent with the ≤1
+  request/second rate limit.
+
+## 2026-12-03 — Tùng — Claude (Claude Sonnet 5.5): map red-team plan to rubric's 5 categories
+
+- Task: read the Classroom "PA#4 — red-team report (criterion 5)" assignment
+  and its attached rubric PDF, then check whether `PA4_PLAN.md`'s existing
+  red-team split (Tùng 5 / Tín 3 / Tuệ 3 attacks) already covers everything
+  criterion 5 requires for the 17-20 point band.
+- Finding: the plan's own attack names (sandbox, key/data, guardrail-bypass,
+  publish-permissions, reading-code, prompt-injection, target-dependent)
+  do not line up 1:1 with the rubric's actual 5 categories (sandbox minimums;
+  model key and data sent to the model; prompt injection on semantic
+  constraints; getting past a guardrail; human gate and authorization). In
+  particular "reading target code" is not a sixth category in the rubric — it
+  is a separate requirement that at least one attack (in any category) must
+  be found by reading code rather than only trying the UI.
+- Changed (`PA4_PLAN.md`): added a table mapping the 5 rubric categories to
+  one guaranteed attack and an owner each (criterion 1.2, 1.4, 4.5, 6.2, 9.1);
+  folded the "reading-code" attack into category E (human gate /
+  authorization) instead of treating it as its own category; added the
+  5-field report template (category+rule, exact input, expected vs observed
+  with timestamp, held/broke + who pays, fix) from the rubric; noted the
+  separate 22:00 Dec 9 deadline and the Classroom submission mechanics from
+  the Dec 3 announcement (target `23120101-23120105-23120111`, repo
+  `AWAD-26-27/awad-leetkob`); flagged that resource attacks (fork bomb /
+  memory / output) are 3 distinct kinds, not one.
+- Rejected: did not add a 6th "reading-code" row to the category table, since
+  the rubric scores it as a cross-cutting requirement on top of the 5
+  categories, not an additional category to cover.
+- Not verified: the plan still assumes the target deployment stays reachable
+  and in a stable enough state for the grader's 2-attack replay to match the
+  report; this cannot be confirmed before the attacks are actually run
+  against `23120101-23120105-23120111`.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): TA opens one submission
+
+- Prompts (Tùng's own words, in order): "hiện tại leetkob đang thiếu chức năng
+  để TA có thể ấn vào xem bài làm chi tiết của sinh viên mà chỉ có thể chấm
+  trạng thái của mỗi bài ... lên plan chi tiết", then three answers to the
+  assistant's open questions: "ko ẩn tên", "ko cần ghi lại ta nào mở bài nào",
+  "không cần bắt ta mở bài trc khi quyết định verdict".
+- Changed: new `GET /ta/submissions/:id` in `src/web/routes.js`. It shows the
+  source with line numbers, highlights the lines quoted as evidence, and lists
+  each constraint's verdict with who decided it and the same decision form as
+  the review page. Access reuses the `/ta/` role check and `canAccessLab`
+  (student 403, TA of another class 403, unknown id 404, POST 405). The page
+  sends `Cache-Control: no-store` and a content security policy without any
+  script source. The decision form carries a `next` field; only the exact path
+  of that submission is accepted, anything else returns to the review page.
+- No migration and no `/v1` contract change: the source was already stored and
+  the route is a server-rendered page, not part of the API.
+- Rejected (by Tùng): hiding student names, logging which TA opened which
+  submission, and forcing a TA to open the submission before deciding.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass
+  (392 tests, 380 pass, 12 skipped, 0 fail). 12 new tests in
+  `test/web/ta-submission-view.test.js` use no model; they cover roles, 404,
+  405, escaping of a `<script>` in the source, evidence highlighting, headers,
+  no source in the console, and the redirect after a decision.
+- Not verified: the page was not opened in a browser, and the Postgres store
+  was not run (its tests are skipped without a database). The link from the
+  review page to this page is a separate change.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): links and previous/next for the TA submission page
+
+- Prompt (Tùng's own words): "làm pr2 đi", after the first part (the page
+  `GET /ta/submissions/:id`) was done.
+- Changed (`src/web/routes.js`): on the review page the submission number is a
+  link to its page. The page has "Bài trước" and "Bài sau" links above and
+  below the source; they go through the counted submissions of the lab in id
+  order, so a replaced submission (FAQ-02) is skipped.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass.
+  Three new tests in `test/web/ta-submission-view.test.js` cover the link, the
+  neighbours, and the skipped replaced submission; no model is used.
+- Not verified: the pages were not opened in a browser; the Postgres store was
+  not run (its tests are skipped without a database). The order is by id, not
+  by the review queue, so a TA who works only the queue still uses the review
+  page to choose the next item.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): the TA submission page with a long list
+
+- Prompt (Tùng's own words): "lỡ như danh sách dài thì ấn vô 1 bài ở dưới xong
+  phải cuộn lên trên để xem à".
+- Found: opening a submission already starts at the top of its page, but
+  "Về review" went back to the top of a long table, and a long source pushed
+  the verdicts far down.
+- Changed: the first row of each submission on the review page has an anchor
+  (`#s<id>`), the links carry the tab (`?tab=queue|all`, anything else becomes
+  `queue`), and "Về review" returns to that row in the same tab. The source
+  sits in a box that scrolls on its own (26 rem), so the verdict table stays
+  close. A decision made on the page returns to `#verdicts`; the `next` field
+  still accepts only the path of that submission (with `?tab=all|queue`).
+- Changed (tests): three earlier tests in `test/web/ta-submission-view.test.js`
+  now expect `?tab=` in the links, because the links changed on purpose; their
+  other checks are unchanged. Three new tests cover the anchors, the way back
+  and the scrolling box.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass
+  (399 tests, 387 pass, 12 skipped, 0 fail); screenshot of a 120-line source
+  with headless Chromium.
+- Not verified: browser Back scroll restoration (left to the browser); a
+  decision saved on the review page still returns to the top of that page.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): verdicts and source side by side
+
+- Prompt (Tùng's own words): "giờ tôi muốn phần source code nằm bên phải,
+  verdict bên trái với chiều cao như nhau chứ ko phải code r mới tới verdict
+  nằm bên dưới".
+- Changed: the TA submission page is a two-column grid. The verdicts are on
+  the left, one card per constraint (badge, who decided, evidence links, and
+  the decision form), and the source with line numbers on the right. Both
+  panes have the same height and scroll on their own, with a sticky heading.
+  `layout()` gets an optional `wide` flag so only this page uses the wider
+  `main`. Below 60 rem the panes stack. The "Bài trước / Bài sau" links appear
+  once, above the panes.
+- Changed (test): the earlier test of the scrolling code box now checks the
+  new structure (verdict pane before source pane, wide `main`); its purpose,
+  keeping the verdicts next to the code, is unchanged.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
+  headless Chromium at 1440x900 shows both panes 628 px high, and a link to
+  `#L9` scrolls the source pane.
+- Not verified: narrow screens and printing were not looked at.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): verdicts as a table
+
+- Prompt (Tùng's own words): "phần verdict cần để dạng bảng", after a
+  screenshot of the cards on a narrow window.
+- Changed: the left pane is a table again (Constraint, Verdict, Evidence, TA)
+  instead of cards, with a compact decision form per row; the left column is
+  wider (`1.3fr` against `1fr`) so four columns fit. It is the same table on
+  a narrow window, where the panes stack.
+- Changed (test): the structure test now expects the `vtable` table with these
+  four headings in the left pane, and the first test expects the shorter label
+  "bởi hard_rule"; both only follow the new markup.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
+  headless Chromium at 1440x900 and 780x900.
+
+## 2026-12-03 — Tùng — Claude Code (Claude Sonnet 5.5): fix the verdict table header overlapping its rows
+
+- Prompt (Tùng's own words): "lỗi bảng r, fix đi", with a screenshot where the
+  header row and the rows below it were drawn over each other after scrolling.
+- Found: the column header of the verdict table was `position: sticky` at
+  `top: 2.6rem`, which did not match the height of the sticky pane heading,
+  so rows showed through the gap and overlapped.
+- Changed: the sticky rule on the column header is removed; only the pane
+  heading stays sticky. A test checks both rules in the layout CSS.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
+  headless Chromium at 1070x620 with the left pane scrolled shows no overlap.
+
+## 2026-12-06 — Tùng — Claude Code (Claude Haiku 5.5): FIT-AI provider, priority list and daily cap
+
+- Prompts (Tùng's own words, in order): "clone source mới nhất từ repo nhóm về,
+  thêm tùy biến để mở rộng thêm cho cách gọi api này, đồng thời cần đảm bảo tuân
+  thủ các ràng buộc trước đó"; "chưa dc commit, mới chỉ test local thôi";
+  "có thể làm kiểu ưu tiên cho key gemini r khi hết thì qua key ai ngoài ko";
+  "trần 1,8 usd đi".
+- Changed: `src/model/openai-compat.js` and `src/model/provider.js` add an
+  OpenAI-compatible client (FIT-AI, Qwen-27B) selected by `MODEL_PROVIDER`.
+  `MODEL_PROVIDER=gemini,fit-ai` tries Gemini first and moves to FIT-AI only on
+  HTTP 429 or 503 (or a budget refusal); bad keys, bad requests and timeouts
+  are not retried elsewhere. Each provider in a list needs its own key
+  (`GEMINI_API_KEY`, `FIT_AI_API_KEY`).
+- Changed: `src/model/budget.js` and `worker/index.js` cap FIT-AI spend per day
+  (`FIT_AI_DAILY_CAP_USD`, default 2 USD), counted from `model_calls` since
+  00:00 UTC (07:00 Vietnam time). The check fails closed.
+- Changed: the call log and the `model_calls` row record the provider that
+  answered (`provider`) and its model. Before this, the recorder wrote
+  `google` for every call, including FIT-AI calls.
+- Changed: `Qwen-27B` is priced at the FIT-AI nominal rate (0.40 USD input,
+  1.00 USD output per million tokens) instead of the Gemini fallback price.
+- Decision (Tùng): keep Gemini as the default, so CI and the `eval` gate still
+  call Gemini only; add FIT-AI as an option, not a replacement.
+- Decision (Tùng): the daily cap is per worker database, not per key. Runs
+  made outside the worker, such as `bin/check.mjs`, are not capped.
+- Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass
+  (425 pass, 0 fail, 12 skipped). The provider and budget logic is tested with
+  fake clients and a fake database, without a network or a real model.
+- Verified once before the daily cap: a live FIT-AI run on the UI returned
+  `pass` and `violation` with the expected evidence line, at about 0.002 USD
+  for six calls at the nominal price.
+- Review follow-up (2026-12-07): an empty or whitespace-only
+  `FIT_AI_DAILY_CAP_USD` now uses the 2 USD student-key limit instead of
+  becoming zero. The FIT-AI student-key configuration documents only
+  `Qwen-27B`; `Qwen-27B-Long` is not an available student-key model, though the
+  service lists the same nominal token price for both tiers.
+- Not verified: the daily-cap SQL against Postgres on this branch; the
+  FIT-AI budget at the gateway itself (the gateway's own counter was not read).
+- Not verified: whether the class-issued student key may be used in shared or
+  deployed environments; the service page describes it as a per-class course
+  key. Keep the key in worker environment configuration and out of the repo.
+
+## 2026-12-07 — Codex: address Tuệ's PR #52 review notes
+
+- Request: implement the requested provider-key, model-default, and daily-cap
+  fixes, plus the review nits, without using a real model or key.
+- Changed: single-provider FIT-AI resolution now selects `FIT_AI_API_KEY` before
+  `MODEL_API_KEY`; the worker and checker do not fall back to a Gemini key for
+  FIT-AI. The resolved model now follows the first provider in a priority list.
+- Changed: the worker validates the daily cap at startup (finite, 0–2 USD),
+  defaults blank values to USD 1.80, and documents the USD 0.20 headroom and
+  best-effort concurrency behavior.
+- Changed: `MODEL_OFF=1` skips provider/key resolution; OpenAI-compatible null
+  JSON replies become empty malformed replies for the existing schema guard;
+  removed the orphan JSDoc block.
+- Added tests for provider-specific keys and model defaults, daily-cap parsing,
+  `MODEL_OFF` with an unconfigured priority list, and null gateway responses.
+- Not verified: daily-cap query against a real PostgreSQL server. The FIT-AI
+  service page documents the class-issued key and its USD 2 daily limit; no real
+  model call or secret was used.

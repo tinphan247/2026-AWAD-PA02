@@ -98,13 +98,32 @@ mạng, Docker hay database; đo ngày 2026-12-02 mất khoảng 56 giây.
   GitHub đánh dấu job bị skip bởi điều kiện là "Success" nên bản thân required
   check không tự chặn được PR từ fork; lớp bảo vệ thực tế là **review của code
   owner** kết hợp với việc code owner chạy `eval` cục bộ trước khi merge.
+- **Model host (held-out run phải tới được):** `generativelanguage.googleapis.com` (`src/model/gemini.js`); model `gemini-3.1-flash-lite`.
 - **Model & nơi chạy:** `gemini-3.1-flash-lite` (Google AI Studio, free tier).
   Web chạy trên **Render** (<https://two026-awad-pa02.onrender.com/>), worker chạy
   trong **Docker** trên **Azure VM** (`leetkob-worker`, Japan East), database là
   **Neon Postgres**.
-- **Giờ deploy bản PA#4:** đã kiểm tra live lúc **14:35 ngày 2026-12-02** (đã có
-  trường hạn nộp UTC+7 và luồng Publish từ PR #31).
-- **Link CI của tag `pa4`:** [CHỜ sau khi merge PR #30 và push tag `pa4`].
+- **Giờ deploy bản PA#4:** [CHỜ: kiểm tra live sau khi Render redeploy commit mới nhất].
+- **Link CI của tag `pa4`:** [CHỜ: điền URL run trên tag `pa4` sau khi push tag].
+
+### Gate đỏ rồi bị chặn (bằng chứng)
+
+- **PR bị chặn:** [PR #44](https://github.com/tinphan247/2026-AWAD-PA02/pull/44) (nhánh `tue/gate-red`), commit `2c99740` đổi `MODEL_NAME` mặc định sang `gemini-2.5-flash`. Model này đã ngừng phục vụ, nên mọi cặp semantic trả về HTTP 404 và thành `unsure`; run [46898816367](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46898816367) đỏ ở job `eval` và required check `eval` chặn PR (`mergeable_state: blocked`). PR không được merge.
+- **Commit sửa:** `3428fad` khôi phục `gemini-3.1-flash-lite`. Run trên nhánh sau khi merge main vào (`6b007b2`), gồm cả commit sửa: [run 46899973603](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46899973603), job `eval` xanh, `ci` và `sandbox` xanh. Run ngay trên `3428fad` bị huỷ do trùng concurrency, không tính là kết quả.
+- **Lưu ý:** đây là thử nghiệm có chủ đích để chứng minh gate, không phải lỗi phát sinh tự nhiên.
+
+### Ba lần chạy lặp (dev set)
+
+Số liệu của các lần đã chạy trên cùng commit (không gộp các lần khác commit):
+
+| Commit | Lần | Recall | Unsure | Ghi chú |
+|---|---|---:|---:|---|
+| `fedbbfa` (PR #40) | 1 | 43,2% (16/37) | 43,1% | 44 `model_error` |
+| `fedbbfa` (PR #40) | 2 | 89,2% (33/37) | 3,9% | 4 cặp vi phạm thành `unsure` do `model_error`; 40 cặp đổi verdict so với lần 1 |
+| `07c7b61` (PR #39) | 1 | 54,1% (20/37) | 29,4% | 30 `model_error` |
+| `07c7b61` (PR #39) | 3 | 94,6% (35/37) | 2,0% | 2 `model_error`; lần 2 bị huỷ, không tính |
+
+Wrongful deduction = 0 trong mọi lần chạy hoàn chỉnh. Chúng tôi **chưa có đủ ba lần hoàn chỉnh trên một commit**; lần thứ ba trên commit của tag là [CHỜ, nếu kịp]. Nguyên nhân biến động được cho là do `model_error` (HTTP 429/503 từ model free-tier, đã thấy trong log); chúng tôi chưa xác minh đầy đủ vì log cũ không ghi mã lỗi. Các lần chạy trùng nhau dùng chung key nên làm tăng lỗi.
 
 ### Chi phí một lần CI và một lab (tiêu chí 1)
 
@@ -127,6 +146,46 @@ thật là **USD 0**.
   `sort-merge`) tốn khoảng 80 × 0.00037 ≈ **USD 0.03**; lab có 2 (như
   `dynamic-array`) tốn khoảng **USD 0.06**. Constraint ban-list do luật cứng
   quyết nên không tốn lời gọi model.
+
+### PR bị gate `eval` chặn (tiêu chí 1)
+
+[PR #44](https://github.com/tinphan247/2026-AWAD-PA02/pull/44) làm checker tệ
+đi thật và bị chặn. Không merge PR này, nó chỉ để làm bằng chứng.
+
+| Commit | Thay đổi | Run `eval` | Kết quả |
+|---|---|---|---|
+| `2c99740` | `MODEL_NAME` mặc định trong `bin/check.mjs` đổi về `gemini-2.5-flash`, model mà key không gọi được | [46898816367](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46898816367) | **FAIL**: 47 `model_error`, recall 40.5% (15/37), unsure 46.1%, 0 phạt oan. `eval` là required check nên PR không merge được |
+| `3428fad` (+ merge `main`, `6b007b2`) | Khôi phục mặc định `gemini-3.1-flash-lite` | [46899973603](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46899973603) | **PASS**: 0 phạt oan, recall 100% (37/37), unsure 0% |
+
+- Đây là rủi ro đã ghi trong `PA4_PLAN.md` mục 7. Không có test offline nào
+  kiểm model mặc định, nên chỉ `eval` chạy model thật mới bắt được.
+- Không dùng cách bỏ một quy tắc prompt (đề xuất trong
+  `docs/pa4-tue/phase4_step.md`), vì mỗi quy tắc đều có test trong
+  `test/unit/model-prompt-rules.test.js`. Bỏ quy tắc thì `ci` đỏ trước, và
+  muốn cho qua phải sửa test, việc `AGENTS.md` cấm.
+- Không đổi test, nhãn, ngưỡng hay `leetkob-eval/`.
+
+### Các lần chạy lặp với model thật (tiêu chí 1)
+
+Bốn lần chạy model thật với cùng prompt và cùng logic checker đều PASS trên
+dev set (102 cặp):
+
+| Lần chạy | Commit | Phạt oan | Recall | Unsure |
+|---|---|---:|---:|---:|
+| CI [46892903296](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46892903296) (#40) | `84cd3b3` | 0 | 100% (37/37) | 0% |
+| CI [46896304244](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46896304244) (#42) | `847c8f9` | 0 | 100% (37/37) | 0% |
+| CI [46899973603](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/46899973603) (#44, commit sửa) | `6b007b2` | 0 | 100% (37/37) | 0% |
+| `Dockerfile.checker` + `marking.env`, máy local | `4c31886` | 0 | 100% (37/37) | 0% |
+
+**Chưa đạt đúng yêu cầu "3 lần chạy trên cùng một commit".** Lúc 21:24 ngày
+2026-12-02, nhóm chạy 3 container `Dockerfile.checker` song song trên `main`
+`2c356ca`, mỗi container một key. Không lần nào chạy xong: API trả 503 ("This
+model is currently experiencing high demand") cho 2 key và 429 (hết quota) cho
+key thứ 3, nên sau 7 phút chỉ có 0 đến 3 lời gọi thành công mỗi lần. 4 lần
+chạy ở bảng trên nằm trên các commit khác nhau. Giữa 3 commit CI và `main`,
+`src/model/`, `src/checker/` và `bin/` không đổi. Commit `4c31886` chỉ khác ở
+số lần thử lại khi lỗi (3 thay vì 6) và dòng log lỗi; prompt và cách chấm như
+nhau.
 
 ## Chạy thử held-out như máy giảng viên (tiêu chí 2)
 

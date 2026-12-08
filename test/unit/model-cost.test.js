@@ -50,6 +50,7 @@ test('call log writes one JSON line per call and reads it back', async () => {
   const entry = makeCallLogEntry({
     submissionId: 7,
     constraintId: 2,
+    provider: 'google',
     model: 'gemini-2.5-flash',
     result: { requestId: 'req-1', tokensIn: 1000, tokensOut: 200, latencyMs: 250 },
     prompt: 'Code (comments and identity removed):\nint main() {}\n',
@@ -72,4 +73,9 @@ test('call log returns an empty list when the file does not exist', async () => 
   const log = createCallLog({ filePath: join(tmpdir(), 'leetkob-missing-calls.jsonl') });
 
   assert.deepEqual(await log.read(), []);
+});
+
+test('Qwen-27B is priced at the FIT-AI nominal rate, not the Gemini fallback', () => {
+  // 1M input at 0.40 USD + 1M output at 1.00 USD = 1.40 USD.
+  assert.equal(callCostUsd({ model: 'Qwen-27B', tokensIn: 1_000_000, tokensOut: 1_000_000 }), 1.4);
 });

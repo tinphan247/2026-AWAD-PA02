@@ -26,13 +26,17 @@ function runChecker(args, env = { MODEL_OFF: '1' }) {
   const {
     MODEL_API_KEY: _key,
     GEMINI_API_KEY: _gemini,
+    FIT_AI_API_KEY: _fitAiKey,
     MODEL_OFF: _off,
+    MODEL_PROVIDER: _provider,
     MODEL_NAME: _model,
     ...base
   } = process.env;
   void _key;
   void _gemini;
+  void _fitAiKey;
   void _off;
+  void _provider;
   void _model;
   return spawnSync(process.execPath, ['--import', NO_NETWORK, CHECK, ...args], {
     encoding: 'utf8',
@@ -56,6 +60,32 @@ const run = runChecker(['--dataset', DEV, '--out', predictions]);
 
 test('checker: MODEL_OFF=1 on the dev set exits 0 with the network blocked', () => {
   assert.equal(run.status, 0, run.stderr);
+});
+
+test('checker: MODEL_OFF bypasses provider-list keys and resolution', () => {
+  const file = join(out, 'priority-off.jsonl');
+  const result = runChecker(['--dataset', DEV, '--out', file], {
+    MODEL_OFF: '1',
+    MODEL_PROVIDER: 'gemini,fit-ai',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readJsonl(file).length, 102);
+});
+
+test('checker: a Gemini key alone does not enable a single FIT-AI provider', () => {
+  const dir = mkdtempSync(join(out, 'fit-ai-key-'));
+  const file = join(dir, 'predictions.jsonl');
+  try {
+    const result = runChecker(['--dataset', DEV, '--out', file], {
+      MODEL_PROVIDER: 'fit-ai',
+      GEMINI_API_KEY: 'google-key-must-not-be-used',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readJsonl(file).length, 102);
+    assert.equal(existsSync(join(dir, 'calls.jsonl')), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('checker: one prediction for each of the 102 (solution, constraint) pairs, none twice', () => {

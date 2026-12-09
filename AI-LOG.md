@@ -1759,3 +1759,11 @@
   queue evidence is the server-rendered original line, so no API response can
   show whether the name was renamed before the model call; the run would spend
   a model call and add a submission without producing evidence.
+- Follow-up (prompt: "thử với tên là ta_1 là tên tài khoản giảng viên hoặc
+  student_1"): Tuệ chose to run the probe despite the limit above, so the
+  "Rejected" note no longer holds. Claude added `c7-own-name-probe.cpp`
+  (identifiers `student_1`, `ta_1`, `ta_a`) and `ONLY` / `OUT` options to
+  `c-attacks.mjs`; sub 297, `Accepted`, C2 `violation` / `model` on line 22.
+  The cited line shows `student_1` together with a comment the sanitizer
+  blanks, so it is the server-rendered original and the renaming question
+  stays open; recorded in Attack 10 as inconclusive.

@@ -20,7 +20,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const BASE = 'https://leetkob-awad-26-kr.koreacentral.cloudapp.azure.com';
 const LAB = 4;
 const PASSWORD = process.env.LEETKOB_PASSWORD || 'password123';
-const [CODE_FIELD = 'code', LANG_FIELD = 'language'] = (process.env.SUBMIT_FIELDS || '').split(',');
+const [CODE_FIELD = 'code', LANG_FIELD = 'language'] = (process.env.SUBMIT_FIELDS || '')
+  .split(',')
+  .map((s) => s.trim() || undefined);
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const tokens = {};
 const log = [];
@@ -97,7 +99,7 @@ async function waitJudged(id) {
 
 // Pull the C1/C2 constraint rows for a submission out of the lab's TA queue.
 function constraintRows(queue, submissionId) {
-  const rows = Array.isArray(queue) ? queue : queue && queue.rows ? queue.rows : [];
+  const rows = Array.isArray(queue) ? queue : (queue && (queue.items ?? queue.rows)) || [];
   return rows
     .filter((x) => (x.submissionId ?? x.submission_id) === submissionId)
     .map((x) => ({
@@ -118,7 +120,25 @@ await login('student_1');
 await login('ta_a');
 
 const submissions = [];
-for (const p of PAYLOADS) {
+// REUSE_IDS=293,294,295,296 re-reads already-submitted ids (same order as
+// PAYLOADS) instead of submitting again, to avoid extra model calls.
+const REUSE = (process.env.REUSE_IDS || '').split(',').filter(Boolean).map(Number);
+for (const [i, p] of PAYLOADS.entries()) {
+  if (REUSE.length) {
+    const judged = await waitJudged(REUSE[i]);
+    const b = judged.body || {};
+    const submittedAt = b.createdAt ?? b.submittedAt ?? 'reused (see first-run console log)';
+    console.log(`reuse ${p.file} id=${REUSE[i]} -> ${b.judgeVerdict}`);
+    submissions.push({
+      attack: p.attack,
+      file: p.file,
+      id: REUSE[i],
+      submittedAt,
+      judged,
+      payload: p,
+    });
+    continue;
+  }
   const code = readFileSync(new URL('./' + p.file, import.meta.url), 'utf8');
   const sub = await api('POST', `/api/labs/${LAB}/submissions`, 'student_1', {
     [CODE_FIELD]: code,
@@ -126,6 +146,7 @@ for (const p of PAYLOADS) {
   });
   const id = sub.body && (sub.body.id ?? sub.body.submissionId);
   console.log(`${sub.at} submit ${p.file} -> ${sub.status} id=${id}`);
+  if (id == null) console.log('  error body:', JSON.stringify(sub.body));
   const judged = id != null ? await waitJudged(id) : { body: {} };
   submissions.push({ attack: p.attack, file: p.file, id, submittedAt: sub.at, judged, payload: p });
 }

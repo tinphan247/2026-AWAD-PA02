@@ -161,12 +161,17 @@ jobs:
         if: needs.changes.outputs.code != 'false'
         run: npm ci
 
-      - name: Require GEMINI_API_KEY
+      - name: Require model provider keys
         if: needs.changes.outputs.code != 'false'
         id: require_key
         env:
+          FIT_AI_API_KEY: ${{ secrets.FIT_AI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
+          if [ -z "$FIT_AI_API_KEY" ]; then
+            echo "FIT_AI_API_KEY secret is missing (a fork PR gets no secrets; see the comment on this job)" >&2
+            exit 1
+          fi
           if [ -z "$GEMINI_API_KEY" ]; then
             echo "GEMINI_API_KEY secret is missing (a fork PR gets no secrets; see the comment on this job)" >&2
             exit 1
@@ -181,7 +186,9 @@ jobs:
       - name: Run checker (dev set)
         if: needs.changes.outputs.code != 'false'
         env:
+          FIT_AI_API_KEY: ${{ secrets.FIT_AI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODEL_PROVIDER: 'fit-ai,gemini'
           MODEL_MIN_INTERVAL_MS: '6000'
         run: node bin/check.mjs --dataset leetkob-eval --out runs/ci/dev/predictions.jsonl
 
@@ -203,7 +210,9 @@ jobs:
         if: always() && github.event_name == 'workflow_dispatch' && steps.require_key.outcome == 'success'
         continue-on-error: true
         env:
+          FIT_AI_API_KEY: ${{ secrets.FIT_AI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODEL_PROVIDER: 'fit-ai,gemini'
           MODEL_MIN_INTERVAL_MS: '6000'
         run: node bin/check.mjs --dataset leetkob-eval-extra --out runs/ci/extra/predictions.jsonl
 

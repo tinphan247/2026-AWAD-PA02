@@ -18,10 +18,13 @@
  * that log is the anonymised one (PA#3 exception in AGENTS.md). Student source
  * code is never printed.
  *
- * Only three variables are read on purpose: the key, MODEL_NAME and MODEL_OFF.
- * Timeout, pacing, parallelism and the run budget are defaults below, so the
- * CI job, Dockerfile.checker with marking.env, and a laptop run the same
- * checker. The MODEL_* tuning variables still override them for a one-off run.
+ * Core variables read on purpose: the key, MODEL_NAME, MODEL_OFF and
+ * MODEL_PROVIDER (default "gemini"; "fit-ai" / "openai-compat" calls an
+ * OpenAI-compatible gateway instead, e.g. HCMUS's FIT-AI service — see
+ * `src/model/provider.js`). Timeout, pacing, parallelism and the run budget
+ * are defaults below, so the CI job, Dockerfile.checker with marking.env, and
+ * a laptop run the same checker. The MODEL_* tuning variables still override
+ * them for a one-off run.
  *
  * The held-out run has 30 minutes. After CHECK_BUDGET_MS (25 min) no new model
  * call starts and every remaining semantic pair is written as `unsure`
@@ -35,6 +38,7 @@ import { dirname, join, resolve } from 'node:path';
 import { DatasetError, checkDataset } from '../src/checker/dataset.js';
 import { createModelSemantic } from '../src/checker/model-semantic.js';
 import { createCallLog } from '../src/model/calllog.js';
+import { resolveModelClient } from '../src/model/provider.js';
 
 const USAGE = 'usage: node bin/check.mjs --dataset <folder> --out <predictions.jsonl>';
 
@@ -53,9 +57,26 @@ if (!datasetArg || !outArg) {
 
 const dataset = resolve(datasetArg);
 const out = resolve(outArg);
-const apiKey = process.env.GEMINI_API_KEY ?? process.env.MODEL_API_KEY ?? '';
-const model = process.env.MODEL_NAME || 'gemini-3.1-flash-lite';
-const modelWanted = process.env.MODEL_OFF !== '1' && apiKey !== '';
+// With MODEL_OFF=1, do not resolve provider keys at all. This keeps hard-rule
+// checking independent from model credentials and provider-list configuration.
+const modelOff = process.env.MODEL_OFF === '1';
+/** @type {ReturnType<typeof resolveModelClient> | null} */
+let modelClient = null;
+if (!modelOff) {
+  try {
+    modelClient = resolveModelClient();
+  } catch (error) {
+    console.error(/** @type {Error} */ (error).message);
+    process.exit(2);
+  }
+}
+const fallbackApiKey =
+  modelClient?.provider === 'gemini'
+    ? process.env.MODEL_API_KEY || process.env.GEMINI_API_KEY || ''
+    : process.env.MODEL_API_KEY || '';
+const apiKey = modelOff ? '' : (modelClient?.apiKey ?? fallbackApiKey);
+const modelWanted = !modelOff && modelClient !== null && apiKey !== '';
+const model = modelClient?.model ?? 'gemini-3.1-flash-lite';
 
 /**
  * A positive number from the environment, or the default.
@@ -88,7 +109,7 @@ mkdirSync(dirname(out), { recursive: true });
 
 /** @type {import('../src/checker/dataset.js').SemanticCheck | null} */
 let semantic = null;
-if (modelWanted) {
+if (modelWanted && modelClient !== null) {
   // A fresh log per run, next to the predictions. The prompt it stores is the
   // anonymised one the model saw (PA#3 exception in AGENTS.md), never the
   // submitted source.
@@ -102,6 +123,7 @@ if (modelWanted) {
     maxRetries: MAX_RETRIES,
     retryDelayMs: RETRY_DELAY_MS,
     budgetMs: BUDGET_MS,
+    callModel: modelClient.callModel,
     onModelError: (info) =>
       console.error(
         `model error ${info.solution} ${info.constraint} attempt ${info.attempt}: ` +

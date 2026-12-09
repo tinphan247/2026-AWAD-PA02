@@ -17,6 +17,7 @@
  */
 
 import { parseBanList } from '../checker/hard-rules/ban-list.js';
+import { callGemini } from '../model/gemini.js';
 import { judgeConstraint } from '../model/judge.js';
 import { runInSandbox } from '../sandbox/run.js';
 
@@ -138,6 +139,7 @@ async function labSpentUsd(db, labId) {
  *   timeoutMs?: number,
  *   sandbox?: typeof runInSandbox,
  *   modelJudge?: typeof judgeConstraint,
+ *   callModel?: import('../model/judge.js').CallModel,
  *   recorder?: { record: (entry: import('../model/calllog.js').CallLogEntry) => Promise<void> } | null,
  *   now?: () => Date,
  *   identities?: string[] | ((submission: SubmissionToJudge) => string[]) | undefined,
@@ -152,6 +154,7 @@ export function createJudge({
   timeoutMs = 20_000,
   sandbox = runInSandbox,
   modelJudge = judgeConstraint,
+  callModel = callGemini,
   recorder = null,
   now = () => new Date(),
   identities = undefined,
@@ -248,6 +251,7 @@ export function createJudge({
               costCapUsd: lab.costCapUsd,
               spentUsd,
               now,
+              callModel,
             });
 
       // Later pairs in the same submission see the money the earlier ones spent.

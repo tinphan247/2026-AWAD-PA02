@@ -125,11 +125,32 @@ The server listens on `127.0.0.1:3000` by default. Override with `PORT` /
   in and USD 1.50 out (`src/model/cost.js`). The CI job reads the key from the
   `GEMINI_API_KEY` repository secret; the held-out run reads it from
   `marking.env` (never committed, see `.gitignore`).
-- The checker reads only `GEMINI_API_KEY` (or `MODEL_API_KEY`), `MODEL_NAME`
-  and `MODEL_OFF`. Its defaults: 30 s per call, a call start every 4 s, up to
-  6 pairs waiting on the model at once, a 429 / 503 / timeout retried 6 times
-  after 20 s. The wait for a slot or a retry does not count against the call's
-  timeout.
+- `MODEL_PROVIDER` picks the client the worker and the checker both resolve
+  through `src/model/provider.js`: `gemini` (default, unchanged) or `fit-ai` /
+  `openai-compat` for an OpenAI-compatible gateway such as HCMUS's FIT-AI
+  service (`src/model/openai-compat.js`, Qwen-27B behind
+  `https://api-fit.hcmus.edu.vn/v1` by default, overridable with
+  `MODEL_BASE_URL`; see https://www.fit.hcmus.edu.vn/llm-services/). An
+  unknown value fails startup instead of silently running Gemini or the model
+  off. Every guardrail in `judge.js` — the cost cap check, anonymisation, the
+  deadline, schema validation and evidence verification — runs the same way
+  regardless of provider; only the HTTP shape differs. The same secrets rule
+  applies: a FIT-AI key is read only from the environment, never committed,
+  never passed into the sandbox, and never printed (brief, minimum 9).
+- A priority list such as `MODEL_PROVIDER=gemini,fit-ai` uses one key per
+  provider and each provider's `GEMINI_MODEL` / `FIT_AI_MODEL`; the pipeline
+  default model follows the first provider. A single `fit-ai` provider uses
+  `FIT_AI_API_KEY` (or `MODEL_API_KEY`) and never falls back to a Gemini key.
+- The worker's FIT-AI daily cap defaults to USD 1.80, leaving USD 0.20 below the
+  gateway's USD 2 key limit. It sums `model_calls` since 00:00 UTC and fails
+  closed if the database read fails. The check is best effort: parallel calls
+  can pass before either is recorded, so in-flight calls can exceed the app cap.
+- The checker reads `MODEL_PROVIDER`, `MODEL_OFF` and the configured provider
+  keys. `MODEL_OFF=1` bypasses provider/key resolution and runs hard rules only.
+  Its defaults: 30 s per call, a call start
+  every 4 s, up to 6 pairs waiting on the model at once, a 429 / 503 / timeout
+  retried 6 times after 20 s. The wait for a slot or a retry does not count
+  against the call's timeout.
 - Run budget: after 25 minutes no new model call starts, and every pair left is
   written as `unsure` (reason `deadline` in `decisions.jsonl`), so a held-out
   run always ends inside its 30 minutes with one prediction per pair. The last

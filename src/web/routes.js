@@ -109,16 +109,39 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
    * @returns {void}
    */
   function renderLogin(res, error = null) {
-    const body = `<h1>Đăng nhập LeeTKOB</h1>
-      ${error === null ? '' : `<p class="error">${escapeHtml(error)}</p>`}
-      <form method="post" action="/login">
-        <label for="token">Token đăng nhập</label>
-        <input id="token" type="text" name="token" autocomplete="off" required>
-        <button type="submit">Đăng nhập</button>
-      </form>
-      <p class="muted">Tài khoản demo (PA3.md): <code>admin-token</code>,
-      <code>ta1-token</code>, <code>ta2-token</code>, <code>sv1-token</code>,
-      <code>sv2-token</code>, <code>sv3-token</code>.</p>`;
+    const demoTokens = [
+      'admin-token',
+      'ta1-token',
+      'ta2-token',
+      'sv1-token',
+      'sv2-token',
+      'sv3-token',
+    ];
+    const chips = demoTokens
+      .map(
+        (token) =>
+          `<button type="button" class="token-chip" data-fill-token="${token}">${token}</button>`,
+      )
+      .join('');
+
+    const body = `<div class="login-shell">
+      <div class="card card-teal">
+        <h1>Đăng nhập LeeTKOB</h1>
+        <p class="page-meta">Hệ thống nộp bài C++ và soát constraint tự động.</p>
+        ${error === null ? '' : `<div class="error" role="alert">${escapeHtml(error)}</div>`}
+        <form method="post" action="/login">
+          <label for="token">Token đăng nhập</label>
+          <input id="token" type="text" name="token" autocomplete="off" placeholder="Nhập hoặc chọn token bên dưới..." required>
+          <div style="margin-top: 1rem;">
+            <button type="submit" style="width: 100%;">Đăng nhập</button>
+          </div>
+        </form>
+        <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--color-border);">
+          <p class="muted" style="margin: 0 0 0.4rem;">Tài khoản demo (PA3.md) — bấm để điền nhanh:</p>
+          <div class="token-chips">${chips}</div>
+        </div>
+      </div>
+    </div>`;
     sendHtml(res, error === null ? 200 : 401, layout({ title: 'Đăng nhập', body }));
   }
 
@@ -129,25 +152,45 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
    */
   async function renderTaHome(res, user) {
     const labs = await store.listLabs(user.classId);
+    const publishedCount = labs.filter((lab) => lab.publishedAt !== null).length;
+    const totalTests = labs.reduce((acc, lab) => acc + lab.tests.length, 0);
+
+    const kpis = `<div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Tổng số lab</div><div class="kpi-value">${labs.length}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Đã công bố</div><div class="kpi-value">${publishedCount}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Tổng bộ test</div><div class="kpi-value">${totalTests}</div></div>
+    </div>`;
+
     const rows =
       labs.length === 0
-        ? '<p class="muted">Chưa có lab nào. Tạo lab đầu tiên.</p>'
-        : `<table><thead><tr><th>#</th><th>Tiêu đề</th><th>Constraint</th><th>Test</th><th></th></tr></thead><tbody>
+        ? '<div class="card"><p class="muted" style="margin:0;">Chưa có lab nào. Tạo lab đầu tiên để bắt đầu.</p></div>'
+        : `<div class="table-wrap"><table><thead><tr><th>#</th><th>Tiêu đề</th><th>Trạng thái</th><th>Constraint</th><th>Test</th><th>Hành động</th></tr></thead><tbody>
           ${labs
             .map(
               (lab) => `<tr>
-                <td>${lab.id}</td>
+                <td><strong>#${lab.id}</strong></td>
                 <td>${escapeHtml(lab.title)}</td>
+                <td>${
+                  lab.publishedAt !== null
+                    ? '<span class="badge pass">Đã công bố</span>'
+                    : '<span class="badge pending">Chưa công bố</span>'
+                }</td>
                 <td>${lab.constraints.length}</td>
                 <td>${lab.tests.length}</td>
-                <td><a href="/ta/labs/${lab.id}/review">Review</a></td>
+                <td><a class="btn btn-secondary btn-sm" href="/ta/labs/${lab.id}/review">Review</a></td>
               </tr>`,
             )
             .join('')}
-          </tbody></table>`;
+          </tbody></table></div>`;
 
-    const body = `<h1>Trang trợ giảng</h1>
-      <p><a href="/ta/labs/new">+ Tạo lab mới</a></p>
+    const body = `<div class="page-header">
+        <div>
+          <h1>Trang trợ giảng</h1>
+          <p class="page-meta">Quản lý lab, duyệt review queue và công bố kết quả cho lớp.</p>
+        </div>
+        <a class="btn btn-primary" href="/ta/labs/new">+ Tạo lab mới</a>
+      </div>
+      ${kpis}
       ${rows}`;
     sendHtml(res, 200, layout({ title: 'Trợ giảng', user, body }));
   }
@@ -158,26 +201,38 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
    * @returns {void}
    */
   function renderLabForm(res, user) {
-    const body = `<h1>Tạo lab</h1>
-      <form method="post" action="/ta/labs" enctype="multipart/form-data">
-        <label for="title">Tiêu đề</label>
-        <input id="title" type="text" name="title" required>
+    const body = `<div class="page-header">
+        <div>
+          <h1>Tạo lab mới</h1>
+          <p class="page-meta">Thiết lập đề bài, các ràng buộc code (constraint) và bộ test chấm tự động.</p>
+        </div>
+        <a class="btn btn-secondary" href="/ta">← Danh sách lab</a>
+      </div>
+      <div class="card">
+        <form method="post" action="/ta/labs" enctype="multipart/form-data">
+          <label for="title">Tiêu đề</label>
+          <input id="title" type="text" name="title" placeholder="Ví dụ: Lab 01 — Sắp xếp mảng" required>
 
-        <label for="statement">Đề bài</label>
-        <textarea id="statement" name="statement" required></textarea>
+          <label for="statement">Đề bài</label>
+          <textarea id="statement" name="statement" placeholder="Mô tả yêu cầu bài toán, input/output..." required></textarea>
 
-        <label for="constraints">Constraint — mỗi dòng <code>text | deduction</code></label>
-        <textarea id="constraints" name="constraints" required
-          placeholder="Do not call \`std::sort\`. | 5&#10;Dùng thuật toán ổn định. | 3"></textarea>
+          <label for="constraints">Constraint — mỗi dòng <code>text | deduction</code></label>
+          <textarea id="constraints" name="constraints" class="code-editor" style="min-height: 8rem;" required
+            placeholder="Do not call \`std::sort\`. | 5&#10;Dùng thuật toán ổn định. | 3"></textarea>
 
-        <label for="deadline">Hạn nộp (giờ Việt Nam UTC+7, tùy chọn, mặc định +24 giờ)</label>
-        <input id="deadline" type="datetime-local" name="deadline">
+          <label for="deadline">Hạn nộp (giờ Việt Nam UTC+7, tùy chọn, mặc định +24 giờ)</label>
+          <input id="deadline" type="datetime-local" name="deadline">
 
-        <label for="tests">Test — chọn nhiều file <code>NN.in</code> và <code>NN.out</code> cùng lúc</label>
-        <input id="tests" type="file" name="tests" multiple required>
+          <label for="tests">Test — chọn nhiều file <code>NN.in</code> và <code>NN.out</code> cùng lúc</label>
+          <input id="tests" type="file" name="tests" multiple required>
+          <p id="tests-summary" class="muted" style="margin: 0.35rem 0 0;">Chưa chọn file nào</p>
 
-        <button type="submit">Tạo lab</button>
-      </form>`;
+          <div style="margin-top: 1.25rem; display: flex; gap: 0.75rem;">
+            <button type="submit">Tạo lab</button>
+            <a class="btn btn-secondary" href="/ta">Hủy</a>
+          </div>
+        </form>
+      </div>`;
     sendHtml(res, 200, layout({ title: 'Tạo lab', user, body }));
   }
 
@@ -196,8 +251,11 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
    */
   function evidenceList(verdict) {
     if (verdict === null || verdict.evidence.length === 0) return '<span class="muted">—</span>';
-    return `<ul>${verdict.evidence
-      .map((line) => `<li>dòng ${line.line}: <code>${escapeHtml(line.text)}</code></li>`)
+    return `<ul class="evidence-list">${verdict.evidence
+      .map(
+        (line) =>
+          `<li class="evidence-item"><span class="evidence-line">dòng ${line.line}:</span> <code>${escapeHtml(line.text)}</code></li>`,
+      )
       .join('')}</ul>`;
   }
 
@@ -210,14 +268,14 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     if (verdict.taDecision !== null) {
       return `<span class="badge ${verdict.taDecision}">TA: ${verdict.taDecision}</span>`;
     }
-    return `<form method="post" action="/ta/verdicts/${verdict.id}">
+    return `<form class="decision-form" method="post" action="/ta/verdicts/${verdict.id}">
       ${returnTo === null ? '' : `<input type="hidden" name="next" value="${escapeHtml(returnTo)}">`}
       <select name="decision">
         <option value="pass">pass</option>
         <option value="violation">violation</option>
       </select>
       <textarea name="evidence" placeholder="12|sort(a);"></textarea>
-      <button type="submit">Lưu</button>
+      <button type="submit" class="btn-sm">Lưu</button>
     </form>`;
   }
 
@@ -251,7 +309,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
 
         const sampleNote =
           verdict !== null && verdict.verdict === 'pass' && !inQueue
-            ? '<div class="muted">không vào mẫu review 10%</div>'
+            ? '<div class="muted" style="margin-top:0.25rem;">không vào mẫu review 10%</div>'
             : '';
 
         const anchor = anchored ? '' : ` id="s${submission.id}"`;
@@ -264,7 +322,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           <td>${evidenceList(verdict)}${
             verdict?.unsureReason === null || verdict === null
               ? ''
-              : `<div class="muted">unsure: ${escapeHtml(verdict.unsureReason)}</div>`
+              : `<div class="muted" style="margin-top:0.25rem;">unsure: ${escapeHtml(verdict.unsureReason)}</div>`
           }</td>
           <td>${verdict === null ? '—' : decisionCell(verdict)}</td>
         </tr>`);
@@ -282,29 +340,42 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
 
     const publishBlock =
       lab.publishedAt !== null
-        ? `<p><span class="badge pass">Đã công bố</span> (${escapeHtml(lab.publishedAt)})</p>`
-        : `<form method="post" action="/ta/labs/${lab.id}/publish">
-             <button type="submit">Công bố kết quả</button>
+        ? `<span class="badge pass">Đã công bố (${escapeHtml(lab.publishedAt)})</span>`
+        : `<form method="post" action="/ta/labs/${lab.id}/publish" style="margin:0;">
+             <button type="submit" class="btn-accent">Công bố kết quả</button>
            </form>`;
 
-    const body = `<h1>${escapeHtml(lab.title)}</h1>
-      <p class="muted">Lab #${lab.id} · lớp ${lab.classId} · ${lab.tests.length} test ·
-        ${submissions.length} bài được tính · hạn nộp ${escapeHtml(lab.deadlineAt)}</p>
-      ${publishBlock}
+    const kpis = `<div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Bài được tính</div><div class="kpi-value">${submissions.length}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Bộ test</div><div class="kpi-value">${lab.tests.length}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Model calls</div><div class="kpi-value">${cost.calls}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Chi phí (USD)</div><div class="kpi-value">$${cost.costUsd.toFixed(6)}</div></div>
+    </div>`;
+
+    const body = `<div class="page-header">
+        <div>
+          <h1>${escapeHtml(lab.title)}</h1>
+          <p class="page-meta">Lab #${lab.id} · lớp ${lab.classId} · hạn nộp ${escapeHtml(lab.deadlineAt)}</p>
+        </div>
+        <div style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap;">
+          ${publishBlock}
+          <a class="btn btn-secondary" href="/ta">← Danh sách lab</a>
+        </div>
+      </div>
+      ${kpis}
       <ul class="tabs">
         <li><a href="?tab=queue" ${tab === 'queue' ? 'aria-current="page"' : ''}>Review queue (FAQ-10)</a></li>
         <li><a href="?tab=all" ${tab === 'all' ? 'aria-current="page"' : ''}>Tất cả verdict</a></li>
       </ul>
       ${
         rows.length === 0
-          ? '<p class="muted">Chưa có verdict nào trong tab này.</p>'
-          : `<table><thead><tr><th>Bài</th><th>Sinh viên</th><th>Constraint</th>
+          ? '<div class="card"><p class="muted" style="margin:0;">Chưa có verdict nào trong tab này.</p></div>'
+          : `<div class="table-wrap"><table><thead><tr><th>Bài</th><th>Sinh viên</th><th>Constraint</th>
              <th>Verdict</th><th>Evidence</th><th>TA</th></tr></thead>
-             <tbody>${rows.join('')}</tbody></table>`
+             <tbody>${rows.join('')}</tbody></table></div>`
       }
       <p class="muted">Model calls: ${cost.calls} · token vào ${cost.tokensIn} ·
-        token ra ${cost.tokensOut} · list price $${cost.costUsd.toFixed(6)}</p>
-      <p><a href="/ta">← Danh sách lab</a></p>`;
+        token ra ${cost.tokensOut} · list price $${cost.costUsd.toFixed(6)}</p>`;
 
     sendHtml(res, 200, layout({ title: lab.title, user, body }));
   }
@@ -318,20 +389,28 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     const labs = await store.listLabs(user.classId);
     const rows =
       labs.length === 0
-        ? '<p class="muted">Chưa có lab nào.</p>'
-        : `<table><thead><tr><th>#</th><th>Tiêu đề</th><th>Constraint</th><th></th></tr></thead><tbody>
+        ? '<div class="card"><p class="muted" style="margin:0;">Chưa có lab nào.</p></div>'
+        : `<div class="table-wrap"><table><thead><tr><th>#</th><th>Tiêu đề</th><th>Constraint</th><th>Hạn nộp</th><th>Hành động</th></tr></thead><tbody>
           ${labs
             .map(
               (lab) => `<tr>
-                <td>${lab.id}</td>
+                <td><strong>#${lab.id}</strong></td>
                 <td>${escapeHtml(lab.title)}</td>
                 <td>${lab.constraints.length}</td>
-                <td><a href="/student/labs/${lab.id}">Mở</a></td>
+                <td class="muted">${escapeHtml(lab.deadlineAt)}</td>
+                <td><a class="btn btn-primary btn-sm" href="/student/labs/${lab.id}">Mở</a></td>
               </tr>`,
             )
             .join('')}
-          </tbody></table>`;
-    sendHtml(res, 200, layout({ title: 'Sinh viên', user, body: `<h1>Lab của lớp</h1>${rows}` }));
+          </tbody></table></div>`;
+    const body = `<div class="page-header">
+        <div>
+          <h1>Lab của lớp</h1>
+          <p class="page-meta">Chọn lab để xem đề bài, các ràng buộc và nộp mã nguồn C++.</p>
+        </div>
+      </div>
+      ${rows}`;
+    sendHtml(res, 200, layout({ title: 'Sinh viên', user, body }));
   }
 
   /**
@@ -348,8 +427,8 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       .map(
         (constraint) => `<tr>
           <td>${escapeHtml(constraint.text)}</td>
-          <td>${constraint.deduction}</td>
-          <td>${constraint.kind === 'ban_list' ? 'luật cứng' : 'model'}</td>
+          <td><strong>trừ ${constraint.deduction}</strong></td>
+          <td><span class="badge ${constraint.kind === 'ban_list' ? 'kind-ban' : 'kind-model'}">${constraint.kind === 'ban_list' ? 'luật cứng' : 'model'}</span></td>
         </tr>`,
       )
       .join('');
@@ -357,32 +436,58 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     const latestBlock =
       latest === null
         ? ''
-        : `<p>Bài nộp gần nhất: <a href="/student/submissions/${latest.id}">#${latest.id}</a>
-           — <span class="badge ${latest.status === 'judged' ? 'pass' : 'pending'}">${latest.status}</span></p>`;
+        : `<div class="card" style="padding: 0.85rem 1rem; margin-bottom: 1rem; background: var(--color-surface-muted);">
+             Bài nộp gần nhất: <a href="/student/submissions/${latest.id}"><strong>#${latest.id}</strong></a>
+             — <span class="badge ${latest.status === 'judged' ? 'pass' : 'pending'}">${latest.status}</span>
+           </div>`;
 
-    const body = `<h1>${escapeHtml(lab.title)}</h1>
-      <h2>Đề bài</h2>
-      <p>${escapeHtml(lab.statement).replace(/\n/g, '<br>')}</p>
+    const body = `<div class="page-header">
+        <div>
+          <h1>${escapeHtml(lab.title)}</h1>
+          <p class="page-meta">Hạn nộp: ${escapeHtml(lab.deadlineAt)} · ${lab.tests.length} test</p>
+        </div>
+        <a class="btn btn-secondary" href="/student">← Danh sách lab</a>
+      </div>
+      <div class="split-workspace">
+        <div>
+          <div class="card">
+            <h2>Đề bài</h2>
+            <div class="statement-body">${escapeHtml(lab.statement)}</div>
+          </div>
 
-      <h2>Constraint và mức trừ</h2>
-      <table><thead><tr><th>Constraint</th><th>Trừ</th><th>Cách soát</th></tr></thead>
-      <tbody>${constraintRows}</tbody></table>
+          <h2>Constraint và mức trừ</h2>
+          <div class="table-wrap">
+            <table><thead><tr><th>Constraint</th><th>Trừ</th><th>Cách soát</th></tr></thead>
+            <tbody>${constraintRows}</tbody></table>
+          </div>
 
-      <p class="notice">Bài nộp được soát bằng <strong>luật cứng</strong> và
-      <strong>model ngôn ngữ</strong>. Model chỉ nhận đề bài, constraint và code
-      <em>đã bỏ comment, tên và MSSV</em> (FAQ-06). Model không quyết định điểm;
-      trợ giảng xem lại verdict trước khi công bố (FAQ-08).</p>
+          <div class="notice">
+            <svg class="alert-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <div>Bài nộp được soát bằng <strong>luật cứng</strong> và <strong>model ngôn ngữ</strong>. Model chỉ nhận đề bài, constraint và code <em>đã bỏ comment, tên và MSSV</em> (FAQ-06). Model không quyết định điểm; trợ giảng xem lại verdict trước khi công bố (FAQ-08).</div>
+          </div>
+        </div>
 
-      <h2>Nộp bài</h2>
-      <p class="muted">Hạn nộp: ${escapeHtml(lab.deadlineAt)}. ${lab.tests.length} test. Chỉ bài nộp cuối cùng của mỗi sinh viên
-      được tính (FAQ-02). Nộp lại sẽ thay thế bài trước.</p>
-      ${latestBlock}
-      <form method="post" action="/student/labs/${lab.id}/submit">
-        <label for="sourceCode">Mã nguồn C++</label>
-        <textarea id="sourceCode" name="sourceCode" required></textarea>
-        <button type="submit">Nộp</button>
-      </form>
-      <p><a href="/student">← Danh sách lab</a></p>`;
+        <div class="sticky-pane">
+          <div class="card card-teal">
+            <h2>Nộp bài</h2>
+            <p class="muted" style="margin-top:0;">Chỉ bài nộp cuối cùng của mỗi sinh viên được tính (FAQ-02). Nộp lại sẽ thay thế bài trước.</p>
+            ${latestBlock}
+            <form method="post" action="/student/labs/${lab.id}/submit">
+              <label for="sourceCode">Mã nguồn C++</label>
+              <div class="code-editor-wrap">
+                <div class="code-editor-toolbar">
+                  <span>C++17 / C++20</span>
+                  <span class="editor-stats">0 dòng · 0 byte</span>
+                </div>
+                <textarea id="sourceCode" class="code-editor" name="sourceCode" placeholder="#include <iostream>&#10;int main() {&#10;  return 0;&#10;}" required></textarea>
+              </div>
+              <div style="margin-top: 1rem;">
+                <button type="submit" style="width: 100%;">Nộp</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>`;
 
     sendHtml(res, 200, layout({ title: lab.title, user, body }));
   }
@@ -534,26 +639,29 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
 
     const tests =
       submission.tests.length === 0
-        ? '<p class="muted">Chưa có kết quả test.</p>'
-        : `<table><thead><tr><th>Test</th><th>Kết quả</th></tr></thead><tbody>
+        ? '<div class="card"><p class="muted" style="margin:0;">Chưa có kết quả test.</p></div>'
+        : `<div class="table-wrap"><table><thead><tr><th>Test</th><th>Kết quả</th></tr></thead><tbody>
           ${submission.tests
             .map(
-              (test) => `<tr><td>${escapeHtml(test.name)}</td>
+              (test) => `<tr><td><strong>${escapeHtml(test.name)}</strong></td>
               <td><span class="badge ${test.verdict === 'AC' ? 'pass' : 'violation'}">${test.verdict}</span></td></tr>`,
             )
             .join('')}
-          </tbody></table>`;
+          </tbody></table></div>`;
 
     const submissionVerdicts = await store.listVerdictsForSubmission(submission.id);
     const totalDeducted = totalDeduction(submissionVerdicts, lab.constraints);
     const constraintScore = Math.max(0, 10 - totalDeducted);
+    const sourceBytes = Buffer.byteLength(submission.sourceCode, 'utf8');
 
     const verdicts =
       lab.publishedAt === null
-        ? `<p class="muted">Verdict constraint chưa được công bố. Trợ giảng xem lại trước
-           (FAQ-08). Bạn vẫn thấy constraint và mức trừ ở trên.</p>`
+        ? `<div class="notice">
+             <svg class="alert-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+             <div>Verdict constraint chưa được công bố. Trợ giảng xem lại trước (FAQ-08). Bạn vẫn thấy constraint và mức trừ ở trên.</div>
+           </div>`
         : `<p>Tổng trừ: <strong>${totalDeducted}</strong> · Điểm constraint: <strong>${constraintScore} / 10</strong></p>
-          <table><thead><tr><th>Constraint</th><th>Kết quả</th><th>Evidence</th><th>Trừ</th></tr></thead><tbody>
+          <div class="table-wrap"><table><thead><tr><th>Constraint</th><th>Kết quả</th><th>Evidence</th><th>Trừ</th></tr></thead><tbody>
           ${submissionVerdicts
             .map((verdict) => {
               const constraint = lab.constraints.find((entry) => entry.id === verdict.constraintId);
@@ -566,26 +674,36 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
               return `<tr><td>${escapeHtml(constraint?.text ?? '')}</td>
                 <td><span class="badge ${decisionLabel}">${decisionLabel}</span></td>
                 <td>${evidenceHtml}</td>
-                <td>${deducted}</td></tr>`;
+                <td><strong>${deducted}</strong></td></tr>`;
             })
             .join('')}
-          </tbody></table>`;
+          </tbody></table></div>`;
 
-    const body = `<h1>Bài nộp #${submission.id}</h1>
-      <p>Lab: ${escapeHtml(lab.title)}</p>
-      <p>Trạng thái: <span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">
-        ${submission.status}</span>
-        ${submission.counted ? '' : '<span class="muted">(bài cũ, không được tính)</span>'}</p>
-      <p class="muted">Nộp lúc ${escapeHtml(submission.submittedAt)} ·
-        ${Buffer.byteLength(submission.sourceCode, 'utf8')} byte mã nguồn</p>
+    const kpis = `<div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Trạng thái</div><div class="kpi-value"><span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">${submission.status}</span></div></div>
+      <div class="kpi-card"><div class="kpi-label">Điểm constraint</div><div class="kpi-value">${lab.publishedAt === null ? 'Chờ công bố' : `${constraintScore} / 10`}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Dung lượng code</div><div class="kpi-value">${sourceBytes} byte</div></div>
+    </div>`;
 
-      <h2>Kết quả test</h2>
-      ${tests}
-      <p class="muted">Không hiển thị input/output của test (FAQ-02).</p>
-
-      <h2>Verdict constraint</h2>
-      ${verdicts}
-      <p><a href="/student/labs/${lab.id}">← Về lab</a></p>`;
+    const body = `<div class="page-header">
+        <div>
+          <h1>Bài nộp #${submission.id}</h1>
+          <p class="page-meta">Lab: ${escapeHtml(lab.title)} · Nộp lúc ${escapeHtml(submission.submittedAt)} ${submission.counted ? '' : '· (bài cũ, không được tính)'}</p>
+        </div>
+        <a class="btn btn-secondary" href="/student/labs/${lab.id}">← Về lab</a>
+      </div>
+      ${kpis}
+      <div class="split-workspace">
+        <div>
+          <h2>Kết quả test</h2>
+          ${tests}
+          <p class="muted">Không hiển thị input/output của test (FAQ-02).</p>
+        </div>
+        <div>
+          <h2>Verdict constraint</h2>
+          ${verdicts}
+        </div>
+      </div>`;
 
     sendHtml(res, 200, layout({ title: `Bài nộp #${submission.id}`, user, body }));
   }

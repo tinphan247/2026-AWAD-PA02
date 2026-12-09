@@ -36,10 +36,11 @@ export function createCallRecorder({ db, filePath = null }) {
         `INSERT INTO model_calls
            (submission_id, constraint_id, provider, model, provider_request_id,
             prompt, tokens_in, tokens_out, latency_ms, cost_usd, outcome)
-         VALUES ($1, $2, 'google', $3, $4, $5, $6, $7, $8, $9, 'answered')`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'answered')`,
         [
           entry.submissionId,
           entry.constraintId,
+          entry.provider,
           entry.model,
           entry.requestId,
           entry.prompt,

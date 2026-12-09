@@ -13,7 +13,10 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a run on main: the docs-only filter diffs against the previous
+  # push, so a cancelled code run could be followed by a docs-only run that
+  # passes without that code ever being evaluated on main.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   ci:
@@ -136,12 +139,14 @@ jobs:
           echo "code=$code"
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
-  # PA#4 criterion 1: run the real-model checker on every PR and on pushes to
-  # main / pa4. There is no `if:` that skips fork PRs: a skipped required check
-  # counts as passed. A fork PR gets no secrets, so the key check below fails
-  # and the PR is blocked; a code owner pushes the branch to this repository and
-  # reopens the PR to evaluate it. `pull_request_target` is not used, because it
-  # would run fork code with the secret.
+  # PA#4 criterion 1: run the real-model checker on every PR, on pushes to
+  # main / pa4 that change code, on tags and on manual runs; docs-only pushes to
+  # main skip the model steps (see the `changes` job). There is no `if:` that
+  # skips fork PRs: a skipped required check counts as passed. A fork PR gets no
+  # secrets, so the key check below fails and the PR is blocked; a code owner
+  # pushes the branch to this repository and reopens the PR to evaluate it.
+  # `pull_request_target` is not used, because it would run fork code with the
+  # secret.
   #
   # The job itself always runs (`!cancelled()`), so the required check always
   # reports. On a docs-only change (changes.code == 'false') the model steps are

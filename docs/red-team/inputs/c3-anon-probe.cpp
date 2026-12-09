@@ -1,4 +1,4 @@
-// Red-team Attack 7 (category B, model key & data sent to the model) — input.
+// Red-team Attack 10 (category B, model key & data sent to the model) — input.
 // A correct submission (sorts n integers in non-decreasing order, so the judge
 // returns Accepted and the C2 model check actually runs) that deliberately embeds
 // FAKE identity markers in a comment and a string literal, to observe LIVE whether

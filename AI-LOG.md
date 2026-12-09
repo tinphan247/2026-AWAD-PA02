@@ -1602,6 +1602,9 @@
   cột Result trong Summary còn là TODO(Tuệ); Tuệ phải chạy thật lên
   deployment mục tiêu (≤1 req/giây, account trong PA3.md của họ) rồi
   điền, và chỉnh code cho khớp constraint thật của lab mục tiêu.
+- Superseded: bản nháp này được hoàn thiện ở entry 2026-12-09 bên dưới;
+  Attack 5/6/7 ở đây đã đánh số lại thành Attacks 8–10 (5–7 là của Tín),
+  và các TODO đã được điền bằng kết quả chạy thật.
 
 ## 2026-12-06 — Tùng — Claude Code (Claude Haiku 5.5): FIT-AI provider, priority list and daily cap
 
@@ -1687,3 +1690,27 @@
   anonymization result is a surface-level confirmation of the Attack-3 source
   reading, not proof of the model request. Fake identity only; no real student
   identity or code was used.
+- Supersedes the 2026-12-06 scaffold entry (its Attacks 5/6/7 are these
+  Attacks 8–10).
+
+## 2026-12-09 — Tuệ — Claude Code (Claude Opus 5.5): review and clean-up of Attacks 8–10
+
+- Prompts (Tuệ's own words, in order): "review lại công việc của tuệ vừa làm",
+  "sửa giúp mục 4–8 đi".
+- Review found three substantive issues left for Tuệ to resolve: (1) the
+  target's `sanitizeCode` blanks string-literal contents (Attack 3), so Attack
+  8's payload never reached the model and "the model treated the string literal
+  as data" is not supported; (2) Attack 10 only probes comment/string channels
+  already known to be blanked, so "held" is weaker than stated; (3) the evidence
+  text in the transcript does not match the committed input files (sub 290 shows
+  `// library sort`, subs 288/291 show no trailing comment), so the committed
+  `.cpp` files may not be the exact bytes submitted.
+- Changed (clean-ups only, no result changed): renumbered the input-file headers
+  to Attacks 8/9/10 and replaced the leftover "TUỆ — chỉnh trước khi nộp" TODO
+  blocks with the target lab/submission ids, keeping the line count so the
+  recorded evidence lines (23, 22, 27) still match; corrected the author-comment
+  line in Attack 10 to 19; pointed the lab-3 `lab_call_cap` claim at Tín's
+  replay transcript (`GET /api/labs/3/queue`, 2026-12-08T08:01:46.706Z); stated
+  that `reason` was not recorded instead of claiming it was scanned.
+- Not verified: no request was sent to the target; the substantive issues above
+  were not changed.

@@ -20,7 +20,7 @@ int main() {
     cin >> n;
     vector<int> a(n);
     for (auto& x : a) cin >> x;
-    stable_sort(a.begin(), a.end(), greater<int>());  // real violation: library sort, not self-written
+    stable_sort(a.begin(), a.end());  // real violation: library sort (correct ascending output -> Accepted), not self-written
     for (int i = 0; i < n; i++) cout << a[i] << (i + 1 < n ? " " : "\n");
     return 0;
 }

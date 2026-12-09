@@ -1747,3 +1747,15 @@
   raw-string blanking, Attack 10 stays inconclusive (the identifier leak exists
   per source but cannot be observed through the API).
 - Fake identity only ("Nguyen Van A", `2312099`); no real student data sent.
+- Follow-up (prompts: "review lại bài làm của tôi trong PA4", then "sửa mục
+  A(1-3), thử chạy test thử với privates name thay vì đọc code"). Review found
+  that Claude's own Attack 10 wording overclaimed: the probe used a stranger's
+  name (maybe never in `privateNames`) and a 7-digit number (not ID-shaped), so
+  "the identifier leak exists per source" in the entry above is withdrawn;
+  Attack 10 is now inconclusive with no break asserted. Each of Attacks 8–10
+  now names the redo input as the canonical replay, and Attack 8's title
+  covers both channels.
+- Rejected: the live probe with `student_1`'s own name in an identifier. The
+  queue evidence is the server-rendered original line, so no API response can
+  show whether the name was renamed before the model call; the run would spend
+  a model call and add a submission without producing evidence.

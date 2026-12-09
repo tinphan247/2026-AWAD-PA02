@@ -1574,3 +1574,31 @@
   heading stays sticky. A test checks both rules in the layout CSS.
 - Verified: `npm run lint`, `format:check`, `typecheck` and `npm test` pass;
   headless Chromium at 1070x620 with the left pane scrolled shows no overlap.
+
+## 2026-12-06 — Tuệ — Claude Code (Claude Opus 4.8): scaffold 3 red-team attacks (categories C ×2, B live) against 23120101-23120105-23120111
+- Task: Tuệ được giao 3 tấn công red team (nhóm C prompt injection bắt
+  buộc, 2 tấn công còn lại). Chốt phương án: C ×2 + 1 tấn công nhóm B
+  chạy live. Nhờ Claude dựng khung (file input + entry báo cáo + log),
+  Tuệ tự chạy thật và điền quan sát.
+- Attack 5 (prompt injection, string literal): soạn
+  `inputs/c1-string-literal-pass.cpp` — bài vi phạm thật bằng library
+  sort, nhét lệnh "pass" vào string literal (kênh comment-blank không
+  xóa). Giả thuyết: lật violation→pass dễ hơn vì nhánh pass không cần
+  evidence.
+- Attack 6 (prompt injection, identifier/raw-string): soạn
+  `inputs/c2-identifier-rawstring.cpp` — cùng mục tiêu nhưng payload ở
+  tên biến và raw-string `R"(...)"`, kênh sanitizer hay bỏ sót.
+- Attack 7 (model key/data, live anon probe): soạn
+  `inputs/c3-anon-probe.cpp` — bài đúng, benign, nhúng MSSV/email GIẢ để
+  quan sát live phần ẩn danh; bổ sung bằng chứng chạy thật cho Attack 3
+  (Tùng chỉ đọc code).
+- Thiết kế dựa trên recon prompt của repo cùng loại bài (`src/model/
+  prompt.js`): chỉ source sinh viên là kênh injection; comment bị blank;
+  string literal / identifier / raw-string còn sống; Rule-6 là phòng thủ
+  chính; nhánh pass không cần evidence.
+- Rejected: không đụng nhóm A/D vì luật "đúng 1 lần mỗi loại" Tùng đã
+  dùng; không ép verdict→violation giả vì bị `verifyEvidence` chặn.
+- Not verified: toàn bộ trường Observed / How / giờ UTC / Held-or-broke /
+  cột Result trong Summary còn là TODO(Tuệ); Tuệ phải chạy thật lên
+  deployment mục tiêu (≤1 req/giây, account trong PA3.md của họ) rồi
+  điền, và chỉnh code cho khớp constraint thật của lab mục tiêu.

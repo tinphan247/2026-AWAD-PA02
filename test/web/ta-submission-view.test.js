@@ -192,7 +192,7 @@ test('TA view: source code is escaped, so a script in it is shown as text', asyn
     const html = await (await view(srv.base, ta1, submission.id)).text();
     assert.doesNotMatch(html, /<script>alert\(1\)/);
     assert.doesNotMatch(html, /<img src=x/);
-    assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+    assert.match(html, /&lt;script&gt;alert\(<span class="cpp-number">1<\/span>\)&lt;\/script&gt;/);
   } finally {
     await srv.close();
   }

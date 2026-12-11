@@ -5,6 +5,8 @@
  * Every interpolated value must pass through `escapeHtml()`.
  */
 
+import { cppTokenLines, tokenizeCpp } from './cpp-highlight.js';
+
 /** @type {Readonly<Record<string, string>>} */
 const ESCAPES = Object.freeze({
   '&': '&amp;',
@@ -407,6 +409,42 @@ h2 {
   justify-content: space-between;
   gap: 0.5rem;
 }
+
+.cpp-comment { color: #526477; }
+.cpp-directive { color: #854d0e; }
+.cpp-string { color: #166534; }
+.cpp-number { color: #9a3412; }
+.cpp-keyword { color: #6b21a8; }
+.cpp-type { color: #1d4ed8; }
+.cpp-editor-surface {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  isolation: isolate;
+}
+.cpp-editor-preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  margin: 0;
+  padding: 0.75rem 0.85rem 0.75rem 0.35rem;
+  pointer-events: none;
+  color: var(--color-text-strong);
+  font: 0.88rem/1.55 var(--font-mono);
+  tab-size: 2;
+}
+.lc-editor-form .cpp-editor-surface textarea.code-editor {
+  z-index: 1;
+  color: transparent;
+  background: transparent;
+  caret-color: var(--color-text-strong);
+}
+.cpp-editor-surface textarea::selection {
+  color: transparent;
+  background: rgba(13, 148, 136, 0.22);
+}
+.cpp-editor-surface:focus-within { box-shadow: inset 0 0 0 2px var(--color-primary); }
 
 /* Review workspace. */
 .pane h2 {
@@ -980,6 +1018,57 @@ ul.tabs a[aria-current=page] {
 const ENHANCE_SCRIPT = `
 <script>
 (() => {
+  ${tokenizeCpp.toString()}
+  ${cppTokenLines.toString()}
+
+  const paintCpp = (element, tokens) => {
+    const fragment = document.createDocumentFragment();
+    for (const { kind, text } of tokens) {
+      if (kind) {
+        const span = document.createElement('span');
+        span.className = 'cpp-' + kind;
+        span.textContent = text;
+        fragment.append(span);
+      } else {
+        fragment.append(document.createTextNode(text));
+      }
+    }
+    element.replaceChildren(fragment);
+  };
+
+  document.querySelectorAll('.lc-code-readonly table.code').forEach((table) => {
+    const cells = Array.from(table.querySelectorAll('.src'));
+    const lines = cppTokenLines(cells.map((cell) => cell.textContent || '').join('\\n'));
+    cells.forEach((cell, index) => paintCpp(cell, lines[index] || []));
+  });
+
+  const sourceArea = document.querySelector('textarea[name="sourceCode"]');
+  if (sourceArea) {
+    const surface = document.createElement('div');
+    const preview = document.createElement('pre');
+    surface.className = 'cpp-editor-surface';
+    preview.className = 'cpp-editor-preview';
+    preview.setAttribute('aria-hidden', 'true');
+    sourceArea.before(surface);
+    surface.append(preview, sourceArea);
+    sourceArea.wrap = 'off';
+    const syncScroll = () => {
+      preview.scrollTop = sourceArea.scrollTop;
+      preview.scrollLeft = sourceArea.scrollLeft;
+    };
+    let lastValue;
+    const updateHighlight = () => {
+      if (sourceArea.value === lastValue) return;
+      lastValue = sourceArea.value;
+      paintCpp(preview, tokenizeCpp(lastValue + '\\n'));
+      syncScroll();
+    };
+    sourceArea.addEventListener('input', updateHighlight);
+    sourceArea.addEventListener('scroll', syncScroll);
+    sourceArea.addEventListener('keyup', updateHighlight);
+    updateHighlight();
+  }
+
   document.querySelectorAll('[data-fill-token]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const input = document.getElementById('token');

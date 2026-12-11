@@ -24,6 +24,7 @@ import { parseEvidenceLines, selectReviewQueue, validateDecision } from '../doma
 import { totalDeduction } from '../domain/scoring.js';
 import { summarizeLabCost } from '../model/cost.js';
 import { clearCookie, parseCookies, readForm, serializeCookie, SESSION_COOKIE } from './form.js';
+import { cppTokenLines } from './cpp-highlight.js';
 import { escapeHtml, layout, redirect, sendError, sendHtml } from './html.js';
 
 /** @typedef {ReturnType<typeof import('./store.js').createWebStore>} WebStore */
@@ -611,11 +612,18 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     const lines = submission.sourceCode.split('\n').map((line) => line.replace(/\r$/, ''));
     // A final newline ends the last line; it does not start another one.
     if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
-    const code = lines
+    const code = cppTokenLines(lines.join('\n'))
+      .map((tokens) =>
+        tokens
+          .map(({ kind, text }) =>
+            kind ? `<span class="cpp-${kind}">${escapeHtml(text)}</span>` : escapeHtml(text),
+          )
+          .join(''),
+      )
       .map(
         (text, index) =>
           `<tr id="L${index + 1}"${highlighted.has(index + 1) ? ' class="hl"' : ''}>` +
-          `<td class="ln">${index + 1}</td><td class="src">${escapeHtml(text)}</td></tr>`,
+          `<td class="ln">${index + 1}</td><td class="src">${text}</td></tr>`,
       )
       .join('');
 

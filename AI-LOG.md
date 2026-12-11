@@ -1678,3 +1678,9 @@
 
 - Replaced teal surfaces with neutral grays and amber accents in both themes.
   Kept code submission green and kept verdict colors distinct from navigation.
+
+### Align the submission action and lab details
+
+- Switched the student submit action to the shared amber primary button.
+- Moved student lab metadata into the statement panel and kept TA and Admin lab
+  metadata in the workspace header.

@@ -87,13 +87,16 @@ const labDeadlineFormat = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
 });
 
-/** @param {import('../domain/labs.js').Lab} lab */
-function labHeader(lab) {
+/**
+ * @param {import('../domain/labs.js').Lab} lab
+ * @param {'strong' | 'h1'} [titleTag]
+ */
+function renderLabInfo(lab, titleTag = 'strong') {
   const deadline = new Date(lab.deadlineAt);
   const label = Number.isNaN(deadline.getTime())
     ? lab.deadlineAt
     : labDeadlineFormat.format(deadline);
-  return `<strong class="workspace-lab-title" title="${escapeHtml(lab.title)}">${escapeHtml(lab.title)}</strong>
+  return `<${titleTag} class="workspace-lab-title" title="${escapeHtml(lab.title)}">${escapeHtml(lab.title)}</${titleTag}>
     <span class="workspace-lab-meta">Lớp #${lab.classId} · Hạn nộp <time datetime="${escapeHtml(lab.deadlineAt)}">${escapeHtml(label)}</time></span>`;
 }
 
@@ -498,6 +501,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
             </div>
           </div>
           <div class="lc-card-body">
+            <div class="student-lab-info">${renderLabInfo(lab, 'h1')}</div>
             <div class="lc-meta-pills">
               <span class="lc-pill">${lab.tests.length} test</span>
               <span class="lc-pill">${lab.constraints.length} constraint</span>
@@ -558,7 +562,6 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         hideBrandText: true,
         headerNav,
         headerCenter,
-        headerInfo: `<h1 class="workspace-lab-heading">${labHeader(lab)}</h1>`,
       }),
     );
   }
@@ -763,7 +766,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           </button>${pager}
         </div>`,
         enhance: false,
-        headerInfo: labHeader(lab),
+        headerInfo: renderLabInfo(lab),
       }),
       {
         'cache-control': 'no-store',

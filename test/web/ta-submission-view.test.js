@@ -123,6 +123,36 @@ test('TA view: an admin can open any submission', async () => {
   }
 });
 
+test('lab info is inside the student statement and in the header for staff', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, submission } = await seedSubmission(app, SOURCE);
+    const student = await login(srv.base, 'sv1-token');
+    const res = await fetch(`${srv.base}/student/labs/${lab.id}`, { headers: { cookie: student } });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? '';
+    assert.doesNotMatch(header, /workspace-lab-meta/);
+    assert.match(header, /form="student-submit-form" class="btn btn-primary btn-sm"/);
+    assert.match(
+      html,
+      /<main\b[^>]*>[\s\S]*?<div class="student-lab-info"><h1 class="workspace-lab-title"/,
+    );
+
+    for (const token of ['ta1-token', 'admin-token']) {
+      const cookie = await login(srv.base, token);
+      const staffRes = await view(srv.base, cookie, submission.id);
+      assert.equal(staffRes.status, 200);
+      const staffHeader =
+        (await staffRes.text()).match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? '';
+      assert.match(staffHeader, /class="workspace-lab"[\s\S]*?class="workspace-lab-meta"/);
+    }
+  } finally {
+    await srv.close();
+  }
+});
+
 test('TA view: a visitor who is not logged in is sent to the login page', async () => {
   const app = createApp();
   const srv = await start(app);

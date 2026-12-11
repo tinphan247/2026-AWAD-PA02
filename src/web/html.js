@@ -180,11 +180,17 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   min-width: 0;
   line-height: 1.25;
 }
-.workspace-lab-heading { margin: 0; font-size: inherit; line-height: inherit; font-weight: inherit; }
 .workspace-lab-title,
 .workspace-lab-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-lab-title { font-size: 0.95rem; color: var(--color-text); }
 .workspace-lab-meta { margin-top: 0.15rem; font-size: 0.75rem; color: var(--color-text-muted); }
+.student-lab-info .workspace-lab-title {
+  margin: 0;
+  font-size: 1.35rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.student-lab-info .workspace-lab-meta { font-size: 0.85rem; }
 @media (max-width: 700px) {
   .workspace-lab { flex-basis: 100%; order: 1; }
 }

@@ -669,6 +669,24 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
                </table>
              </div>`
       }`;
+    const queueLabel = tab === 'queue' ? 'Hàng đợi duyệt' : 'Danh sách duyệt';
+    const queueItems = eligible
+      .map((entry) => {
+        const current = entry.id === submission.id;
+        const name = store.findUser(entry.studentId)?.name ?? `user ${entry.studentId}`;
+        return `<a class="drawer-item${current ? ' active' : ''}"${current ? ' aria-current="page"' : ''} href="/ta/submissions/${entry.id}?tab=${tab}">
+          <span>#${entry.id} · ${escapeHtml(name)}</span><span class="muted">${escapeHtml(entry.status)}</span>
+        </a>`;
+      })
+      .join('');
+    const queueDrawer = `<aside id="review-drawer" class="drawer-panel" popover="auto" aria-label="${queueLabel}">
+      <div class="drawer-head">
+        <a class="drawer-title" href="/ta/labs/${lab.id}/review?tab=${tab}#s${submission.id}">${queueLabel} <span aria-hidden="true">›</span></a>
+        <button type="button" class="btn-ghost-list" popovertarget="review-drawer" popovertargetaction="hide" aria-label="Đóng ${queueLabel.toLowerCase()}">✕</button>
+      </div>
+      <nav class="drawer-list" aria-label="Bài nộp trong danh sách">${queueItems || '<p class="muted">Danh sách chưa có bài nộp.</p>'}</nav>
+    </aside>`;
+
     const body = `<div class="split">
         <section class="pane verdicts" aria-label="Chi tiết và duyệt bài nộp">
           <div class="lc-card-head"><span class="lc-tab active">Duyệt bài và đề bài</span></div>
@@ -700,7 +718,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
             <div class="lc-card-body"><div class="test-strip">${testStrip}</div></div>
           </section>
         </div>
-      </div>`;
+      </div>${queueDrawer}`;
 
     sendHtml(
       res,
@@ -778,24 +796,6 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           </tbody></table></div>`;
 
     const kpis = `<div class="kpi-grid">
-    const queueLabel = tab === 'queue' ? 'Hàng đợi duyệt' : 'Danh sách duyệt';
-    const queueItems = eligible
-      .map((entry) => {
-        const current = entry.id === submission.id;
-        const name = store.findUser(entry.studentId)?.name ?? `user ${entry.studentId}`;
-        return `<a class="drawer-item${current ? ' active' : ''}"${current ? ' aria-current="page"' : ''} href="/ta/submissions/${entry.id}?tab=${tab}">
-          <span>#${entry.id} · ${escapeHtml(name)}</span><span class="muted">${escapeHtml(entry.status)}</span>
-        </a>`;
-      })
-      .join('');
-    const queueDrawer = `<aside id="review-drawer" class="drawer-panel" popover="auto" aria-label="${queueLabel}">
-      <div class="drawer-head">
-        <a class="drawer-title" href="/ta/labs/${lab.id}/review?tab=${tab}#s${submission.id}">${queueLabel} <span aria-hidden="true">›</span></a>
-        <button type="button" class="btn-ghost-list" popovertarget="review-drawer" popovertargetaction="hide" aria-label="Đóng ${queueLabel.toLowerCase()}">✕</button>
-      </div>
-      <nav class="drawer-list" aria-label="Bài nộp trong danh sách">${queueItems || '<p class="muted">Danh sách chưa có bài nộp.</p>'}</nav>
-    </aside>`;
-
       <div class="kpi-card"><div class="kpi-label">Trạng thái</div><div class="kpi-value"><span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">${submission.status}</span></div></div>
       <div class="kpi-card"><div class="kpi-label">Điểm constraint</div><div class="kpi-value">${lab.publishedAt === null ? 'Chờ công bố' : `${constraintScore} / 10`}</div></div>
       <div class="kpi-card"><div class="kpi-label">Dung lượng code</div><div class="kpi-value">${sourceBytes} byte</div></div>
@@ -819,7 +819,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           <h2>Verdict constraint</h2>
           ${verdicts}
         </div>
-      </div>${queueDrawer}`;
+      </div>`;
 
     sendHtml(res, 200, layout({ title: `Bài nộp #${submission.id}`, user, body }));
   }

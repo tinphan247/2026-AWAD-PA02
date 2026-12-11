@@ -872,6 +872,27 @@ ul.tabs a[aria-current=page] {
 .drawer-panel.open {
   transform: translateX(0);
 }
+.drawer-panel[popover] {
+  inset: 0 auto 0 0;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--color-border);
+  color: var(--color-text-strong);
+  transform: none;
+}
+.drawer-panel[popover]:not(:popover-open) { display: none; }
+.drawer-panel[popover]:popover-open { animation: drawer-enter 200ms ease-out; }
+.drawer-panel[popover]::backdrop {
+  background: rgba(15, 23, 42, 0.35);
+  pointer-events: none;
+}
+@keyframes drawer-enter {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
 .drawer-head {
   display: flex;
   align-items: center;
@@ -906,27 +927,6 @@ ul.tabs a[aria-current=page] {
 .drawer-list {
   flex: 1;
   overflow: auto;
-.drawer-panel[popover] {
-  inset: 0 auto 0 0;
-  height: 100dvh;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-right: 1px solid var(--color-border);
-  color: var(--color-text-strong);
-  transform: none;
-}
-.drawer-panel[popover]:not(:popover-open) { display: none; }
-.drawer-panel[popover]:popover-open { animation: drawer-enter 200ms ease-out; }
-.drawer-panel[popover]::backdrop {
-  background: rgba(15, 23, 42, 0.35);
-  pointer-events: none;
-}
-@keyframes drawer-enter {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
-}
   padding: 0.35rem 0.75rem 1rem;
   display: flex;
   flex-direction: column;
@@ -958,6 +958,7 @@ ul.tabs a[aria-current=page] {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
+  .drawer-panel[popover]:popover-open { animation: none; }
 }
 `;
 
@@ -992,7 +993,6 @@ const ENHANCE_SCRIPT = `
       stats.textContent = 'Ln ' + ln + ', Col ' + col + ' · ' + bytes + ' byte';
     };
     area.addEventListener('input', updateStats);
-  .drawer-panel[popover]:popover-open { animation: none; }
     area.addEventListener('click', updateStats);
     area.addEventListener('keyup', updateStats);
     area.addEventListener('scroll', () => {

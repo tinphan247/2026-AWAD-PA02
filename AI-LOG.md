@@ -1664,3 +1664,10 @@
   placed persistent light and dark preferences in the shared account menu.
 - Staff submission pages authorize only the fixed workspace script by its
   SHA-256 hash. The source stays escaped, and the response remains uncached.
+
+### Refine the workspace header and account menu
+
+- Moved the lab title, class, and deadline into workspace headers. Unlocked the
+  divider range so either pane can collapse with the divider still available.
+- Grouped appearance and sign out into separate account menu rows. The theme
+  submenu offers system, light, and dark modes with the active choice marked.

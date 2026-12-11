@@ -11,10 +11,11 @@ export const workspaceScript = `(() => {
     // Storage may be disabled. Theme selection still works on the current page.
   }
   const updateTheme = () => {
-    const active = theme === 'dark' || theme === 'light' ? theme : systemTheme.matches ? 'dark' : 'light';
+    const preference = theme === 'dark' || theme === 'light' ? theme : 'system';
+    const active = preference === 'system' ? (systemTheme.matches ? 'dark' : 'light') : preference;
     document.documentElement.dataset.theme = active;
     document.querySelectorAll('[data-theme-choice]').forEach((button) => {
-      button.setAttribute('aria-pressed', String(button.dataset.themeChoice === active));
+      button.setAttribute('aria-pressed', String(button.dataset.themeChoice === preference));
     });
   };
   updateTheme();
@@ -91,6 +92,27 @@ export const workspaceScript = `(() => {
   };
 
   document.addEventListener('DOMContentLoaded', () => {
+    const account = document.querySelector('.account-menu');
+    const accountTrigger = account?.querySelector('summary');
+    const themeMenu = account?.querySelector('.account-theme');
+    const themeTrigger = themeMenu?.querySelector('summary');
+    account?.addEventListener('toggle', () => {
+      if (!account.open && themeMenu) themeMenu.open = false;
+    });
+    document.addEventListener('click', (event) => {
+      if (account?.open && !account.contains(event.target)) account.open = false;
+    });
+    account?.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !account.open) return;
+      if (themeMenu?.open) {
+        themeMenu.open = false;
+        themeTrigger?.focus();
+      } else {
+        account.open = false;
+        accountTrigger?.focus();
+      }
+      event.stopPropagation();
+    });
     document.querySelectorAll('[data-theme-choice]').forEach((button) => {
       button.addEventListener('click', () => {
         theme = button.dataset.themeChoice;

@@ -206,32 +206,70 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   position: absolute;
   top: calc(100% + 0.5rem);
   right: 0;
-  width: min(13.5rem, calc(100vw - 2rem));
+  width: min(15rem, calc(100vw - 2rem));
   display: grid;
-  gap: 0.65rem;
-  padding: 0.85rem;
+  gap: 0.2rem;
+  padding: 0.55rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   overflow-wrap: anywhere;
 }
-.account-panel .role-tag { justify-self: start; }
-.account-panel form { margin: 0; }
-.account-panel form button { width: 100%; }
-.account-theme {
-  display: grid;
-  gap: 0.35rem;
-  padding-top: 0.55rem;
-  border-top: 1px solid var(--color-border);
-  font-size: 0.83rem;
-  color: var(--color-text-muted);
+.account-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem;
+  margin-bottom: 0.3rem;
+  border-bottom: 1px solid var(--color-border);
 }
-.account-theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem; }
-.account-theme-options button[aria-pressed="true"] {
-  background: var(--color-primary-light);
-  border-color: var(--color-primary);
+.account-profile .account-avatar { flex-shrink: 0; cursor: default; }
+.account-profile strong { display: block; line-height: 1.35; }
+.account-panel form { margin: 0; }
+.account-theme { position: relative; }
+.account-row,
+.account-panel form .account-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--color-text-strong);
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.account-row::-webkit-details-marker { display: none; }
+.account-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.account-panel .account-row:hover,
+.account-theme[open] > summary { background: var(--color-surface-muted); }
+.account-chevron { margin-left: auto; }
+.account-theme[open] .account-chevron { transform: rotate(90deg); }
+.account-theme-options {
+  position: absolute;
+  inset-inline-end: calc(100% + 0.75rem);
+  inset-block-start: 0;
+  width: 10.75rem;
+  padding: 0.35rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+.account-theme-options [aria-pressed="true"] {
+  background: var(--color-primary-light);
+  color: var(--color-text-strong);
+}
+.account-theme-check { visibility: hidden; }
+[aria-pressed="true"] .account-theme-check { visibility: visible; }
+@media (max-width: 540px) {
+  .account-theme-options { position: static; width: auto; margin: 0.2rem 0; box-shadow: none; }
 }
 .workspace-actions {
   display: flex;
@@ -1331,16 +1369,28 @@ export function layout({
            <details class="account-menu">
              <summary class="account-avatar" aria-label="Tài khoản của ${escapeHtml(user.name)}">${escapeHtml(initials || '?')}</summary>
              <div class="account-panel">
-               <strong>${escapeHtml(user.name)}</strong>
-               <span class="role-tag">${escapeHtml(user.role)}</span>
-               <div class="account-theme" role="group" aria-label="Giao diện">
-                 <span>Giao diện</span>
-                 <div class="account-theme-options">
-                   <button type="button" class="btn-secondary btn-sm" data-theme-choice="light" aria-pressed="false">Sáng</button>
-                   <button type="button" class="btn-secondary btn-sm" data-theme-choice="dark" aria-pressed="false">Tối</button>
-                 </div>
+               <div class="account-profile">
+                 <span class="account-avatar" aria-hidden="true">${escapeHtml(initials || '?')}</span>
+                 <div><strong>${escapeHtml(user.name)}</strong><span class="role-tag">${escapeHtml(user.role)}</span></div>
                </div>
-               <form method="post" action="/logout"><button type="submit" class="btn-secondary btn-sm">Đăng xuất</button></form>
+               <details class="account-theme">
+                 <summary class="account-row">
+                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>
+                   Giao diện
+                   <svg class="account-chevron" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>
+                 </summary>
+                 <div class="account-theme-options" role="group" aria-label="Chế độ giao diện">
+                   <button type="button" class="account-row" data-theme-choice="system" aria-pressed="false"><span class="account-theme-check" aria-hidden="true">✓</span>Theo hệ thống</button>
+                   <button type="button" class="account-row" data-theme-choice="light" aria-pressed="false"><span class="account-theme-check" aria-hidden="true">✓</span>Sáng</button>
+                   <button type="button" class="account-row" data-theme-choice="dark" aria-pressed="false"><span class="account-theme-check" aria-hidden="true">✓</span>Tối</button>
+                 </div>
+               </details>
+               <form method="post" action="/logout">
+                 <button type="submit" class="account-row">
+                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m-1-8h12m-5-5 5 5-5 5"/></svg>
+                   Đăng xuất
+                 </button>
+               </form>
              </div>
            </details>
          </div>`;

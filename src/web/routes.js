@@ -25,7 +25,8 @@ import { totalDeduction } from '../domain/scoring.js';
 import { summarizeLabCost } from '../model/cost.js';
 import { clearCookie, parseCookies, readForm, serializeCookie, SESSION_COOKIE } from './form.js';
 import { cppTokenLines } from './cpp-highlight.js';
-import { escapeHtml, layout, redirect, sendError, sendHtml, workspaceSizeOptions } from './html.js';
+import { escapeHtml, layout, redirect, sendError, sendHtml } from './html.js';
+import { workspaceScriptHash } from './workspace-client.js';
 
 /** @typedef {ReturnType<typeof import('./store.js').createWebStore>} WebStore */
 /** @typedef {import('./store.js').Submission} Submission */
@@ -542,7 +543,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         full: true,
         hideBrandText: true,
         headerNav,
-        headerCenter: `<div class="workspace-actions">${headerCenter}${workspaceSizeOptions()}</div>`,
+        headerCenter,
       }),
     );
   }
@@ -747,12 +748,11 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
             ${queueLabel}
           </button>${pager}
         </div>`,
-        headerCenter: workspaceSizeOptions({ stacked: true }),
+        enhance: false,
       }),
       {
         'cache-control': 'no-store',
-        'content-security-policy':
-          "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        'content-security-policy': `default-src 'none'; script-src 'sha256-${workspaceScriptHash}'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
       },
     );
   }

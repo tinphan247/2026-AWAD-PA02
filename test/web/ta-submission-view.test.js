@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 
 import { createApp } from '../../src/app.js';
@@ -214,7 +215,7 @@ test('TA view: the lines quoted as evidence are highlighted and linked', async (
   }
 });
 
-test('TA view: the response is not cached and carries a content security policy', async () => {
+test('TA view: only the workspace script is authorized by the uncached response CSP', async () => {
   const app = createApp();
   const srv = await start(app);
   try {
@@ -224,7 +225,20 @@ test('TA view: the response is not cached and carries a content security policy'
     assert.equal(res.headers.get('cache-control'), 'no-store');
     const csp = res.headers.get('content-security-policy') ?? '';
     assert.match(csp, /default-src 'none'/);
-    assert.doesNotMatch(csp, /script-src/);
+    const scripts = Array.from(
+      (await res.text()).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g),
+    );
+    assert.equal(scripts.length, 1);
+    const [script] = scripts;
+    assert.ok(script);
+    assert.equal(script[1], ' id="workspace-script"');
+    const hash = createHash('sha256')
+      .update(script[2] ?? '')
+      .digest('base64');
+    assert.equal(
+      csp.split('; ').find((part) => part.startsWith('script-src')),
+      "script-src 'sha256-" + hash + "'",
+    );
   } finally {
     await srv.close();
   }

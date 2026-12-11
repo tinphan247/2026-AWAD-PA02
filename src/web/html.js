@@ -171,6 +171,20 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   color: #FFFFFF;
 }
 
+.workspace-lab {
+  flex: 1 1 13rem;
+  min-width: 0;
+  line-height: 1.25;
+}
+.workspace-lab-heading { margin: 0; font-size: inherit; line-height: inherit; font-weight: inherit; }
+.workspace-lab-title,
+.workspace-lab-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-lab-title { font-size: 0.95rem; color: var(--color-text); }
+.workspace-lab-meta { margin-top: 0.15rem; font-size: 0.75rem; color: var(--color-text-muted); }
+@media (max-width: 700px) {
+  .workspace-lab { flex-basis: 100%; order: 1; }
+}
+
 .account-menu { position: relative; }
 .account-avatar {
   display: grid;
@@ -1266,7 +1280,7 @@ const ENHANCE_SCRIPT = `
 </script>`;
 
 /**
- * @param {{ title: string, user?: SessionUser | null, body: string, wide?: boolean, full?: boolean, hideBrandText?: boolean, headerNav?: string, headerCenter?: string, enhance?: boolean }} input
+ * @param {{ title: string, user?: SessionUser | null, body: string, wide?: boolean, full?: boolean, hideBrandText?: boolean, headerNav?: string, headerCenter?: string, headerInfo?: string, enhance?: boolean }} input
  * @returns {string}
  */
 export function layout({
@@ -1278,6 +1292,7 @@ export function layout({
   hideBrandText = false,
   headerNav = '',
   headerCenter = '',
+  headerInfo = '',
   enhance = true,
 }) {
   const homeHref = user === null ? '/' : user.role === 'student' ? '/student' : '/ta';
@@ -1309,6 +1324,7 @@ export function layout({
              </a>
              ${headerNav}
            </div>
+           ${headerInfo ? `<div class="workspace-lab">${headerInfo}</div>` : ''}
            ${headerCenter ? `<div>${headerCenter}</div>` : ''}
            <details class="account-menu">
              <summary class="account-avatar" aria-label="Tài khoản của ${escapeHtml(user.name)}">${escapeHtml(initials || '?')}</summary>

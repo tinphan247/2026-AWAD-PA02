@@ -81,6 +81,22 @@ function parseLabDeadline(raw) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+const labDeadlineFormat = new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
+
+/** @param {import('../domain/labs.js').Lab} lab */
+function labHeader(lab) {
+  const deadline = new Date(lab.deadlineAt);
+  const label = Number.isNaN(deadline.getTime())
+    ? lab.deadlineAt
+    : labDeadlineFormat.format(deadline);
+  return `<strong class="workspace-lab-title" title="${escapeHtml(lab.title)}">${escapeHtml(lab.title)}</strong>
+    <span class="workspace-lab-meta">Lớp #${lab.classId} · Hạn nộp <time datetime="${escapeHtml(lab.deadlineAt)}">${escapeHtml(label)}</time></span>`;
+}
+
 /**
  * @param {{ store: WebStore, clock?: { now: () => Date } }} deps
  */
@@ -482,9 +498,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
             </div>
           </div>
           <div class="lc-card-body">
-            <h1 style="font-size:1.35rem; margin:0;">${escapeHtml(lab.title)}</h1>
             <div class="lc-meta-pills">
-              <span class="lc-pill">Hạn nộp: ${escapeHtml(lab.deadlineAt)}</span>
               <span class="lc-pill">${lab.tests.length} test</span>
               <span class="lc-pill">${lab.constraints.length} constraint</span>
             </div>
@@ -544,6 +558,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         hideBrandText: true,
         headerNav,
         headerCenter,
+        headerInfo: `<h1 class="workspace-lab-heading">${labHeader(lab)}</h1>`,
       }),
     );
   }
@@ -705,7 +720,6 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           <div class="lc-card-head"><span class="lc-tab active">Duyệt bài và đề bài</span></div>
           <div class="lc-card-body review-body">
             <h1>Bài nộp #${submission.id}</h1>
-            <p class="review-meta">${escapeHtml(lab.title)}${user.role === 'admin' ? ` · Lớp #${lab.classId}` : ''}</p>
             <p class="review-meta"><strong>${escapeHtml(student?.name ?? `user ${submission.studentId}`)}</strong> ·
               <span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">${escapeHtml(submission.status)}</span>
               ${submission.counted ? '' : '<span class="muted">· Bài cũ, không được tính</span>'}</p>
@@ -749,6 +763,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           </button>${pager}
         </div>`,
         enhance: false,
+        headerInfo: labHeader(lab),
       }),
       {
         'cache-control': 'no-store',

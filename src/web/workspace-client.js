@@ -21,6 +21,24 @@ export const workspaceScript = `(() => {
   updateTheme();
   systemTheme.addEventListener('change', updateTheme);
 
+  const headerSize = (header, vertical) => {
+    const card = header.parentElement;
+    const style = getComputedStyle(card);
+    if (vertical) {
+      return header.offsetHeight + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+    }
+    // Measure the visible tab labels at their natural width, independent of the current split.
+    const probe = header.cloneNode(true);
+    probe.removeAttribute('id');
+    probe.querySelectorAll('[id]').forEach((item) => item.removeAttribute('id'));
+    probe.classList.add('workspace-header-measure');
+    probe.inert = true;
+    card.append(probe);
+    const width = probe.offsetWidth + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+    probe.remove();
+    return width;
+  };
+
   const addDivider = (workspace, vertical) => {
     const first = workspace.firstElementChild;
     const second = first?.nextElementSibling;
@@ -33,8 +51,6 @@ export const workspaceScript = `(() => {
     divider.setAttribute('role', 'separator');
     divider.setAttribute('aria-orientation', vertical ? 'horizontal' : 'vertical');
     divider.setAttribute('aria-label', vertical ? 'Chiều cao khung mã nguồn' : 'Chiều rộng khung bên trái');
-    divider.setAttribute('aria-valuemin', '0');
-    divider.setAttribute('aria-valuemax', '100');
     divider.append(bar);
     second.before(divider);
 
@@ -42,24 +58,37 @@ export const workspaceScript = `(() => {
       ? workspace.clientHeight - divider.offsetHeight
       : workspace.clientWidth - divider.offsetWidth);
     const initial = vertical ? 72 : 48;
+    const headers = [first, second].map((pane) => [...pane.querySelectorAll('.lc-card-head')]);
+    let minimum = 0;
+    let maximum = 100;
     let size = initial;
-    const update = () => {
-      const visible = vertical ? divider.offsetHeight > 0 : divider.offsetWidth > 0;
-      const firstCollapsed = visible && size === 0;
-      const secondCollapsed = visible && size === 100;
-      first.inert = firstCollapsed;
-      second.inert = secondCollapsed;
-      first.classList.toggle('workspace-pane-collapsed', firstCollapsed);
-      second.classList.toggle('workspace-pane-collapsed', secondCollapsed);
+    const setSize = (value) => {
+      size = Math.min(maximum, Math.max(minimum, value));
+      workspace.style.setProperty('--first-pane-share', String(size / 100));
+      if (vertical) {
+        first.classList.toggle('workspace-header-only', size === minimum);
+        second.classList.toggle('workspace-header-only', size === maximum);
+      }
       divider.setAttribute('aria-valuenow', String(Math.round(size)));
     };
-    const setSize = (value) => {
-      size = Math.min(100, Math.max(0, value));
-      workspace.style.setProperty('--first-pane-share', String(size / 100));
-      update();
+    const refreshLimits = () => {
+      if (divider.getClientRects().length === 0) return;
+      const [firstHeader, secondHeader] = headers.map((paneHeaders) =>
+        Math.max(0, ...paneHeaders.map((header) => headerSize(header, vertical))));
+      const span = Math.max(range(), firstHeader + secondHeader);
+      minimum = 100 * firstHeader / span;
+      maximum = 100 - 100 * secondHeader / span;
+      divider.setAttribute('aria-valuemin', String(Math.round(minimum)));
+      divider.setAttribute('aria-valuemax', String(Math.round(maximum)));
+      setSize(size);
     };
-    new ResizeObserver(update).observe(divider);
-    update();
+    new ResizeObserver(refreshLimits).observe(workspace);
+    const headerObserver = new MutationObserver(refreshLimits);
+    headers.flat().forEach((header) => {
+      headerObserver.observe(header, { attributes: true, attributeFilter: ['class', 'hidden'], childList: true, characterData: true, subtree: true });
+    });
+    document.fonts?.ready.then(refreshLimits);
+    refreshLimits();
 
     let drag;
     const point = (event) => vertical ? event.clientY : event.clientX;
@@ -84,8 +113,8 @@ export const workspaceScript = `(() => {
     divider.addEventListener('keydown', (event) => {
       if (event.key === (vertical ? 'ArrowUp' : 'ArrowLeft')) setSize(size - 3);
       else if (event.key === (vertical ? 'ArrowDown' : 'ArrowRight')) setSize(size + 3);
-      else if (event.key === 'Home') setSize(0);
-      else if (event.key === 'End') setSize(100);
+      else if (event.key === 'Home') setSize(minimum);
+      else if (event.key === 'End') setSize(maximum);
       else return;
       event.preventDefault();
     });

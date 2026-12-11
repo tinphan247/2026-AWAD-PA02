@@ -423,7 +423,7 @@ h2 {
 .workspace-divider-row { cursor: row-resize; }
 .workspace-divider-row span { width: 2rem; height: 3px; }
 .workspace-dragging { user-select: none; }
-.workspace-pane-collapsed { visibility: hidden; border-width: 0; }
+.workspace-header-only > :not(.lc-card-head) { display: none; }
 @media (max-width: 1023px) {
   .workspace-divider-column { display: none; }
 }
@@ -440,6 +440,7 @@ h2 {
   overflow: hidden;
 }
 .lc-card-head {
+  flex-shrink: 0;
   padding: 0 0.85rem;
   min-height: 2.35rem;
   background: var(--color-surface-muted);
@@ -451,6 +452,15 @@ h2 {
   font-weight: 600;
   font-size: 0.86rem;
   color: var(--color-text);
+}
+.workspace-header-measure {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: max-content;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .lc-subbar {
   padding: 0.3rem 0.85rem;

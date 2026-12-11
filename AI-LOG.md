@@ -1671,3 +1671,5 @@
   divider range so either pane can collapse with the divider still available.
 - Grouped appearance and sign out into separate account menu rows. The theme
   submenu offers system, light, and dark modes with the active choice marked.
+- Replaced full pane collapse with minimum sizes based on the visible tab
+  headers. Pointer and keyboard resizing share the same bounds.

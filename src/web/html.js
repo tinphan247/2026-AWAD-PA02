@@ -572,21 +572,24 @@ body:has(#workspace-height-even:checked) .review-stack > .source {
 .pager {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem;
   margin: 0;
   flex-wrap: wrap;
 }
-.pager a {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.35rem 0.75rem;
+.pager a,
+.pager button {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface-muted);
   color: var(--color-text);
-  font-size: 0.86rem;
-  font-weight: 600;
 }
+.pager button:disabled { opacity: 0.45; cursor: default; }
+.pager-progress { margin-left: 0.25rem; font-size: 0.8rem; color: var(--color-text-muted); }
 .pager a:hover {
   text-decoration: none;
   border-color: var(--color-primary);

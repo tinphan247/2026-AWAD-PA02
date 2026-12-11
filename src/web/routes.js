@@ -586,16 +586,20 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     const previous = position > 0 ? (eligible[position - 1] ?? null) : null;
     const next = position >= 0 ? (eligible[position + 1] ?? null) : null;
     const progressNote =
-      position >= 0 ? `<span>Bài ${position + 1} / ${eligible.length}</span>` : '';
+      position >= 0
+        ? `<span class="pager-progress">Bài ${position + 1} / ${eligible.length}</span>`
+        : '';
+    const chevron = (/** @type {'previous' | 'next'} */ direction) =>
+      `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${direction === 'previous' ? 'M10 4 6 8l4 4' : 'm6 4 4 4-4 4'}"/></svg>`;
     const pager = `<nav class="pager" aria-label="Điều hướng bài nộp">${
       previous === null
-        ? '<span class="muted">← Bài trước</span>'
-        : `<a href="/ta/submissions/${previous.id}?tab=${tab}">← Bài trước (#${previous.id})</a>`
-    } ${progressNote} ${
+        ? `<button type="button" disabled aria-label="Bài trước">${chevron('previous')}</button>`
+        : `<a href="/ta/submissions/${previous.id}?tab=${tab}" aria-label="Bài trước (#${previous.id})" title="Bài trước">${chevron('previous')}</a>`
+    }${
       next === null
-        ? '<span class="muted">Bài sau →</span>'
-        : `<a href="/ta/submissions/${next.id}?tab=${tab}">Bài sau (#${next.id}) →</a>`
-    }</nav>`;
+        ? `<button type="button" disabled aria-label="Bài sau">${chevron('next')}</button>`
+        : `<a href="/ta/submissions/${next.id}?tab=${tab}" aria-label="Bài sau (#${next.id})" title="Bài sau">${chevron('next')}</a>`
+    }${progressNote}</nav>`;
 
     // A TA pass does not clear the model's old evidence (`decideVerdict` only
     // overwrites it on `violation`), so a passed verdict must not relight its
@@ -737,8 +741,13 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         body,
         wide: true,
         hideBrandText: true,
-        headerNav: `<button type="button" class="btn-ghost-list" popovertarget="review-drawer">${queueLabel}</button>`,
-        headerCenter: `<div class="workspace-actions">${pager}${workspaceSizeOptions({ stacked: true })}</div>`,
+        headerNav: `<div class="workspace-actions">
+          <button type="button" class="btn-ghost-list" popovertarget="review-drawer">
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 4h8M6 8h8m-8 4h8M2 4h.1M2 8h.1M2 12h.1"/></svg>
+            ${queueLabel}
+          </button>${pager}
+        </div>`,
+        headerCenter: workspaceSizeOptions({ stacked: true }),
       }),
       {
         'cache-control': 'no-store',

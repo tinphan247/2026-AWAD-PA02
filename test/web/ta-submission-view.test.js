@@ -358,13 +358,21 @@ test('TA view: previous and next go to the neighbouring counted submissions of t
     const ta1 = await login(srv.base, 'ta1-token');
 
     const middle = await (await view(srv.base, ta1, second.id)).text();
-    assert.match(middle, new RegExp(`href="/ta/submissions/${first.id}\\?tab=queue">← Bài trước`));
-    assert.match(middle, new RegExp(`href="/ta/submissions/${third.id}\\?tab=queue">Bài sau`));
+    assert.match(
+      middle,
+      new RegExp(`href="/ta/submissions/${first.id}\\?tab=queue" aria-label="Bài trước`),
+    );
+    assert.match(
+      middle,
+      new RegExp(`href="/ta/submissions/${third.id}\\?tab=queue" aria-label="Bài sau`),
+    );
 
     const start1 = await (await view(srv.base, ta1, first.id)).text();
-    assert.doesNotMatch(start1, /href="[^"]*">← Bài trước/);
+    assert.doesNotMatch(start1, /href="[^"]*" aria-label="Bài trước/);
+    assert.match(start1, /<button type="button" disabled aria-label="Bài trước"/);
     const end = await (await view(srv.base, ta1, third.id)).text();
-    assert.doesNotMatch(end, /href="[^"]*">Bài sau/);
+    assert.doesNotMatch(end, /href="[^"]*" aria-label="Bài sau/);
+    assert.match(end, /<button type="button" disabled aria-label="Bài sau"/);
   } finally {
     await srv.close();
   }
@@ -410,7 +418,10 @@ test('TA view: previous and next skip a replaced submission that is no longer co
     const ta1 = await login(srv.base, 'ta1-token');
     const html = await (await view(srv.base, ta1, other.id)).text();
     assert.doesNotMatch(html, new RegExp(`/ta/submissions/${old.id}[?"]`));
-    assert.match(html, new RegExp(`href="/ta/submissions/${replacement.id}\\?tab=queue">Bài sau`));
+    assert.match(
+      html,
+      new RegExp(`href="/ta/submissions/${replacement.id}\\?tab=queue" aria-label="Bài sau`),
+    );
   } finally {
     await srv.close();
   }

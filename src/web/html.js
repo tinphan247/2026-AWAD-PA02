@@ -55,9 +55,6 @@ const CSS = `
   --color-warning-bg: #FEF3C7;
   --color-neutral: #414146;
   --color-neutral-bg: #EAEAEC;
-  --color-submit: #117448;
-  --color-submit-hover: #0D603B;
-  --color-submit-ink: #FFFFFF;
   --color-code-selection: #D9942B44;
   --color-evidence-line: #FDE68A;
   --color-kind-ban: #0369A1;
@@ -103,9 +100,6 @@ const CSS = `
   --color-warning-bg: #3B2A13;
   --color-neutral: #D0D0D4;
   --color-neutral-bg: #38383C;
-  --color-submit: #4AC589;
-  --color-submit-hover: #62D89E;
-  --color-submit-ink: #102219;
   --color-code-selection: #E5A14A50;
   --color-evidence-line: #563E17;
   --color-kind-ban: #BAE6FD;
@@ -936,11 +930,6 @@ button[type=submit], .btn-primary {
 button[type=submit]:hover, .btn-primary:hover {
   background: var(--color-primary-hover);
 }
-button[type=submit].btn-submit-code {
-  background: var(--color-submit);
-  color: var(--color-submit-ink);
-}
-button[type=submit].btn-submit-code:hover { background: var(--color-submit-hover); }
 .btn-secondary {
   background: var(--color-surface);
   color: var(--color-text);

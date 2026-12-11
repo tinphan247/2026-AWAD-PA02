@@ -270,11 +270,11 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     }
     return `<form class="decision-form" method="post" action="/ta/verdicts/${verdict.id}">
       ${returnTo === null ? '' : `<input type="hidden" name="next" value="${escapeHtml(returnTo)}">`}
-      <select name="decision">
+      <select name="decision" aria-label="Quyết định của người duyệt">
         <option value="pass">pass</option>
         <option value="violation">violation</option>
       </select>
-      <textarea name="evidence" placeholder="12|sort(a);"></textarea>
+      <textarea name="evidence" aria-label="Bằng chứng theo mẫu số dòng và đoạn mã" placeholder="12|sort(a);"></textarea>
       <button type="submit" class="btn-sm">Lưu</button>
     </form>`;
   }
@@ -557,9 +557,10 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
    * @param {import('../domain/labs.js').Lab} lab
    * @param {Submission} submission
    * @param {'queue' | 'all'} tab the review tab the TA came from
+   * @param {'review' | 'statement' | 'tests'} panel the active workspace panel
    * @returns {Promise<void>}
    */
-  async function renderTaSubmission(res, user, lab, submission, tab) {
+  async function renderTaSubmission(res, user, lab, submission, tab, panel) {
     const student = store.findUser(submission.studentId);
     const verdicts = await store.listVerdictsForSubmission(submission.id);
     const returnTo = `/ta/submissions/${submission.id}?tab=${tab}`;
@@ -584,15 +585,17 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     const position = eligible.findIndex((entry) => entry.id === submission.id);
     const previous = position > 0 ? (eligible[position - 1] ?? null) : null;
     const next = position >= 0 ? (eligible[position + 1] ?? null) : null;
-    const pager = `<p class="pager">${
+    const progressNote =
+      position >= 0 ? `<span>Bài ${position + 1} / ${eligible.length}</span>` : '';
+    const pager = `<nav class="pager" aria-label="Điều hướng bài nộp">${
       previous === null
         ? '<span class="muted">← Bài trước</span>'
         : `<a href="/ta/submissions/${previous.id}?tab=${tab}">← Bài trước (#${previous.id})</a>`
-    } · ${
+    } ${progressNote} ${
       next === null
         ? '<span class="muted">Bài sau →</span>'
         : `<a href="/ta/submissions/${next.id}?tab=${tab}">Bài sau (#${next.id}) →</a>`
-    }</p>`;
+    }</nav>`;
 
     // A TA pass does not clear the model's old evidence (`decideVerdict` only
     // overwrites it on `violation`), so a passed verdict must not relight its
@@ -641,7 +644,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           <td>${escapeHtml(constraint.text)}<div class="muted">trừ ${constraint.deduction}</div></td>
           <td>${verdictBadge(verdict)}${source}</td>
           <td>${evidence}</td>
-          <td>${verdict === null ? '—' : decisionCell(verdict, returnTo)}</td>
+          <td>${verdict === null ? '<span class="muted">Chờ kết quả</span>' : decisionCell(verdict, returnTo)}</td>
         </tr>`;
       })
       .join('');
@@ -656,49 +659,77 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
             )
             .join('');
 
-    const progressNote =
-      position >= 0 ? `<span class="muted">Bài ${position + 1} / ${eligible.length}</span>` : '';
+    const panelLinks = [
+      ['review', 'Duyệt bài'],
+      ['statement', 'Đề bài'],
+      ['tests', 'Kết quả test'],
+    ]
+      .map(([key, label]) => {
+        const href = key === 'review' ? returnTo : `${returnTo}&amp;panel=${key}`;
+        const active = key === panel;
+        return `<a class="lc-tab${active ? ' active' : ''}"${active ? ' aria-current="page"' : ''} href="${href}">${label}</a>`;
+      })
+      .join('');
 
-    const body = `<div class="grading-bar">
-        <div>
-          <h1 style="margin-bottom:0.2rem;">Bài nộp #${submission.id}</h1>
-          <p style="margin:0;">Lab: <a href="/ta/labs/${lab.id}/review">${escapeHtml(lab.title)}</a> ·
-            sinh viên: <strong>${escapeHtml(student?.name ?? `user ${submission.studentId}`)}</strong> ·
-            <span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">${escapeHtml(submission.status)}</span>
-            ${submission.counted ? '' : '<span class="muted">(bài cũ, không được tính)</span>'}</p>
-          <p class="muted" style="margin:0.2rem 0 0;">Nộp lúc ${escapeHtml(submission.submittedAt)} ·
-            ${Buffer.byteLength(submission.sourceCode, 'utf8')} byte mã nguồn · ${lines.length} dòng ·
-            dòng tô vàng là evidence</p>
-          <div class="test-strip">
-            <span class="muted">Autograder:</span> ${testStrip}
+    const reviewPanel = `<h2 id="verdicts">Kết quả kiểm tra ràng buộc</h2>
+      ${
+        rows === ''
+          ? '<p class="muted">Lab này không có ràng buộc.</p>'
+          : `<div class="review-table" role="region" aria-label="Kết quả kiểm tra ràng buộc" tabindex="0">
+               <table class="vtable">
+                 <thead><tr><th>Constraint</th><th>Verdict</th><th>Evidence</th><th>TA</th></tr></thead>
+                 <tbody>${rows}</tbody>
+               </table>
+             </div>`
+      }`;
+    const panelBody =
+      panel === 'statement'
+        ? `<h2>${escapeHtml(lab.title)}</h2><div class="statement-body">${escapeHtml(lab.statement)}</div>`
+        : panel === 'tests'
+          ? `<h2>Kết quả chấm tự động</h2><div class="test-strip">${testStrip}</div>`
+          : reviewPanel;
+
+    const body = `<div class="split">
+        <section class="pane verdicts" aria-label="Chi tiết và duyệt bài nộp">
+          <nav class="lc-card-head" aria-label="Nội dung bài nộp"><div class="lc-tabs">${panelLinks}</div></nav>
+          <div class="lc-card-body review-body">
+            <h1>Bài nộp #${submission.id}</h1>
+            <p class="review-meta">${escapeHtml(lab.title)}${user.role === 'admin' ? ` · Lớp #${lab.classId}` : ''}</p>
+            <p class="review-meta"><strong>${escapeHtml(student?.name ?? `user ${submission.studentId}`)}</strong> ·
+              <span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">${escapeHtml(submission.status)}</span>
+              ${submission.counted ? '' : '<span class="muted">· Bài cũ, không được tính</span>'}</p>
+            <p class="review-meta muted">Nộp lúc ${escapeHtml(submission.submittedAt)}</p>
+            ${panelBody}
           </div>
-        </div>
-        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.5rem;">
-          ${progressNote}
-          ${pager}
-          <a class="btn btn-secondary btn-sm" href="/ta/labs/${lab.id}/review?tab=${tab}#s${submission.id}">← Về review</a>
-        </div>
-      </div>
-
-      <div class="split">
-        <section class="pane verdicts" aria-labelledby="verdicts">
-          <h2 id="verdicts">Verdict constraint</h2>
-          <table class="vtable">
-            <thead><tr><th>Constraint</th><th>Verdict</th><th>Evidence</th><th>TA</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
         </section>
         <section class="pane source" aria-labelledby="source-title">
-          <h2 id="source-title"><span>Mã nguồn</span><span class="muted" style="font-family:var(--font-mono); font-size:0.8rem;">${lines.length} dòng · ${Buffer.byteLength(submission.sourceCode, 'utf8')} byte</span></h2>
-          <table class="code"><tbody>${code}</tbody></table>
+          <div class="lc-card-head"><h2 id="source-title" class="lc-tab active">Mã nguồn</h2></div>
+          <div class="lc-subbar"><strong>C++</strong><span>Chỉ đọc</span></div>
+          <div class="lc-card-body review-code" role="region" aria-label="Nội dung mã nguồn" tabindex="0">
+            <table class="code"><tbody>${code}</tbody></table>
+          </div>
+          <div class="lc-card-foot"><span>${highlighted.size > 0 ? 'Dòng tô vàng là bằng chứng' : ''}</span><span>${Buffer.byteLength(submission.sourceCode, 'utf8')} byte · ${lines.length} dòng</span></div>
         </section>
       </div>`;
 
-    sendHtml(res, 200, layout({ title: `Bài nộp #${submission.id}`, user, body, wide: true }), {
-      'cache-control': 'no-store',
-      'content-security-policy':
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-    });
+    sendHtml(
+      res,
+      200,
+      layout({
+        title: `Bài nộp #${submission.id}`,
+        user,
+        body,
+        wide: true,
+        hideBrandText: true,
+        headerNav: `<a class="btn btn-secondary btn-sm" href="/ta/labs/${lab.id}/review?tab=${tab}#s${submission.id}">← ${tab === 'queue' ? 'Hàng đợi duyệt' : 'Danh sách duyệt'}</a>`,
+        headerCenter: pager,
+      }),
+      {
+        'cache-control': 'no-store',
+        'content-security-policy':
+          "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      },
+    );
   }
 
   /**
@@ -968,7 +999,10 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           return true;
         }
         const tab = url.searchParams.get('tab') === 'all' ? 'all' : 'queue';
-        await renderTaSubmission(res, user, lab, submission, tab);
+        const requestedPanel = url.searchParams.get('panel');
+        const panel =
+          requestedPanel === 'statement' || requestedPanel === 'tests' ? requestedPanel : 'review';
+        await renderTaSubmission(res, user, lab, submission, tab, panel);
         return true;
       }
 

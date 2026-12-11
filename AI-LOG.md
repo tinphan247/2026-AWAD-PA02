@@ -1635,3 +1635,12 @@
 - Not verified: daily-cap query against a real PostgreSQL server. The FIT-AI
   service page documents the class-issued key and its USD 2 daily limit; no real
   model call or secret was used.
+
+## 2026-12-11 — Codex: align Admin and TA submission detail with the student workspace
+
+- Reused the student workspace layout and visual styles for staff submission
+  detail. Added views for review, the lab statement, and automated test results.
+- Kept the verdict table and code line links so reviewers can compare evidence
+  with decisions. Admin sees the class in the submission summary.
+- Used regular links for the views to preserve the page's script restriction.
+  Queue navigation, decision forms, and role permissions stay in place.

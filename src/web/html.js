@@ -151,9 +151,7 @@ main {
   margin: 1rem auto;
   padding: 0 1.25rem 2.5rem;
 }
-main.wide {
-  max-width: 96rem;
-}
+main.wide,
 main.lc-main {
   max-width: 100%;
   margin: 0;
@@ -243,26 +241,30 @@ h2 {
   }
 }
 
-/* LeetCode-style 2-card student lab workspace. */
-.lc-shell {
+/* Shared student and review workspace layout. */
+.lc-shell,
+.split {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 @media (min-width: 1024px) {
-  .lc-shell {
+  .lc-shell,
+  .split {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-    height: calc(100vh - 3.65rem);
+    height: calc(100dvh - 3.65rem);
     min-height: 28rem;
   }
 }
-.lc-card {
+.lc-card,
+.pane {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
@@ -391,54 +393,40 @@ h2 {
   gap: 0.5rem;
 }
 
-/* Gradescope-inspired TA submission grading workspace. */
-.split {
-  display: grid;
-  grid-template-columns: minmax(30rem, 1.35fr) minmax(24rem, 1fr);
-  gap: 1rem;
-  height: calc(100vh - 15.5rem);
-  min-height: 26rem;
-}
-.pane {
-  overflow: auto;
-  min-width: 0;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  padding: 0 0.85rem 0.85rem;
-}
-.pane.source {
-  order: 1;
-}
-.pane.verdicts {
-  order: 2;
-}
+/* Review workspace. */
 .pane h2 {
   position: sticky;
   top: 0;
   z-index: 1;
-  margin: 0 -0.85rem 0.65rem;
-  padding: 0.6rem 0.85rem;
-  background: var(--color-surface-muted);
-  border-bottom: 1px solid var(--color-border);
-  font-size: 0.98rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.grading-bar {
   background: var(--color-surface);
-  border: 1px solid var(--color-border-teal);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  padding: 0.9rem 1.1rem;
-  margin-bottom: 1rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
+}
+.source .lc-card-head h2 {
+  margin: 0;
+  background: transparent;
+  cursor: default;
+}
+.review-body h1 { font-size: 1.35rem; }
+.review-meta {
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+.review-body h2 {
+  margin: 1rem 0 0.55rem;
+  padding: 0.55rem 0;
+  font-size: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+.review-body { scroll-padding-top: 3rem; }
+.verdicts .lc-tabs { flex-wrap: wrap; }
+.review-table { overflow: auto; }
+.review-code {
+  padding: 0.75rem 0.85rem;
+  min-height: 14rem;
+}
+.review-table:focus-visible,
+.review-code:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
 }
 .pager {
   display: inline-flex;
@@ -472,10 +460,12 @@ h2 {
 }
 table.vtable {
   font-size: 0.88rem;
+  min-width: 26rem;
 }
 table.vtable th,
 table.vtable td {
   padding: 0.55rem 0.6rem;
+  overflow-wrap: anywhere;
 }
 table.vtable ul {
   margin: 0;
@@ -484,19 +474,13 @@ table.vtable ul {
 table.vtable textarea {
   min-height: 2.75rem;
 }
+table.vtable .decision-form { min-width: 7.5rem; }
 table.vtable select,
 table.vtable button {
   margin-top: 0.25rem;
 }
-@media (max-width: 60rem) {
-  .split {
-    display: block;
-    height: auto;
-  }
-  .pane {
-    max-height: 32rem;
-    margin-bottom: 1rem;
-  }
+@media (max-width: 1023px) {
+  .review-code { max-height: 32rem; }
 }
 table.code {
   width: auto;

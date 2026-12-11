@@ -25,7 +25,7 @@ import { totalDeduction } from '../domain/scoring.js';
 import { summarizeLabCost } from '../model/cost.js';
 import { clearCookie, parseCookies, readForm, serializeCookie, SESSION_COOKIE } from './form.js';
 import { cppTokenLines } from './cpp-highlight.js';
-import { escapeHtml, layout, redirect, sendError, sendHtml } from './html.js';
+import { escapeHtml, layout, redirect, sendError, sendHtml, workspaceSizeOptions } from './html.js';
 
 /** @typedef {ReturnType<typeof import('./store.js').createWebStore>} WebStore */
 /** @typedef {import('./store.js').Submission} Submission */
@@ -542,7 +542,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         full: true,
         hideBrandText: true,
         headerNav,
-        headerCenter,
+        headerCenter: `<div class="workspace-actions">${headerCenter}${workspaceSizeOptions()}</div>`,
       }),
     );
   }
@@ -738,7 +738,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         wide: true,
         hideBrandText: true,
         headerNav: `<button type="button" class="btn-ghost-list" popovertarget="review-drawer">${queueLabel}</button>`,
-        headerCenter: pager,
+        headerCenter: `<div class="workspace-actions">${pager}${workspaceSizeOptions({ stacked: true })}</div>`,
       }),
       {
         'cache-control': 'no-store',

@@ -1644,3 +1644,15 @@
   with decisions. Admin sees the class in the submission summary.
 - Used regular links for the views to preserve the page's script restriction.
   Queue navigation, decision forms, and role permissions stay in place.
+
+## 2026-12-12 — Codex: refine the staff and student workspaces
+
+- Combined the review and problem statement in the staff workspace and placed
+  automated test results below the source pane. The review drawer follows
+  the current queue or all submissions view.
+- Moved account details and logout into a shared avatar disclosure. Used
+  native controls for the staff drawer and pane sizing to keep the strict
+  source page CSP. Added sizing presets for keyboard use.
+- Added a lightweight C++ tokenizer for read only code and the student editor.
+  Server tokens are escaped, browser tokens use text nodes, and staff evidence
+  keeps the original submission line numbers.

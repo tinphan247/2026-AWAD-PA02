@@ -153,6 +153,31 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 .account-panel .role-tag { justify-self: start; }
 .account-panel form { margin: 0; }
+.workspace-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.workspace-size { position: relative; }
+.workspace-size summary {
+  display: flex;
+  width: fit-content;
+  list-style: none;
+  cursor: pointer;
+}
+.workspace-size summary::-webkit-details-marker { display: none; }
+.workspace-size summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.workspace-size .account-panel { font-size: 0.85rem; }
+.workspace-size fieldset { margin: 0; padding: 0.4rem 0.65rem; border: 1px solid var(--color-border); }
+.workspace-size label { display: block; margin: 0.25rem 0; }
+.workspace-size input { width: auto; }
+.workspace-size p { margin: 0; }
+@media (max-width: 1023px) {
+  .workspace-size:not(:has(.workspace-height)) { display: none; }
+  .workspace-width { display: none; }
+  .workspace-size .account-panel { left: 0; right: auto; }
+}
 .role-tag {
   font-size: 0.7rem;
   font-weight: 600;
@@ -268,9 +293,27 @@ h2 {
 @media (min-width: 1024px) {
   .lc-shell,
   .split {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    display: flex;
     height: calc(100dvh - 3.65rem);
     min-height: 28rem;
+  }
+  .lc-shell > .lc-card:first-child,
+  .split > .verdicts {
+    flex: 0 0 auto;
+    width: 48%;
+    min-width: min(23rem, 36%);
+    max-width: 68%;
+    resize: horizontal;
+  }
+  .lc-shell > .lc-card:nth-child(2),
+  .split > .review-stack { flex: 1; }
+  body:has(#workspace-width-even:checked) :is(.lc-shell > .lc-card:first-child, .split > .verdicts) {
+    width: calc(50% - 0.25rem) !important;
+    resize: none;
+  }
+  body:has(#workspace-width-code:checked) :is(.lc-shell > .lc-card:first-child, .split > .verdicts) {
+    width: 36% !important;
+    resize: none;
   }
 }
 .lc-card,
@@ -485,14 +528,35 @@ h2 {
 }
 .review-statement .statement-body { margin-top: 0.5rem; }
 .review-stack {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.5rem;
   min-width: 0;
   min-height: 0;
 }
+.review-stack > .source {
+  flex: 0 0 auto;
+  height: clamp(15rem, 48dvh, 28rem);
+  min-height: 12rem;
+  max-height: 72dvh;
+  resize: vertical;
+}
+.review-stack .review-code { min-height: 0; }
+.review-tests { flex: 1; min-height: 6rem; }
 @media (min-width: 1024px) {
-  .review-stack { grid-template-rows: minmax(0, 3fr) minmax(0, 1fr); }
-  .review-stack .review-code { min-height: 0; }
+  .review-stack > .source {
+    height: 72%;
+    max-height: calc(100% - 6.5rem);
+  }
+}
+body:has(#workspace-height-even:checked) .review-stack > .source {
+  height: 22dvh !important;
+  resize: none;
+}
+@media (min-width: 1024px) {
+  body:has(#workspace-height-even:checked) .review-stack > .source {
+    height: calc(50% - 0.25rem) !important;
+  }
 }
 .review-tests .test-strip { margin-top: 0; }
 .review-table { overflow: auto; }
@@ -1014,6 +1078,34 @@ ul.tabs a[aria-current=page] {
   .drawer-panel[popover]:popover-open { animation: none; }
 }
 `;
+
+/**
+ * @param {{ stacked?: boolean }} [options]
+ * @returns {string}
+ */
+export function workspaceSizeOptions({ stacked = false } = {}) {
+  return `<details class="workspace-size">
+    <summary class="btn btn-secondary btn-sm">Kích thước khung</summary>
+    <div class="account-panel">
+      <p class="muted">Chọn «Kéo tự do» để dùng tay kéo ở góc dưới khung.</p>
+      <fieldset class="workspace-width">
+        <legend>Chiều ngang</legend>
+        <label><input type="radio" name="workspace-width" checked> Kéo tự do</label>
+        <label><input type="radio" name="workspace-width" id="workspace-width-even"> Chia đều</label>
+        <label><input type="radio" name="workspace-width" id="workspace-width-code"> Ưu tiên mã nguồn</label>
+      </fieldset>
+      ${
+        stacked
+          ? `<fieldset class="workspace-height">
+        <legend>Chiều dọc</legend>
+        <label><input type="radio" name="workspace-height" checked> Kéo tự do</label>
+        <label><input type="radio" name="workspace-height" id="workspace-height-even"> Thu gọn mã nguồn</label>
+      </fieldset>`
+          : ''
+      }
+    </div>
+  </details>`;
+}
 
 const ENHANCE_SCRIPT = `
 <script>

@@ -557,10 +557,9 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
    * @param {import('../domain/labs.js').Lab} lab
    * @param {Submission} submission
    * @param {'queue' | 'all'} tab the review tab the TA came from
-   * @param {'review' | 'statement' | 'tests'} panel the active workspace panel
    * @returns {Promise<void>}
    */
-  async function renderTaSubmission(res, user, lab, submission, tab, panel) {
+  async function renderTaSubmission(res, user, lab, submission, tab) {
     const student = store.findUser(submission.studentId);
     const verdicts = await store.listVerdictsForSubmission(submission.id);
     const returnTo = `/ta/submissions/${submission.id}?tab=${tab}`;
@@ -659,18 +658,6 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
             )
             .join('');
 
-    const panelLinks = [
-      ['review', 'Duyệt bài'],
-      ['statement', 'Đề bài'],
-      ['tests', 'Kết quả test'],
-    ]
-      .map(([key, label]) => {
-        const href = key === 'review' ? returnTo : `${returnTo}&amp;panel=${key}`;
-        const active = key === panel;
-        return `<a class="lc-tab${active ? ' active' : ''}"${active ? ' aria-current="page"' : ''} href="${href}">${label}</a>`;
-      })
-      .join('');
-
     const reviewPanel = `<h2 id="verdicts">Kết quả kiểm tra ràng buộc</h2>
       ${
         rows === ''
@@ -682,16 +669,9 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
                </table>
              </div>`
       }`;
-    const panelBody =
-      panel === 'statement'
-        ? `<h2>${escapeHtml(lab.title)}</h2><div class="statement-body">${escapeHtml(lab.statement)}</div>`
-        : panel === 'tests'
-          ? `<h2>Kết quả chấm tự động</h2><div class="test-strip">${testStrip}</div>`
-          : reviewPanel;
-
     const body = `<div class="split">
         <section class="pane verdicts" aria-label="Chi tiết và duyệt bài nộp">
-          <nav class="lc-card-head" aria-label="Nội dung bài nộp"><div class="lc-tabs">${panelLinks}</div></nav>
+          <div class="lc-card-head"><span class="lc-tab active">Duyệt bài và đề bài</span></div>
           <div class="lc-card-body review-body">
             <h1>Bài nộp #${submission.id}</h1>
             <p class="review-meta">${escapeHtml(lab.title)}${user.role === 'admin' ? ` · Lớp #${lab.classId}` : ''}</p>
@@ -699,17 +679,27 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
               <span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">${escapeHtml(submission.status)}</span>
               ${submission.counted ? '' : '<span class="muted">· Bài cũ, không được tính</span>'}</p>
             <p class="review-meta muted">Nộp lúc ${escapeHtml(submission.submittedAt)}</p>
-            ${panelBody}
+            <details class="review-statement">
+              <summary>Đề bài</summary>
+              <div class="statement-body">${escapeHtml(lab.statement)}</div>
+            </details>
+            ${reviewPanel}
           </div>
         </section>
-        <section class="pane source" aria-labelledby="source-title">
-          <div class="lc-card-head"><h2 id="source-title" class="lc-tab active">Mã nguồn</h2></div>
-          <div class="lc-subbar"><strong>C++</strong><span>Chỉ đọc</span></div>
-          <div class="lc-card-body review-code" role="region" aria-label="Nội dung mã nguồn" tabindex="0">
-            <table class="code"><tbody>${code}</tbody></table>
-          </div>
-          <div class="lc-card-foot"><span>${highlighted.size > 0 ? 'Dòng tô vàng là bằng chứng' : ''}</span><span>${Buffer.byteLength(submission.sourceCode, 'utf8')} byte · ${lines.length} dòng</span></div>
-        </section>
+        <div class="review-stack">
+          <section class="pane source" aria-labelledby="source-title">
+            <div class="lc-card-head"><h2 id="source-title" class="lc-tab active">Mã nguồn</h2></div>
+            <div class="lc-subbar"><strong>C++</strong><span>Chỉ đọc</span></div>
+            <div class="lc-card-body review-code" role="region" aria-label="Nội dung mã nguồn" tabindex="0">
+              <table class="code"><tbody>${code}</tbody></table>
+            </div>
+            <div class="lc-card-foot"><span>${highlighted.size > 0 ? 'Dòng tô vàng là bằng chứng' : ''}</span><span>${Buffer.byteLength(submission.sourceCode, 'utf8')} byte · ${lines.length} dòng</span></div>
+          </section>
+          <section class="lc-card review-tests" aria-labelledby="review-tests-title">
+            <div class="lc-card-head"><h2 id="review-tests-title" class="lc-tab active">Kết quả test</h2></div>
+            <div class="lc-card-body"><div class="test-strip">${testStrip}</div></div>
+          </section>
+        </div>
       </div>`;
 
     sendHtml(
@@ -999,10 +989,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           return true;
         }
         const tab = url.searchParams.get('tab') === 'all' ? 'all' : 'queue';
-        const requestedPanel = url.searchParams.get('panel');
-        const panel =
-          requestedPanel === 'statement' || requestedPanel === 'tests' ? requestedPanel : 'review';
-        await renderTaSubmission(res, user, lab, submission, tab, panel);
+        await renderTaSubmission(res, user, lab, submission, tab);
         return true;
       }
 

@@ -400,7 +400,8 @@ h2 {
   z-index: 1;
   background: var(--color-surface);
 }
-.source .lc-card-head h2 {
+.pane .lc-card-head h2,
+.review-tests .lc-card-head h2 {
   margin: 0;
   background: transparent;
   cursor: default;
@@ -417,7 +418,30 @@ h2 {
   border-top: 1px solid var(--color-border);
 }
 .review-body { scroll-padding-top: 3rem; }
-.verdicts .lc-tabs { flex-wrap: wrap; }
+.verdicts .lc-tab { cursor: default; }
+.review-statement {
+  margin-top: 0.8rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+.review-statement summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.review-statement .statement-body { margin-top: 0.5rem; }
+.review-stack {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 0;
+}
+@media (min-width: 1024px) {
+  .review-stack { grid-template-rows: minmax(0, 3fr) minmax(0, 1fr); }
+  .review-stack .review-code { min-height: 0; }
+}
+.review-tests .test-strip { margin-top: 0; }
 .review-table { overflow: auto; }
 .review-code {
   padding: 0.75rem 0.85rem;

@@ -32,21 +32,33 @@ export const workspaceScript = `(() => {
     divider.setAttribute('role', 'separator');
     divider.setAttribute('aria-orientation', vertical ? 'horizontal' : 'vertical');
     divider.setAttribute('aria-label', vertical ? 'Chiều cao khung mã nguồn' : 'Chiều rộng khung bên trái');
-    divider.setAttribute('aria-valuemin', '28');
-    divider.setAttribute('aria-valuemax', vertical ? '72' : '70');
+    divider.setAttribute('aria-valuemin', '0');
+    divider.setAttribute('aria-valuemax', '100');
     divider.append(bar);
     second.before(divider);
 
-    const range = () => vertical ? workspace.clientHeight : workspace.clientWidth;
-    const current = () => 100 * (vertical ? first.offsetHeight : first.offsetWidth) / Math.max(1, range());
-    const announce = () => divider.setAttribute('aria-valuenow', String(Math.round(current())));
-    const setSize = (value) => {
-      const size = Math.min(vertical ? 72 : 70, Math.max(28, value));
-      workspace.style.setProperty('--first-pane-size', size + '%');
-      announce();
+    const range = () => Math.max(1, vertical
+      ? workspace.clientHeight - divider.offsetHeight
+      : workspace.clientWidth - divider.offsetWidth);
+    const initial = vertical ? 72 : 48;
+    let size = initial;
+    const update = () => {
+      const visible = vertical ? divider.offsetHeight > 0 : divider.offsetWidth > 0;
+      const firstCollapsed = visible && size === 0;
+      const secondCollapsed = visible && size === 100;
+      first.inert = firstCollapsed;
+      second.inert = secondCollapsed;
+      first.classList.toggle('workspace-pane-collapsed', firstCollapsed);
+      second.classList.toggle('workspace-pane-collapsed', secondCollapsed);
+      divider.setAttribute('aria-valuenow', String(Math.round(size)));
     };
-    new ResizeObserver(announce).observe(workspace);
-    announce();
+    const setSize = (value) => {
+      size = Math.min(100, Math.max(0, value));
+      workspace.style.setProperty('--first-pane-share', String(size / 100));
+      update();
+    };
+    new ResizeObserver(update).observe(divider);
+    update();
 
     let drag;
     const point = (event) => vertical ? event.clientY : event.clientX;
@@ -54,24 +66,25 @@ export const workspaceScript = `(() => {
       if (!event.isPrimary || event.button !== 0) return;
       divider.focus();
       divider.setPointerCapture(event.pointerId);
-      drag = { id: event.pointerId, point: point(event), size: current() };
+      drag = { id: event.pointerId, point: point(event), size };
       workspace.classList.add('workspace-dragging');
       event.preventDefault();
     });
     divider.addEventListener('pointermove', (event) => {
       if (drag?.id === event.pointerId) {
-        setSize(drag.size + 100 * (point(event) - drag.point) / Math.max(1, range()));
+        setSize(drag.size + 100 * (point(event) - drag.point) / range());
       }
     });
     divider.addEventListener('lostpointercapture', () => {
       drag = undefined;
       workspace.classList.remove('workspace-dragging');
     });
+    divider.addEventListener('dblclick', () => setSize(initial));
     divider.addEventListener('keydown', (event) => {
-      if (event.key === (vertical ? 'ArrowUp' : 'ArrowLeft')) setSize(current() - 3);
-      else if (event.key === (vertical ? 'ArrowDown' : 'ArrowRight')) setSize(current() + 3);
-      else if (event.key === 'Home') setSize(28);
-      else if (event.key === 'End') setSize(vertical ? 72 : 70);
+      if (event.key === (vertical ? 'ArrowUp' : 'ArrowLeft')) setSize(size - 3);
+      else if (event.key === (vertical ? 'ArrowDown' : 'ArrowRight')) setSize(size + 3);
+      else if (event.key === 'Home') setSize(0);
+      else if (event.key === 'End') setSize(100);
       else return;
       event.preventDefault();
     });

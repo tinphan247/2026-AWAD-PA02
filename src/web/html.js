@@ -30,30 +30,35 @@ export function escapeHtml(value) {
 const CSS = `
 :root {
   color-scheme: light;
-  --color-bg: #F0FDFA;
+  --color-bg: #F3F3F4;
   --color-surface: #FFFFFF;
-  --color-surface-muted: #F8FAFC;
-  --color-surface-tint: #CCFBF1;
-  --color-primary: #0F766E;
-  --color-primary-solid: #0F766E;
-  --color-primary-hover: #0D9488;
-  --color-primary-light: #E6FFFA;
-  --color-accent: #D97706;
+  --color-surface-muted: #F7F7F8;
+  --color-surface-tint: #F0F0F1;
+  --color-primary: #965304;
+  --color-primary-solid: #B45309;
+  --color-primary-hover: #93400B;
+  --color-primary-ink: #FFFFFF;
+  --color-primary-light: #FFF2DE;
+  --color-accent: #F2AD4B;
   --color-accent-bg: #FEF3C7;
-  --color-accent-ink: #FFFFFF;
-  --color-text: #134E4A;
-  --color-text-strong: #0F172A;
-  --color-text-muted: #475569;
-  --color-border: #CBD5E1;
-  --color-border-teal: #99F6E4;
+  --color-accent-ink: #302008;
+  --color-text: #262627;
+  --color-text-strong: #202021;
+  --color-text-muted: #59595F;
+  --color-border: #D8D8DC;
+  --color-border-emphasis: #D1D1D6;
   --color-success: #166534;
   --color-success-bg: #DCFCE7;
   --color-danger: #991B1B;
   --color-danger-bg: #FEE2E2;
   --color-warning: #92400E;
   --color-warning-bg: #FEF3C7;
-  --color-neutral: #334155;
-  --color-neutral-bg: #E2E8F0;
+  --color-neutral: #414146;
+  --color-neutral-bg: #EAEAEC;
+  --color-submit: #117448;
+  --color-submit-hover: #0D603B;
+  --color-submit-ink: #FFFFFF;
+  --color-code-selection: #D9942B44;
   --color-evidence-line: #FDE68A;
   --color-kind-ban: #0369A1;
   --color-kind-ban-bg: #E0F2FE;
@@ -68,35 +73,40 @@ const CSS = `
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 4px 14px rgba(19, 78, 74, 0.08);
+  --shadow-sm: 0 1px 2px #0000000D;
+  --shadow-md: 0 4px 14px #00000014;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #0D141D;
-  --color-surface: #141E2B;
-  --color-surface-muted: #1B2838;
-  --color-surface-tint: #173C3C;
-  --color-primary: #5EEAD4;
-  --color-primary-solid: #115E59;
-  --color-primary-hover: #0F766E;
-  --color-primary-light: #203B40;
-  --color-accent: #FBBF24;
+  --color-bg: #181819;
+  --color-surface: #242425;
+  --color-surface-muted: #2D2D2F;
+  --color-surface-tint: #343436;
+  --color-primary: #FFC078;
+  --color-primary-solid: #F0A450;
+  --color-primary-hover: #FFB568;
+  --color-primary-ink: #26180A;
+  --color-primary-light: #473421;
+  --color-accent: #FFBA60;
   --color-accent-bg: #382B12;
   --color-accent-ink: #201506;
-  --color-text: #C1F1EB;
-  --color-text-strong: #E6EDF6;
-  --color-text-muted: #AABACD;
-  --color-border: #47596E;
-  --color-border-teal: #29645F;
+  --color-text: #E8E8EA;
+  --color-text-strong: #F2F2F4;
+  --color-text-muted: #B4B4BA;
+  --color-border: #48484C;
+  --color-border-emphasis: #525257;
   --color-success: #86EFAC;
   --color-success-bg: #1B382D;
   --color-danger: #FCA5A5;
   --color-danger-bg: #48252C;
   --color-warning: #FCD58C;
   --color-warning-bg: #3B2A13;
-  --color-neutral: #C8D5E5;
-  --color-neutral-bg: #27364A;
+  --color-neutral: #D0D0D4;
+  --color-neutral-bg: #38383C;
+  --color-submit: #4AC589;
+  --color-submit-hover: #62D89E;
+  --color-submit-ink: #102219;
+  --color-code-selection: #E5A14A50;
   --color-evidence-line: #563E17;
   --color-kind-ban: #BAE6FD;
   --color-kind-ban-bg: #18384C;
@@ -137,7 +147,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   top: 0;
   z-index: 20;
   background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border-teal);
+  border-bottom: 1px solid var(--color-border-emphasis);
   box-shadow: var(--shadow-sm);
 }
 .topbar-inner {
@@ -168,7 +178,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   height: 1.65rem;
   border-radius: var(--radius-sm);
   background: var(--color-primary-solid);
-  color: #FFFFFF;
+  color: var(--color-primary-ink);
 }
 
 .workspace-lab {
@@ -336,7 +346,7 @@ h2 {
   margin-bottom: 1.25rem;
 }
 .card-teal {
-  border-color: var(--color-border-teal);
+  border-color: var(--color-border-emphasis);
 }
 
 .kpi-grid {
@@ -606,7 +616,7 @@ h2 {
 }
 .cpp-editor-surface textarea::selection {
   color: transparent;
-  background: rgba(13, 148, 136, 0.22);
+  background: var(--color-code-selection);
 }
 .cpp-editor-surface:focus-within { box-shadow: inset 0 0 0 2px var(--color-primary); }
 
@@ -834,7 +844,7 @@ th {
 .notice {
   background: var(--color-primary-light);
   color: var(--color-text);
-  border: 1px solid var(--color-border-teal);
+  border: 1px solid var(--color-border-emphasis);
   border-left: 4px solid var(--color-primary);
 }
 .alert-icon {
@@ -921,11 +931,16 @@ button, .btn {
 button:hover, .btn:hover { text-decoration: none; }
 button[type=submit], .btn-primary {
   background: var(--color-primary-solid);
-  color: #FFFFFF;
+  color: var(--color-primary-ink);
 }
 button[type=submit]:hover, .btn-primary:hover {
   background: var(--color-primary-hover);
 }
+button[type=submit].btn-submit-code {
+  background: var(--color-submit);
+  color: var(--color-submit-ink);
+}
+button[type=submit].btn-submit-code:hover { background: var(--color-submit-hover); }
 .btn-secondary {
   background: var(--color-surface);
   color: var(--color-text);
@@ -980,7 +995,7 @@ ul.tabs a:hover {
 }
 ul.tabs a[aria-current=page] {
   background: var(--color-primary-solid);
-  color: #FFFFFF;
+  color: var(--color-primary-ink);
 }
 
 .evidence-list {

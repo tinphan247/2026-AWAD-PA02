@@ -1673,3 +1673,8 @@
   submenu offers system, light, and dark modes with the active choice marked.
 - Replaced full pane collapse with minimum sizes based on the visible tab
   headers. Pointer and keyboard resizing share the same bounds.
+
+### Refresh the workspace colors
+
+- Replaced teal surfaces with neutral grays and amber accents in both themes.
+  Kept code submission green and kept verdict colors distinct from navigation.

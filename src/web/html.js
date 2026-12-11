@@ -118,24 +118,39 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   color: #FFFFFF;
 }
 
-.nav-user {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-}
-.nav-user form { margin: 0; }
-.user-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: var(--color-surface-muted);
+.account-menu { position: relative; }
+.account-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 50%;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
-  padding: 0.18rem 0.6rem;
-  font-size: 0.82rem;
-  color: var(--color-text-strong);
+  background: var(--color-surface-tint);
+  color: var(--color-text);
+  font-size: 0.83rem;
+  font-weight: 700;
+  cursor: pointer;
 }
+.account-avatar::-webkit-details-marker { display: none; }
+.account-avatar:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.account-menu[open] .account-avatar { border-color: var(--color-primary); }
+.account-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(15rem, calc(100vw - 2rem));
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  overflow-wrap: anywhere;
+}
+.account-panel .role-tag { justify-self: start; }
+.account-panel form { margin: 0; }
 .role-tag {
   font-size: 0.7rem;
   font-weight: 600;
@@ -305,7 +320,11 @@ h2 {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--color-text-muted);
+  background: transparent;
+  border: none;
   border-bottom: 2px solid transparent;
+  border-radius: 0;
+  cursor: pointer;
 }
 .lc-tab.active {
   color: var(--color-text-strong);
@@ -314,6 +333,36 @@ h2 {
 .lc-tab:hover {
   text-decoration: none;
   color: var(--color-text-strong);
+}
+.lc-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0.2rem;
+  padding: 0.05rem 0.25rem;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+.lc-tab-close:hover {
+  background: var(--color-neutral-bg);
+  color: var(--color-text-strong);
+}
+.lc-hidden {
+  display: none !important;
+}
+.lc-sub-row {
+  cursor: pointer;
+}
+.lc-sub-row.selected {
+  background: var(--color-primary-light);
+}
+.lc-code-readonly {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: auto;
+  background: var(--color-surface-muted);
+  margin-top: 0.5rem;
 }
 .lc-meta-pills {
   display: flex;
@@ -1050,6 +1099,75 @@ const ENHANCE_SCRIPT = `
       });
     });
   }
+
+  const leftTabs = document.querySelectorAll('[data-left-tab]');
+  const leftPanes = document.querySelectorAll('[data-left-pane]');
+  const rightTabs = document.querySelectorAll('[data-right-tab]');
+  const rightPanes = document.querySelectorAll('[data-right-pane]');
+  const subDetailTab = document.getElementById('right-tab-submission');
+  const subDetailTitle = document.getElementById('right-tab-submission-label');
+  const subDetailBlocks = document.querySelectorAll('[data-sub-detail]');
+
+  const activateLeft = (name) => {
+    leftTabs.forEach((t) => t.classList.toggle('active', t.getAttribute('data-left-tab') === name));
+    leftPanes.forEach((p) => p.classList.toggle('lc-hidden', p.getAttribute('data-left-pane') !== name));
+  };
+
+  const activateRight = (name) => {
+    rightTabs.forEach((t) => t.classList.toggle('active', t.getAttribute('data-right-tab') === name));
+    rightPanes.forEach((p) => p.classList.toggle('lc-hidden', p.getAttribute('data-right-pane') !== name));
+  };
+
+  const openSubmissionDetail = (subId, label) => {
+    if (!subDetailTab) return;
+    subDetailTab.classList.remove('lc-hidden');
+    if (subDetailTitle) subDetailTitle.textContent = label || ('Bài nộp #' + subId);
+    subDetailBlocks.forEach((b) => {
+      b.classList.toggle('lc-hidden', b.getAttribute('data-sub-detail') !== String(subId));
+    });
+    document.querySelectorAll('.lc-sub-row').forEach((r) => {
+      r.classList.toggle('selected', r.getAttribute('data-sub-id') === String(subId));
+    });
+    activateRight('submission');
+  };
+
+  leftTabs.forEach((t) => {
+    t.addEventListener('click', () => {
+      const target = t.getAttribute('data-left-tab');
+      if (!target) return;
+      activateLeft(target);
+      if (target === 'submissions') {
+        const firstRow = document.querySelector('.lc-sub-row');
+        const subId = firstRow?.getAttribute('data-sub-id');
+        const label = firstRow?.getAttribute('data-sub-label');
+        if (subId) openSubmissionDetail(subId, label);
+      }
+    });
+  });
+
+  rightTabs.forEach((t) => {
+    t.addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('[data-close-sub-tab]')) return;
+      const target = t.getAttribute('data-right-tab');
+      if (target) activateRight(target);
+    });
+  });
+
+  document.querySelectorAll('[data-close-sub-tab]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (subDetailTab) subDetailTab.classList.add('lc-hidden');
+      activateRight('code');
+    });
+  });
+
+  document.querySelectorAll('.lc-sub-row').forEach((row) => {
+    row.addEventListener('click', () => {
+      const subId = row.getAttribute('data-sub-id');
+      const label = row.getAttribute('data-sub-label');
+      if (subId) openSubmissionDetail(subId, label);
+    });
+  });
 })();
 </script>`;
 
@@ -1069,6 +1187,13 @@ export function layout({
 }) {
   const homeHref = user === null ? '/' : user.role === 'student' ? '/student' : '/ta';
   const brandLabel = hideBrandText ? '' : '<span>LeeTKOB</span>';
+  const initials = user?.name
+    .trim()
+    .split(/\s+/)
+    .slice(-2)
+    .map((word) => Array.from(word)[0] ?? '')
+    .join('')
+    .toUpperCase();
   const nav =
     user === null
       ? `<div class="topbar-inner">
@@ -1090,10 +1215,14 @@ export function layout({
              ${headerNav}
            </div>
            ${headerCenter ? `<div>${headerCenter}</div>` : ''}
-           <div class="nav-user">
-             <span class="user-pill">${escapeHtml(user.name)} <span class="role-tag">${escapeHtml(user.role)}</span></span>
-             <form method="post" action="/logout"><button type="submit" class="btn-secondary btn-sm">Đăng xuất</button></form>
-           </div>
+           <details class="account-menu">
+             <summary class="account-avatar" aria-label="Tài khoản của ${escapeHtml(user.name)}">${escapeHtml(initials || '?')}</summary>
+             <div class="account-panel">
+               <strong>${escapeHtml(user.name)}</strong>
+               <span class="role-tag">${escapeHtml(user.role)}</span>
+               <form method="post" action="/logout"><button type="submit" class="btn-secondary btn-sm">Đăng xuất</button></form>
+             </div>
+           </details>
          </div>`;
 
   const mainClass = full ? ' class="lc-main"' : wide ? ' class="wide"' : '';

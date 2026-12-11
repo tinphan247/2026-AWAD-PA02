@@ -29,15 +29,18 @@ export function escapeHtml(value) {
 
 const CSS = `
 :root {
+  color-scheme: light;
   --color-bg: #F0FDFA;
   --color-surface: #FFFFFF;
   --color-surface-muted: #F8FAFC;
   --color-surface-tint: #CCFBF1;
   --color-primary: #0F766E;
+  --color-primary-solid: #0F766E;
   --color-primary-hover: #0D9488;
   --color-primary-light: #E6FFFA;
   --color-accent: #D97706;
   --color-accent-bg: #FEF3C7;
+  --color-accent-ink: #FFFFFF;
   --color-text: #134E4A;
   --color-text-strong: #0F172A;
   --color-text-muted: #475569;
@@ -51,6 +54,15 @@ const CSS = `
   --color-warning-bg: #FEF3C7;
   --color-neutral: #334155;
   --color-neutral-bg: #E2E8F0;
+  --color-evidence-line: #FDE68A;
+  --color-kind-ban: #0369A1;
+  --color-kind-ban-bg: #E0F2FE;
+  --syntax-comment: #526477;
+  --syntax-directive: #854D0E;
+  --syntax-string: #166534;
+  --syntax-number: #9A3412;
+  --syntax-keyword: #6B21A8;
+  --syntax-type: #1D4ED8;
   --font-sans: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --radius-sm: 6px;
@@ -58,6 +70,44 @@ const CSS = `
   --radius-lg: 14px;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
   --shadow-md: 0 4px 14px rgba(19, 78, 74, 0.08);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #0D141D;
+  --color-surface: #141E2B;
+  --color-surface-muted: #1B2838;
+  --color-surface-tint: #173C3C;
+  --color-primary: #5EEAD4;
+  --color-primary-solid: #115E59;
+  --color-primary-hover: #0F766E;
+  --color-primary-light: #203B40;
+  --color-accent: #FBBF24;
+  --color-accent-bg: #382B12;
+  --color-accent-ink: #201506;
+  --color-text: #C1F1EB;
+  --color-text-strong: #E6EDF6;
+  --color-text-muted: #AABACD;
+  --color-border: #47596E;
+  --color-border-teal: #29645F;
+  --color-success: #86EFAC;
+  --color-success-bg: #1B382D;
+  --color-danger: #FCA5A5;
+  --color-danger-bg: #48252C;
+  --color-warning: #FCD58C;
+  --color-warning-bg: #3B2A13;
+  --color-neutral: #C8D5E5;
+  --color-neutral-bg: #27364A;
+  --color-evidence-line: #563E17;
+  --color-kind-ban: #BAE6FD;
+  --color-kind-ban-bg: #18384C;
+  --syntax-comment: #A0AEC0;
+  --syntax-directive: #FCD58C;
+  --syntax-string: #A3E635;
+  --syntax-number: #FDBA74;
+  --syntax-keyword: #E9B0FF;
+  --syntax-type: #93C5FD;
+  --shadow-sm: 0 1px 2px #0006;
+  --shadow-md: 0 6px 22px #0008;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -117,7 +167,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   width: 1.65rem;
   height: 1.65rem;
   border-radius: var(--radius-sm);
-  background: var(--color-primary);
+  background: var(--color-primary-solid);
   color: #FFFFFF;
 }
 
@@ -142,7 +192,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   position: absolute;
   top: calc(100% + 0.5rem);
   right: 0;
-  width: min(15rem, calc(100vw - 2rem));
+  width: min(13.5rem, calc(100vw - 2rem));
   display: grid;
   gap: 0.65rem;
   padding: 0.85rem;
@@ -154,6 +204,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 .account-panel .role-tag { justify-self: start; }
 .account-panel form { margin: 0; }
+.account-panel form button { width: 100%; }
+.account-theme {
+  display: grid;
+  gap: 0.35rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.83rem;
+  color: var(--color-text-muted);
+}
+.account-theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem; }
+.account-theme-options button[aria-pressed="true"] {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
+  color: var(--color-text-strong);
+}
 .workspace-actions {
   display: flex;
   align-items: center;
@@ -445,12 +510,12 @@ h2 {
   gap: 0.5rem;
 }
 
-.cpp-comment { color: #526477; }
-.cpp-directive { color: #854d0e; }
-.cpp-string { color: #166534; }
-.cpp-number { color: #9a3412; }
-.cpp-keyword { color: #6b21a8; }
-.cpp-type { color: #1d4ed8; }
+.cpp-comment { color: var(--syntax-comment); }
+.cpp-directive { color: var(--syntax-directive); }
+.cpp-string { color: var(--syntax-string); }
+.cpp-number { color: var(--syntax-number); }
+.cpp-keyword { color: var(--syntax-keyword); }
+.cpp-type { color: var(--syntax-type); }
 .cpp-editor-surface {
   position: relative;
   display: flex;
@@ -629,7 +694,7 @@ table.code tr.hl {
   background: var(--color-accent-bg);
 }
 table.code tr.hl .ln {
-  background: #FDE68A;
+  background: var(--color-evidence-line);
   color: var(--color-warning);
   font-weight: 700;
 }
@@ -683,8 +748,8 @@ th {
 .violation { background: var(--color-danger-bg); color: var(--color-danger); }
 .unsure { background: var(--color-warning-bg); color: var(--color-warning); }
 .pending { background: var(--color-neutral-bg); color: var(--color-neutral); }
-.kind-ban { background: #E0F2FE; color: #0369A1; }
-.kind-model { background: var(--color-accent-bg); color: #92400E; }
+.kind-ban { background: var(--color-kind-ban-bg); color: var(--color-kind-ban); }
+.kind-model { background: var(--color-accent-bg); color: var(--color-warning); }
 
 .muted { color: var(--color-text-muted); font-size: 0.9rem; }
 
@@ -771,7 +836,7 @@ textarea.code-editor {
 }
 textarea.code-editor:focus {
   outline: none;
-  background: #FFFFFF;
+  background: var(--color-surface);
 }
 
 button, .btn {
@@ -791,7 +856,7 @@ button, .btn {
 }
 button:hover, .btn:hover { text-decoration: none; }
 button[type=submit], .btn-primary {
-  background: var(--color-primary);
+  background: var(--color-primary-solid);
   color: #FFFFFF;
 }
 button[type=submit]:hover, .btn-primary:hover {
@@ -808,9 +873,9 @@ button[type=submit]:hover, .btn-primary:hover {
 }
 .btn-accent {
   background: var(--color-accent);
-  color: #FFFFFF;
+  color: var(--color-accent-ink);
 }
-.btn-accent:hover { background: #B45309; }
+.btn-accent:hover { filter: brightness(0.9); }
 .btn-sm {
   padding: 0.35rem 0.7rem;
   font-size: 0.84rem;
@@ -850,7 +915,7 @@ ul.tabs a:hover {
   background: var(--color-surface-muted);
 }
 ul.tabs a[aria-current=page] {
-  background: var(--color-primary);
+  background: var(--color-primary-solid);
   color: #FFFFFF;
 }
 
@@ -1047,12 +1112,9 @@ ul.tabs a[aria-current=page] {
   background: var(--color-surface-muted);
 }
 .drawer-item.active {
-  background: var(--color-text-strong);
-  color: #FFFFFF;
+  background: var(--color-surface-tint);
+  color: var(--color-text-strong);
   font-weight: 600;
-}
-.drawer-item.active .muted {
-  color: #CBD5E1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1253,6 +1315,13 @@ export function layout({
              <div class="account-panel">
                <strong>${escapeHtml(user.name)}</strong>
                <span class="role-tag">${escapeHtml(user.role)}</span>
+               <div class="account-theme" role="group" aria-label="Giao diện">
+                 <span>Giao diện</span>
+                 <div class="account-theme-options">
+                   <button type="button" class="btn-secondary btn-sm" data-theme-choice="light" aria-pressed="false">Sáng</button>
+                   <button type="button" class="btn-secondary btn-sm" data-theme-choice="dark" aria-pressed="false">Tối</button>
+                 </div>
+               </div>
                <form method="post" action="/logout"><button type="submit" class="btn-secondary btn-sm">Đăng xuất</button></form>
              </div>
            </details>

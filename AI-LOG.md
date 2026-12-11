@@ -1656,3 +1656,11 @@
 - Added a lightweight C++ tokenizer for read only code and the student editor.
   Server tokens are escaped, browser tokens use text nodes, and staff evidence
   keeps the original submission line numbers.
+
+### Refine workspace controls
+
+- Replaced the size menu with draggable dividers and keyboard arrow controls.
+- Added icon controls for the review queue and neighbouring submissions, and
+  placed persistent light and dark preferences in the shared account menu.
+- Staff submission pages authorize only the fixed workspace script by its
+  SHA-256 hash. The source stays escaped, and the response remains uncached.

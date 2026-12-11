@@ -2,6 +2,24 @@ import { createHash } from 'node:crypto';
 
 // This script is constant. It never interpolates a name, a submission, or a URL.
 export const workspaceScript = `(() => {
+  const themeKey = 'leetkob-theme';
+  const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+  let theme;
+  try {
+    theme = localStorage.getItem(themeKey);
+  } catch {
+    // Storage may be disabled. Theme selection still works on the current page.
+  }
+  const updateTheme = () => {
+    const active = theme === 'dark' || theme === 'light' ? theme : systemTheme.matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = active;
+    document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.themeChoice === active));
+    });
+  };
+  updateTheme();
+  systemTheme.addEventListener('change', updateTheme);
+
   const addDivider = (workspace, vertical) => {
     const first = workspace.firstElementChild;
     const second = first?.nextElementSibling;
@@ -60,6 +78,18 @@ export const workspaceScript = `(() => {
   };
 
   document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+      button.addEventListener('click', () => {
+        theme = button.dataset.themeChoice;
+        updateTheme();
+        try {
+          localStorage.setItem(themeKey, theme);
+        } catch {
+          // Leave the current theme applied when storage is unavailable.
+        }
+      });
+    });
+    updateTheme();
     document.querySelectorAll('.lc-shell, .split').forEach((workspace) => addDivider(workspace, false));
     document.querySelectorAll('.review-stack').forEach((workspace) => addDivider(workspace, true));
   });

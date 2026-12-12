@@ -296,6 +296,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         <option value="violation">violation</option>
       </select>
       <textarea name="evidence" aria-label="Bằng chứng theo mẫu số dòng và đoạn mã" placeholder="12|sort(a);"></textarea>
+      <input name="reason" aria-label="Lý do xác nhận" placeholder="Lý do xác nhận vi phạm">
       <button type="submit" class="btn-sm">Lưu</button>
     </form>`;
   }
@@ -1182,7 +1183,21 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           return true;
         }
 
-        await store.decideVerdict(verdictId, decision, evidence);
+        const reason =
+          form.fields.reason?.trim() ||
+          (decision === 'violation'
+            ? 'TA xác nhận vi phạm tại các dòng bằng chứng.'
+            : 'TA xác nhận đạt.');
+        if (
+          !(await store.decideVerdict(verdictId, decision, evidence, {
+            actorId: user.id,
+            decidedAt: clock.now().toISOString(),
+            reason,
+          }))
+        ) {
+          sendError(res, 409, 'Đã công bố điểm. Hãy xử lý trong phần khiếu nại.', { user, backTo });
+          return true;
+        }
         redirect(res, onPage ? `${next}#verdicts` : `/ta/labs/${lab.id}/review`);
         return true;
       }

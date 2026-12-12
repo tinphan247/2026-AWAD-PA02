@@ -467,6 +467,16 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
       return rows[0] ? toVerdict(rows[0]) : null;
     },
 
+    /** @param {number} submissionId */
+    async reviewReasons(submissionId) {
+      const { rows } = await db.query(
+        `SELECT DISTINCT ON (h.verdict_id) h.verdict_id,h.reason FROM review_history h
+        JOIN verdicts v ON v.id=h.verdict_id WHERE v.submission_id=$1 ORDER BY h.verdict_id,h.id DESC`,
+        [submissionId],
+      );
+      return new Map(rows.map((r) => [Number(r.verdict_id), String(r.reason)]));
+    },
+
     /**
      * The TA's decision replaces the model's evidence on a violation; a `pass` keeps
      * the evidence the TA saw while reviewing.
@@ -474,19 +484,35 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      * @param {number} id
      * @param {'pass' | 'violation'} decision
      * @param {Array<{ line: number, text: string }>} evidence
+     * @param {{actorId:number,decidedAt:string,reason:string}} [review]
      * @returns {Promise<Verdict | null>}
      */
-    async decideVerdict(id, decision, evidence) {
-      const { rows } = await db.query(
-        `UPDATE verdicts
+    async decideVerdict(id, decision, evidence, review) {
+      return db.transaction(async (tx) => {
+        const { rows: current } = await tx.query(
+          `SELECT v.ta_decision,l.published_at FROM verdicts v
+        JOIN submissions s ON s.id=v.submission_id JOIN labs l ON l.id=s.lab_id
+        WHERE v.id=$1 FOR UPDATE OF l,v`,
+          [id],
+        );
+        if (!current[0] || current[0].published_at !== null) return null;
+        if (review)
+          await tx.query(
+            `INSERT INTO review_history(verdict_id,actor_id,decided_at,previous_decision,decision,reason)
+        VALUES ($1,$2,$3,$4,$5,$6)`,
+            [id, review.actorId, review.decidedAt, current[0].ta_decision, decision, review.reason],
+          );
+        const { rows } = await tx.query(
+          `UPDATE verdicts
             SET ta_decision = $2,
                 reviewed = true,
                 evidence_json = CASE WHEN $2 = 'violation' THEN $3::jsonb ELSE evidence_json END
           WHERE id = $1
           RETURNING id, submission_id, constraint_id, verdict, evidence_json, decided_by, unsure_reason, ta_decision`,
-        [id, decision, JSON.stringify(evidence)],
-      );
-      return rows[0] ? toVerdict(rows[0]) : null;
+          [id, decision, JSON.stringify(evidence)],
+        );
+        return rows[0] ? toVerdict(rows[0]) : null;
+      });
     },
 
     /**

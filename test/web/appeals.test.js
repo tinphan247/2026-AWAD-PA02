@@ -40,7 +40,11 @@ async function seed(store) {
       verdict: 'violation',
       decidedBy: 'hard_rule',
     });
-    await store.decideVerdict(v.id, 'violation', [{ line: 1, text: 'example' }]);
+    await store.decideVerdict(v.id, 'violation', [{ line: 1, text: 'example' }], {
+      actorId: ta.id,
+      decidedAt: now.toISOString(),
+      reason: 'Confirmed on line 1.',
+    });
   }
   const [a, b] = lab.constraints;
   assert.ok(a && b);
@@ -62,6 +66,10 @@ for (const postgres of [false, true]) {
           sub.id,
         ]);
       await store.publishLab(lab.id, now.toISOString());
+      const [verdict] = await store.listVerdictsForSubmission(sub.id);
+      assert.ok(verdict);
+      assert.equal(await store.decideVerdict(verdict.id, 'pass', []), null);
+      assert.equal((await store.reviewReasons(sub.id)).get(verdict.id), 'Confirmed on line 1.');
       const input = {
         submissionId: sub.id,
         constraintId: a.id,

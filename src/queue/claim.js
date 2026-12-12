@@ -11,7 +11,13 @@
  *   `(submission_id, constraint_id)`, so a worker that lost its lease cannot
  *   write a second set of verdicts.
  *
- * @typedef {{ id: number, submissionId: number, attempts: number }} ClaimedJob
+ * @typedef {{
+ *   id: number,
+ *   submissionId: number,
+ *   attempts: number,
+ *   queuedAt?: string,
+ *   claimedAt?: string,
+ * }} ClaimedJob
  *
  * @typedef {{
  *   constraintId: number,
@@ -90,16 +96,19 @@ export async function claimJob(
      claimed AS (
        UPDATE jobs SET status = 'claimed', claimed_by = $1,
               lease_until = now() + $2::int * interval '1 millisecond',
+              claimed_at = now(),
               attempts = jobs.attempts + 1, updated_at = now()
        FROM next WHERE jobs.id = next.id
-       RETURNING jobs.id, jobs.submission_id, jobs.attempts
+       RETURNING jobs.id, jobs.submission_id, jobs.attempts, jobs.created_at, jobs.claimed_at
      ),
      marked AS (
-       UPDATE submissions SET status = 'judging'
+       UPDATE submissions
+       SET status = 'judging',
+           judging_started_at = coalesce(judging_started_at, now())
        FROM claimed WHERE submissions.id = claimed.submission_id
        RETURNING submissions.id
      )
-     SELECT id, submission_id, attempts FROM claimed`,
+     SELECT id, submission_id, attempts, created_at, claimed_at FROM claimed`,
     [workerId, leaseMs, maxAttempts],
   );
   const row = rows[0];
@@ -108,6 +117,8 @@ export async function claimJob(
     id: Number(row.id),
     submissionId: Number(row.submission_id),
     attempts: Number(row.attempts),
+    queuedAt: new Date(row.created_at).toISOString(),
+    claimedAt: new Date(row.claimed_at).toISOString(),
   };
 }
 
@@ -144,7 +155,7 @@ export async function extendLease(db, job, workerId, leaseMs) {
 export async function completeJob(db, job, workerId, result) {
   return db.transaction(async (tx) => {
     const owned = await tx.query(
-      `UPDATE jobs SET status = 'done', lease_until = NULL, updated_at = now()
+      `UPDATE jobs SET status = 'done', lease_until = NULL, finished_at = now(), updated_at = now()
        WHERE id = $1 AND claimed_by = $2 AND status = 'claimed'
        RETURNING id`,
       [job.id, workerId],
@@ -168,7 +179,11 @@ export async function completeJob(db, job, workerId, result) {
       );
     }
     await tx.query(
-      `UPDATE submissions SET status = 'judged', judge_verdict = $2, test_results_json = $3
+      `UPDATE submissions
+       SET status = 'judged',
+           judge_verdict = $2,
+           test_results_json = $3,
+           judged_at = now()
        WHERE id = $1`,
       [job.submissionId, result.judgeVerdict, JSON.stringify(result.testResults)],
     );

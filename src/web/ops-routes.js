@@ -23,6 +23,9 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+const TRACE_API_ROUTE = /^\/ops\/api\/traces\/(\d+)$/;
+const TRACE_PAGE_ROUTE = /^\/ops\/traces\/(\d+)$/;
+
 /**
  * @param {string | null} raw
  * @returns {number | null}
@@ -86,6 +89,88 @@ export function createOpsRoutes({ store }) {
     const level =
       levelRaw === 'info' || levelRaw === 'warn' || levelRaw === 'error' ? levelRaw : null;
 
+    const traceApiId = parseOptionalInt(TRACE_API_ROUTE.exec(path)?.[1] ?? null);
+    if (traceApiId !== null) {
+      const spans = await store.queryTraceSpans({ submissionId: traceApiId });
+      const resolvedTraceId = spans[0]?.traceId ?? null;
+      sendJson(res, 200, { submissionId: traceApiId, traceId: resolvedTraceId, spans });
+      return true;
+    }
+
+    const tracePageId = parseOptionalInt(TRACE_PAGE_ROUTE.exec(path)?.[1] ?? null);
+    if (tracePageId !== null) {
+      const spans = await store.queryTraceSpans({ submissionId: tracePageId });
+      const resolvedTraceId = spans[0]?.traceId ?? null;
+      const minStart =
+        spans.length > 0 ? Math.min(...spans.map((s) => Date.parse(s.startedAt))) : 0;
+      const maxEnd = spans.length > 0 ? Math.max(...spans.map((s) => Date.parse(s.endedAt))) : 0;
+      const totalSpanMs = Math.max(1, maxEnd - minStart);
+      const traceRows =
+        spans.length === 0
+          ? '<tr><td colspan="6" class="muted">Chưa có trace span nào cho bài nộp này.</td></tr>'
+          : spans
+              .map((span) => {
+                const offsetPct = Math.max(
+                  0,
+                  Math.min(100, ((Date.parse(span.startedAt) - minStart) / totalSpanMs) * 100),
+                );
+                const widthPct = Math.max(
+                  1,
+                  Math.min(100 - offsetPct, (span.durationMs / totalSpanMs) * 100),
+                );
+                const badgeClass =
+                  span.status === 'ok'
+                    ? 'pass'
+                    : span.status === 'skipped'
+                      ? 'pending'
+                      : span.status === 'timeout'
+                        ? 'unsure'
+                        : 'violation';
+                return `<tr>
+                  <td><code>${escapeHtml(span.stage)}</code></td>
+                  <td><span class="badge kind-ban">${escapeHtml(span.service)}</span></td>
+                  <td>#${span.attempt}</td>
+                  <td><span class="badge ${badgeClass}">${escapeHtml(span.status)}</span></td>
+                  <td>
+                    <div style="background:var(--color-neutral-bg); border-radius:4px; height:10px; position:relative; min-width:140px;">
+                      <div style="position:absolute; left:${offsetPct.toFixed(1)}%; width:${widthPct.toFixed(1)}%; top:0; bottom:0; background:var(--color-primary-solid); border-radius:4px;"></div>
+                    </div>
+                    <div class="muted">${span.durationMs} ms</div>
+                  </td>
+                  <td><code>${escapeHtml(JSON.stringify(span.attributes))}</code></td>
+                </tr>`;
+              })
+              .join('');
+
+      const traceBody = `<div class="page-header">
+          <div>
+            <h1>Trace bài nộp #${tracePageId}</h1>
+            <p class="page-meta">Trace ID: <code>${escapeHtml(resolvedTraceId ?? '—')}</code> · Tổng thời gian quan sát: ${spans.length > 0 ? totalSpanMs : 0} ms</p>
+          </div>
+          <div style="display:flex; gap:0.5rem;">
+            <a class="btn btn-secondary" href="/ops/logs?submissionId=${tracePageId}">Xem Logs</a>
+            <a class="btn btn-secondary" href="/ops/logs">← Log vận hành</a>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Stage</th><th>Dịch vụ</th><th>Attempt</th><th>Trạng thái</th><th>Waterfall</th><th>Chi tiết</th></tr>
+            </thead>
+            <tbody>${traceRows}</tbody>
+          </table>
+        </div>`;
+      sendHtml(
+        res,
+        200,
+        layout({ title: `Trace #${tracePageId}`, user, body: traceBody, wide: true }),
+        {
+          'cache-control': 'no-store',
+        },
+      );
+      return true;
+    }
+
     if (path === '/ops/api/logs') {
       const logs = await store.queryOpsLogs({ submissionId, traceId, level, limit: 200 });
       sendJson(res, 200, { logs });
@@ -104,7 +189,7 @@ export function createOpsRoutes({ store }) {
                   <td><span class="badge ${entry.level === 'error' ? 'violation' : entry.level === 'warn' ? 'unsure' : 'pass'}">${escapeHtml(entry.level)}</span></td>
                   <td><span class="badge kind-ban">${escapeHtml(entry.service)}</span></td>
                   <td><code>${escapeHtml(entry.event)}</code></td>
-                  <td>${entry.submissionId === null ? '—' : `<a href="/ops/logs?submissionId=${entry.submissionId}">#${entry.submissionId}</a>`}</td>
+                  <td>${entry.submissionId === null ? '—' : `<a href="/ops/logs?submissionId=${entry.submissionId}">#${entry.submissionId}</a> · <a href="/ops/traces/${entry.submissionId}">Trace</a>`}</td>
                   <td>${entry.traceId === null ? '—' : `<a href="/ops/logs?traceId=${escapeHtml(entry.traceId)}"><code>${escapeHtml(entry.traceId.slice(0, 12))}</code></a>`}</td>
                   <td><code>${escapeHtml(JSON.stringify(entry.fields))}</code></td>
                 </tr>`,

@@ -96,12 +96,15 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
   const modelCalls = [];
   /** @type {Array<import('../obs/logger.js').OpsLogEntry & { id: number }>} */
   const opsLogs = [];
+  /** @type {Array<import('../obs/trace.js').TraceSpan & { id: number }>} */
+  const traceSpans = [];
 
   let nextLabId = 1;
   let nextConstraintId = 1;
   let nextSubmissionId = 1;
   let nextVerdictId = 1;
   let nextOpsLogId = 1;
+  let nextSpanId = 1;
 
   return {
     /**
@@ -414,6 +417,29 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
           (filter.level == null || entry.level === filter.level),
       );
       return matched.slice(-limit);
+    },
+
+    /**
+     * @param {import('../obs/trace.js').TraceSpan} span
+     * @returns {void}
+     */
+    appendTraceSpan(span) {
+      traceSpans.push({ ...span, id: nextSpanId });
+      nextSpanId += 1;
+    },
+
+    /**
+     * @param {{ submissionId?: number | null, traceId?: string | null }} [filter]
+     * @returns {Array<import('../obs/trace.js').TraceSpan & { id: number }>}
+     */
+    queryTraceSpans(filter = {}) {
+      return traceSpans
+        .filter(
+          (span) =>
+            (filter.submissionId == null || span.submissionId === filter.submissionId) &&
+            (filter.traceId == null || span.traceId === filter.traceId),
+        )
+        .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id - b.id);
     },
   };
 }

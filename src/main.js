@@ -1,6 +1,7 @@
 import { migrate } from './repo/migrate.js';
 import { createPostgresDb } from './repo/postgres.js';
 import { createLogger } from './obs/logger.js';
+import { createTraceRecorder } from './obs/trace.js';
 import { startServer } from './server.js';
 import { seedDemoData } from './web/demo-seed.js';
 import { createPostgresWebStore } from './web/postgres-store.js';
@@ -22,7 +23,8 @@ if (databaseUrl !== '') {
 }
 
 const logger = createLogger({ service: 'web', store: webStore ?? null });
-const { url } = await startServer({ port, host, webStore, logger });
+const tracer = createTraceRecorder({ service: 'web', store: webStore ?? null });
+const { url } = await startServer({ port, host, webStore, logger, tracer });
 
 logger.info('web.started', { port, host });
 console.log(`LeeTKOB listening on ${url}`);

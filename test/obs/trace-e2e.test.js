@@ -145,6 +145,13 @@ test('distributed trace spans HTTP submit -> queue.wait -> worker -> sandbox -> 
     apiKey: 'fake-key',
     model: 'gemini-3.1-flash-lite',
     recorder: createCallRecorder({ db }),
+    sandbox: async () => ({
+      verdict: /** @type {const} */ ('AC'),
+      tests: [{ name: '01', verdict: /** @type {const} */ ('AC'), timeMs: 12 }],
+      compile: /** @type {const} */ ('ok'),
+      killedByHost: false,
+      containerName: 'stub',
+    }),
     callModel: async () => ({
       text: JSON.stringify({ verdict: 'pass', evidence: [], reason: 'ok' }),
       requestId: 'req-trace-1',
@@ -257,7 +264,13 @@ test('trace records retry attempts, skipped CE calls, and failed/timeout model_c
     sandbox: async () => {
       callCount += 1;
       if (callCount === 1) throw new Error('sandbox transient failure');
-      return { verdict: /** @type {const} */ ('AC'), tests: [] };
+      return {
+        verdict: /** @type {const} */ ('AC'),
+        tests: [],
+        compile: /** @type {const} */ ('ok'),
+        killedByHost: false,
+        containerName: 'stub',
+      };
     },
     callModel: async () => {
       const err = /** @type {any} */ (new Error('deadline exceeded'));
@@ -269,6 +282,7 @@ test('trace records retry attempts, skipped CE calls, and failed/timeout model_c
   assert.equal(await processNextJob({ db, workerId: 'w1', judge, tracer: workerTracer }), 'retry');
   assert.equal(await processNextJob({ db, workerId: 'w1', judge, tracer: workerTracer }), 'done');
 
+  /** @type {Array<{ attempt: number, stage: string, status: string }>} */
   const spans1 = await webStore.queryTraceSpans({ submissionId: sub1.id });
   assert.ok(
     spans1.some((s) => s.attempt === 1 && s.stage === 'worker.job' && s.status === 'error'),
@@ -302,13 +316,20 @@ test('trace records retry attempts, skipped CE calls, and failed/timeout model_c
     apiKey: 'fake-key',
     model: 'gemini-3.1-flash-lite',
     recorder: createCallRecorder({ db }),
-    sandbox: async () => ({ verdict: /** @type {const} */ ('CE'), tests: [] }),
+    sandbox: async () => ({
+      verdict: /** @type {const} */ ('CE'),
+      tests: [],
+      compile: /** @type {const} */ ('error'),
+      killedByHost: false,
+      containerName: 'stub',
+    }),
   });
   assert.equal(
     await processNextJob({ db, workerId: 'w1', judge: ceJudge, tracer: workerTracer }),
     'done',
   );
 
+  /** @type {Array<{ stage: string, status: string, attributes: Record<string, any> }>} */
   const spans2 = await webStore.queryTraceSpans({ submissionId: sub2.id });
   const skipSpan = spans2.find((s) => s.stage === 'model.call');
   assert.ok(skipSpan);

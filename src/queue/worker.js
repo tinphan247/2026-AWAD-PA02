@@ -6,6 +6,7 @@
  */
 
 import { runWithLogContext } from '../obs/logger.js';
+import { newSpanId } from '../obs/trace.js';
 import {
   DEFAULT_LEASE_MS,
   DEFAULT_MAX_ATTEMPTS,
@@ -27,7 +28,7 @@ import {
  *   studentId?: number | string,
  * }} SubmissionToJudge
  *
- * @typedef {(submission: SubmissionToJudge) => Promise<import('./claim.js').JudgeResult>} Judge
+ * @typedef {(submission: SubmissionToJudge, trace?: { tracer: ReturnType<typeof import('../obs/trace.js').createTraceRecorder> | null, parentSpanId: string | null }) => Promise<import('./claim.js').JudgeResult>} Judge
  *
  * @typedef {{
  *   db: import('../repo/db.js').Db,
@@ -36,6 +37,7 @@ import {
  *   leaseMs?: number,
  *   maxAttempts?: number,
  *   logger?: ReturnType<typeof import('../obs/logger.js').createLogger> | null,
+ *   tracer?: ReturnType<typeof import('../obs/trace.js').createTraceRecorder> | null,
  * }} WorkerOptions
  */
 
@@ -58,6 +60,7 @@ export async function processNextJob({
   leaseMs = DEFAULT_LEASE_MS,
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
   logger = null,
+  tracer = null,
 }) {
   const job = await claimJob(db, workerId, { leaseMs, maxAttempts });
   if (!job) return 'idle';
@@ -73,23 +76,72 @@ export async function processNextJob({
 
   try {
     const submission = await loadSubmission(db, job.submissionId);
+    const traceId = submission.traceId ?? `job-${job.id}`;
     const ctx = {
-      traceId: submission.traceId ?? null,
+      traceId,
       submissionId: job.submissionId,
       labId: submission.labId,
       jobId: job.id,
       attempt: job.attempts,
     };
+
+    if (tracer !== null && job.queuedAt && job.claimedAt) {
+      await tracer.recordSpan({
+        traceId,
+        submissionId: job.submissionId,
+        jobId: job.id,
+        attempt: job.attempts,
+        stage: 'queue.wait',
+        startedAt: job.queuedAt,
+        endedAt: job.claimedAt,
+        status: 'ok',
+        attributes: { workerId },
+      });
+    }
+
     return await runWithLogContext(ctx, async () => {
       logger?.info('job.claimed', { workerId });
-      const result = await judge(submission);
-      clearInterval(heartbeat);
-      const saved = await completeJob(db, job, workerId, result);
-      logger?.info(saved ? 'job.completed' : 'job.lost', {
-        workerId,
-        judgeVerdict: result.judgeVerdict,
-      });
-      return saved ? 'done' : 'lost';
+      const runAttempt = async (/** @type {string | null} */ parentSpanId) => {
+        const result = await judge(submission, { tracer, parentSpanId });
+        clearInterval(heartbeat);
+        const save = () => completeJob(db, job, workerId, result);
+        const saved =
+          tracer !== null
+            ? await tracer.withSpan(
+                {
+                  traceId,
+                  parentSpanId,
+                  submissionId: job.submissionId,
+                  jobId: job.id,
+                  attempt: job.attempts,
+                  stage: 'db.save_verdict',
+                },
+                save,
+              )
+            : await save();
+        logger?.info(saved ? 'job.completed' : 'job.lost', {
+          workerId,
+          judgeVerdict: result.judgeVerdict,
+        });
+        return saved ? 'done' : 'lost';
+      };
+
+      if (tracer === null) return runAttempt(null);
+      return tracer.withSpan(
+        {
+          traceId,
+          submissionId: job.submissionId,
+          jobId: job.id,
+          attempt: job.attempts,
+          stage: 'worker.job',
+          attributes: { workerId },
+        },
+        async (spanCtx) => {
+          const outcome = await runAttempt(spanCtx.spanId);
+          spanCtx.setAttributes({ outcome, spanRef: newSpanId() });
+          return outcome;
+        },
+      );
     });
   } catch (error) {
     clearInterval(heartbeat);

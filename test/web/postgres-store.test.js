@@ -375,6 +375,19 @@ test('a submitted lab is judged by the worker through the postgres store', async
   assert.equal(submit.status, 303);
   const submissionUrl = submit.headers.get('location') ?? '';
   const submissionId = Number(submissionUrl.split('/').pop());
+  const readStatus = async () => {
+    const res = await fetch(base + submissionUrl + '/status', { headers: { cookie } });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  assert.deepEqual(await readStatus(), {
+    id: submissionId,
+    status: 'queued',
+    judgeVerdict: null,
+    tests: [],
+    counted: true,
+    publishedAt: null,
+  });
 
   const judge = createJudge({
     db,
@@ -410,6 +423,14 @@ test('a submitted lab is judged by the worker through the postgres store', async
 
   assert.equal(await processNextJob({ db, workerId: 'w1', judge }), 'done');
   assert.equal((await store.findSubmission(submissionId)).judgeVerdict, 'WA');
+  assert.deepEqual(await readStatus(), {
+    id: submissionId,
+    status: 'judged',
+    judgeVerdict: 'WA',
+    tests: [{ name: '01', verdict: 'WA' }],
+    counted: true,
+    publishedAt: null,
+  });
   assert.equal((await store.listSubmissions({ labId: lab.id }))[0].judgeVerdict, 'WA');
 
   const page = await fetch(`${base}/student/submissions/${submissionId}`, { headers: { cookie } });

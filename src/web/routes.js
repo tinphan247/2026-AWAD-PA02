@@ -26,6 +26,7 @@ import { summarizeLabCost } from '../model/cost.js';
 import { clearCookie, parseCookies, readForm, serializeCookie, SESSION_COOKIE } from './form.js';
 import { escapeHtml, layout, redirect, renderCppLines, sendError, sendHtml } from './html.js';
 import { workspaceScriptHash } from './workspace-client.js';
+import { handleResults } from './results-api.js';
 
 /** @typedef {ReturnType<typeof import('./store.js').createWebStore>} WebStore */
 /** @typedef {import('./store.js').Submission} Submission */
@@ -957,6 +958,8 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     }
 
     const user = await currentUser(req);
+
+    if (await handleResults(req, res, path, user, store)) return true;
 
     if (path === '/ta' || path.startsWith('/ta/')) {
       if (user === null) {

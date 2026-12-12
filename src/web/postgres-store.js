@@ -344,6 +344,28 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
       return rows[0] ? toSubmission(rows[0]) : null;
     },
 
+    /** Read only the fields needed by a poll, without loading source or lab tests.
+     * @param {number} id */
+    async readJudgeStatus(id) {
+      const { rows } = await db.query(
+        `SELECT s.student_id, s.status, s.judge_verdict, s.is_counted, s.test_results_json,
+                l.class_id, l.published_at
+           FROM submissions s JOIN labs l ON l.id = s.lab_id WHERE s.id = $1`,
+        [id],
+      );
+      const row = rows[0];
+      if (!row) return null;
+      return {
+        studentId: Number(row.student_id),
+        classId: Number(row.class_id),
+        status: row.status,
+        judgeVerdict: row.judge_verdict,
+        tests: row.test_results_json ?? [],
+        counted: row.is_counted,
+        publishedAt: row.published_at ? new Date(row.published_at).toISOString() : null,
+      };
+    },
+
     /**
      * Only the last submission of a student in a lab is counted (FAQ-02), and the
      * new one is queued for the worker in the same transaction.

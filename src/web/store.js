@@ -240,6 +240,23 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
       return submissions.find((submission) => submission.id === id) ?? null;
     },
 
+    /** @param {number} id */
+    readJudgeStatus(id) {
+      const sub = this.findSubmission(id);
+      const lab = sub && labs.get(sub.labId);
+      if (!sub || !lab) return null;
+      const { studentId, status, judgeVerdict, tests, counted } = sub;
+      return {
+        studentId,
+        status,
+        judgeVerdict,
+        tests,
+        counted,
+        classId: lab.classId,
+        publishedAt: lab.publishedAt,
+      };
+    },
+
     /**
      * Only the last submission of a student in a lab is counted (FAQ-02).
      *

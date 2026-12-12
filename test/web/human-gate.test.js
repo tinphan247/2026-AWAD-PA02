@@ -150,6 +150,46 @@ test('human gate: datetime-local without timezone is stored as Vietnam time (+07
   }
 });
 
+test('status follows the owner through retry and CE without publishing review information', async (t) => {
+  const app = createApp();
+  const srv = await start(app);
+  t.after(() => srv.close());
+  const ta = await login(srv.base, 'ta1-token');
+  const sv = await login(srv.base, 'sv1-token');
+  const other = await login(srv.base, 'sv2-token');
+  const id = await createLabWithDeadline(srv.base, ta, '2099-12-01T11:00:00Z');
+  const post = await submitSolution(srv.base, sv, id, 'invalid source');
+  const url = srv.base + post.headers.get('location') + '/status';
+  const store = app.testing.webStore;
+  const [sub] = store.listSubmissions({ labId: id });
+  assert.ok(sub);
+  const reads = t.mock.method(store, 'listVerdictsForSubmission');
+  for (const [cookie, status] of /** @type {const} */ ([
+    ['', 401],
+    [ta, 403],
+    [other, 403],
+  ])) {
+    const res = await fetch(url, { headers: { cookie } });
+    assert.equal(res.status, status);
+    assert.equal(res.headers.get('content-type'), 'application/problem+json');
+  }
+  for (const status of /** @type {const} */ (['judging', 'queued', 'judging', 'error', 'judged'])) {
+    sub.status = status;
+    sub.judgeVerdict = status === 'judged' ? 'CE' : null;
+    const res = await fetch(url, { headers: { cookie: sv } });
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await res.json(), {
+      id: sub.id,
+      status,
+      judgeVerdict: sub.judgeVerdict,
+      tests: [],
+      counted: true,
+      publishedAt: null,
+    });
+  }
+  assert.equal(reads.mock.callCount(), 0);
+});
+
 test('human gate: Publish rejects student (403) and other-class TA (403), and allows right-class TA (303)', async () => {
   const clock = controllableClock(new Date('2026-12-01T10:00:00Z'));
   const app = createApp({ clock });

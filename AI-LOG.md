@@ -1684,3 +1684,9 @@
 - Switched the student submit action to the shared amber primary button.
 - Moved student lab metadata into the statement panel and kept TA and Admin lab
   metadata in the workspace header.
+
+### Prepare the interface pull request
+
+- Included the existing student submission history and preview edits in a
+  separate commit. The preview keeps the publication gate for constraint
+  results and keeps submission source escaped in the HTML.

@@ -450,8 +450,9 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
    * @returns {Promise<void>}
    */
   async function renderStudentLab(res, user, lab) {
-    const submissions = await store.listSubmissions({ labId: lab.id, studentId: user.id });
-    const latest = submissions.find((submission) => submission.counted) ?? null;
+    const submissions = (await store.listSubmissions({ labId: lab.id, studentId: user.id }))
+      .slice()
+      .sort((a, b) => b.id - a.id);
 
     const constraintRows = lab.constraints
       .map(
@@ -462,6 +463,107 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         </tr>`,
       )
       .join('');
+
+    const submissionListRows =
+      submissions.length === 0
+        ? '<p class="muted">Chưa có bài nộp nào cho lab này.</p>'
+        : `<table><thead><tr><th>Bài</th><th>Trạng thái</th><th>Ngôn ngữ</th><th>Test</th><th>Dung lượng</th></tr></thead><tbody>
+          ${submissions
+            .map((sub) => {
+              const acCount = sub.tests.filter((t) => t.verdict === 'AC').length;
+              const testSummary =
+                sub.tests.length === 0 ? '—' : `${acCount}/${sub.tests.length} AC`;
+              const bytes = Buffer.byteLength(sub.sourceCode, 'utf8');
+              const label = `#${sub.id} · ${sub.status}`;
+              return `<tr class="lc-sub-row" data-sub-id="${sub.id}" data-sub-label="${escapeHtml(label)}">
+                <td><strong>#${sub.id}</strong>${sub.counted ? '' : ' <span class="muted">(cũ)</span>'}<div class="muted" style="font-size:0.78rem;">${escapeHtml(sub.submittedAt)}</div></td>
+                <td><span class="badge ${sub.status === 'judged' ? 'pass' : 'pending'}">${escapeHtml(sub.status)}</span></td>
+                <td><span class="badge kind-ban">C++</span></td>
+                <td>${escapeHtml(testSummary)}</td>
+                <td>${bytes} B</td>
+              </tr>`;
+            })
+            .join('')}
+          </tbody></table>`;
+
+    /** @type {string[]} */
+    const detailBlocks = [];
+    for (const sub of submissions) {
+      const subBytes = Buffer.byteLength(sub.sourceCode, 'utf8');
+      const acCount = sub.tests.filter((t) => t.verdict === 'AC').length;
+      const testStrip =
+        sub.tests.length === 0
+          ? '<span class="muted">Chưa có kết quả test.</span>'
+          : sub.tests
+              .map(
+                (t) =>
+                  `<span class="badge ${t.verdict === 'AC' ? 'pass' : 'violation'}">${escapeHtml(t.name)}: ${t.verdict}</span>`,
+              )
+              .join('');
+
+      let constraintHtml;
+      let scoreText = 'Chờ công bố';
+      if (lab.publishedAt === null) {
+        constraintHtml = `<div class="notice" style="margin-top:0.75rem;">
+            <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <div>Verdict constraint chưa được công bố. Trợ giảng xem lại trước (FAQ-08).</div>
+          </div>`;
+      } else {
+        const subVerdicts = await store.listVerdictsForSubmission(sub.id);
+        const totalDeducted = totalDeduction(subVerdicts, lab.constraints);
+        const constraintScore = Math.max(0, 10 - totalDeducted);
+        scoreText = `${constraintScore} / 10`;
+        constraintHtml = `<table style="margin-top:0.5rem;"><thead><tr><th>Constraint</th><th>Kết quả</th><th>Evidence</th><th>Trừ</th></tr></thead><tbody>
+          ${subVerdicts
+            .map((verdict) => {
+              const constraint = lab.constraints.find((entry) => entry.id === verdict.constraintId);
+              const isViolation = verdict.taDecision === 'violation';
+              const decisionLabel = isViolation ? 'violation' : 'pass';
+              const deducted = isViolation ? (constraint?.deduction ?? 0) : 0;
+              const evHtml = isViolation ? evidenceList(verdict) : '<span class="muted">—</span>';
+              return `<tr><td>${escapeHtml(constraint?.text ?? '')}</td>
+                <td><span class="badge ${decisionLabel}">${decisionLabel}</span></td>
+                <td>${evHtml}</td>
+                <td><strong>${deducted}</strong></td></tr>`;
+            })
+            .join('')}
+          </tbody></table>`;
+      }
+
+      const codeLines = sub.sourceCode.split('\n').map((line) => line.replace(/\r$/, ''));
+      if (codeLines.length > 1 && codeLines[codeLines.length - 1] === '') codeLines.pop();
+      const codeRows = codeLines
+        .map(
+          (text, idx) =>
+            `<tr><td class="ln">${idx + 1}</td><td class="src">${escapeHtml(text)}</td></tr>`,
+        )
+        .join('');
+
+      detailBlocks.push(`<div class="lc-hidden" data-sub-detail="${sub.id}">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+          <div>
+            <span class="badge ${sub.status === 'judged' ? 'pass' : 'pending'}" style="font-size:0.9rem;">${escapeHtml(sub.status)}</span>
+            <span class="muted" style="margin-left:0.4rem;">${sub.tests.length === 0 ? '' : `${acCount}/${sub.tests.length} test đạt`}</span>
+          </div>
+          <a class="btn btn-secondary btn-sm" href="/student/submissions/${sub.id}">Mở trang riêng ↗</a>
+        </div>
+        <p class="muted" style="margin:0.45rem 0 0.85rem;">Bài nộp #${sub.id} · nộp lúc ${escapeHtml(sub.submittedAt)} · ${subBytes} byte</p>
+
+        <div class="kpi-grid" style="margin-bottom:0.85rem;">
+          <div class="kpi-card"><div class="kpi-label">Điểm constraint</div><div class="kpi-value">${scoreText}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Dung lượng</div><div class="kpi-value">${subBytes} byte</div></div>
+        </div>
+
+        <h3 style="font-size:0.92rem; margin:0 0 0.4rem; color:var(--color-text);">Kết quả test</h3>
+        <div class="test-strip" style="margin-bottom:0.9rem;">${testStrip}</div>
+
+        <h3 style="font-size:0.92rem; margin:0 0 0.3rem; color:var(--color-text);">Verdict constraint</h3>
+        ${constraintHtml}
+
+        <h3 style="font-size:0.92rem; margin:1rem 0 0.3rem; color:var(--color-text);">Code | C++</h3>
+        <div class="lc-code-readonly"><table class="code"><tbody>${codeRows}</tbody></table></div>
+      </div>`);
+    }
 
     const classLabs = (await store.listLabs(user.classId)).slice().sort((a, b) => a.id - b.id);
     const drawerItems = classLabs
@@ -487,20 +589,15 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         <nav class="drawer-list">${drawerItems}</nav>
       </aside>`;
 
-    const submissionTab =
-      latest === null
-        ? ''
-        : `<a class="lc-tab" href="/student/submissions/${latest.id}">Bài nộp #${latest.id} <span class="badge ${latest.status === 'judged' ? 'pass' : 'pending'}">${latest.status}</span></a>`;
-
     const body = `${drawerHtml}<div class="lc-shell">
-        <section class="lc-card" aria-label="Đề bài và constraint">
+        <section class="lc-card" aria-label="Đề bài và bài nộp">
           <div class="lc-card-head">
             <div class="lc-tabs">
-              <span class="lc-tab active">Đề bài</span>
-              ${submissionTab}
+              <button type="button" class="lc-tab active" data-left-tab="description">Đề bài</button>
+              <button type="button" class="lc-tab" data-left-tab="submissions">Bài nộp</button>
             </div>
           </div>
-          <div class="lc-card-body">
+          <div class="lc-card-body" data-left-pane="description">
             <div class="student-lab-info">${renderLabInfo(lab, 'h1')}</div>
             <div class="lc-meta-pills">
               <span class="lc-pill">${lab.tests.length} test</span>
@@ -519,16 +616,25 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
               <div>Bài nộp được soát bằng <strong>luật cứng</strong> và <strong>model ngôn ngữ</strong>. Model chỉ nhận đề bài, constraint và code <em>đã bỏ comment, tên và MSSV</em> (FAQ-06). Model không quyết định điểm; trợ giảng xem lại verdict trước khi công bố (FAQ-08).</div>
             </div>
           </div>
+          <div class="lc-card-body lc-hidden" data-left-pane="submissions">
+            ${submissionListRows}
+          </div>
         </section>
 
         <section class="lc-card" aria-label="Trình soạn thảo mã nguồn">
-          <form id="student-submit-form" class="lc-editor-form" method="post" action="/student/labs/${lab.id}/submit">
-            <div class="lc-card-head">
-              <label for="sourceCode" style="margin:0; display:inline-flex; align-items:center; gap:0.4rem;">
+          <div class="lc-card-head">
+            <div class="lc-tabs">
+              <button type="button" class="lc-tab active" data-right-tab="code">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2.2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
                 <span>Code</span>
-              </label>
+              </button>
+              <button type="button" id="right-tab-submission" class="lc-tab lc-hidden" data-right-tab="submission">
+                <span id="right-tab-submission-label">Bài nộp</span>
+                <span class="lc-tab-close" data-close-sub-tab aria-label="Đóng tab">✕</span>
+              </button>
             </div>
+          </div>
+          <form id="student-submit-form" class="lc-editor-form" data-right-pane="code" method="post" action="/student/labs/${lab.id}/submit">
             <div class="lc-subbar">
               <span><strong>C++</strong></span>
               <span class="muted">Tự động lưu nháp khi gõ</span>
@@ -542,6 +648,9 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
               <span class="editor-stats" style="font-family:var(--font-mono);">Ln 1, Col 1 · 0 byte</span>
             </div>
           </form>
+          <div class="lc-card-body lc-hidden" data-right-pane="submission">
+            ${detailBlocks.join('')}
+          </div>
         </section>
       </div>`;
 

@@ -81,7 +81,21 @@ export function createHttpMetricsCollector({
     try {
       await store.recordHttpMetrics(batch);
     } catch {
-      // Best-effort metrics persistence; never crash HTTP handling on DB hiccup.
+      // Restore unsent buckets (bounded) so transient DB errors do not drop metrics.
+      for (const b of batch) {
+        if (buffer.size >= 2000) break;
+        const key = `${b.bucketTs}|${b.routeGroup}|${b.method}`;
+        const cur = buffer.get(key);
+        if (cur) {
+          cur.reqCount += b.reqCount;
+          cur.err4xxCount += b.err4xxCount;
+          cur.err5xxCount += b.err5xxCount;
+          cur.latencySumMs += b.latencySumMs;
+          cur.latencyMaxMs = Math.max(cur.latencyMaxMs, b.latencyMaxMs);
+        } else {
+          buffer.set(key, b);
+        }
+      }
     }
   }
 

@@ -95,6 +95,17 @@ await upsertHeartbeat(db, {
   meta: { concurrency, provider, model },
 }).catch(() => {});
 
+// Evaluate SLO periodically while jobs were recently active (16m window), so
+// stalled submissions still fire alerts even if no new job finishes, while
+// allowing Neon to scale to zero when truly idle.
+let lastActivityAtMs = Date.now();
+const sloTimer = setInterval(() => {
+  if (Date.now() - lastActivityAtMs <= 16 * 60_000) {
+    void evaluateJudgeSlo(db, { logger }).catch(() => {});
+  }
+}, 30_000);
+sloTimer.unref();
+
 runWorker({
   db,
   judge,
@@ -106,6 +117,7 @@ runWorker({
   maxIdleDelayMs: Number(process.env.WORKER_MAX_IDLE_MS ?? 30_000),
   signal: controller.signal,
   onJobProcessed: async () => {
+    lastActivityAtMs = Date.now();
     await upsertHeartbeat(db, {
       instanceId: workerId,
       service: 'worker',
@@ -117,6 +129,7 @@ runWorker({
     await evaluateJudgeSlo(db, { logger });
   },
 })
+  .finally(() => clearInterval(sloTimer))
   .then(() => logger.flush())
   .then(() => db.close())
   .catch((error) => {

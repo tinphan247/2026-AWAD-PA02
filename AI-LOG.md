@@ -2024,3 +2024,13 @@
   - [test/queue/worker-concurrency.test.js](test/queue/worker-concurrency.test.js) initially called `insertSubmission` without `enqueueJob`, leaving 0 queued jobs so `runWorker` never aborted; added `enqueueJob` per submission.
   - [test/unit/smoke.test.js](test/unit/smoke.test.js) and [test/web/flow.test.js](test/web/flow.test.js) assert exact `{ status: 'ok' }` on `/health` and `/healthz`, so `buildSha` was exposed via `service_heartbeats` and `/ops/api/slo` instead of altering `/health`/`/healthz`.
 - Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (453 passed, 0 failed, 12 Docker tests skipped).
+
+### Fix independent QA review findings (P1/P2) on PR #63
+
+- Caught by independent review: `GET /ops/api/slo` and `GET /ops/dashboard` called `evaluateJudgeSlo()` directly, which mutated `slo_alerts`, wrote logs, and could fire `ALERT_WEBHOOK_URL` on a read-only `observer` `GET` (and caused a second alert in `test/obs/slo-alert.test.js:187` when wall-clock time differed from test timestamps).
+- Fixed:
+  - Split pure read-only `computeJudgeSlo()` from mutating `evaluateJudgeSlo()` in [src/obs/slo.js](src/obs/slo.js); `querySloStatus()` in [src/web/postgres-store.js](src/web/postgres-store.js) now calls `computeJudgeSlo()` only.
+  - Added partial unique index `slo_alerts_one_open_idx` (`WHERE state = 'firing'`) in [db/migrations/007_slo_and_heartbeats.sql](db/migrations/007_slo_and_heartbeats.sql) and `ON CONFLICT ... DO NOTHING RETURNING id` in `evaluateJudgeSlo()` for atomic deduplication across concurrent workers, verified with `Promise.all` in [test/obs/slo-alert.test.js](test/obs/slo-alert.test.js).
+  - Raised scoped log/trace query limits to `2000` in [src/web/postgres-store.js](src/web/postgres-store.js).
+  - Added bounded buffer restoration on DB flush failure in [src/obs/http-metrics.js](src/obs/http-metrics.js), `redactString` on `releaseJob` error messages in [src/queue/worker.js](src/queue/worker.js), and a 30s active-window SLO timer (`16m` after last job activity, still zero queries when idle) in [worker/index.js](worker/index.js).
+- Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (453 passed, 0 failed, 12 Docker tests skipped).

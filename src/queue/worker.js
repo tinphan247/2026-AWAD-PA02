@@ -6,6 +6,7 @@
  */
 
 import { runWithLogContext } from '../obs/logger.js';
+import { redactString } from '../obs/redact.js';
 import { newSpanId } from '../obs/trace.js';
 import {
   DEFAULT_LEASE_MS,
@@ -145,7 +146,7 @@ export async function processNextJob({
     });
   } catch (error) {
     clearInterval(heartbeat);
-    const message = error instanceof Error ? error.message : String(error);
+    const message = redactString(error instanceof Error ? error.message : String(error));
     const status = await releaseJob(db, job, workerId, message, { maxAttempts });
     logger?.warn(status === 'failed' ? 'job.failed' : 'job.retry_scheduled', {
       submissionId: job.submissionId,

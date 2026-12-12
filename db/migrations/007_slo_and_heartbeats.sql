@@ -20,6 +20,7 @@ CREATE TABLE slo_alerts (
   note                  text
 );
 CREATE INDEX slo_alerts_fired_idx ON slo_alerts (fired_at DESC);
+CREATE UNIQUE INDEX slo_alerts_one_open_idx ON slo_alerts (slo_name) WHERE state = 'firing';
 
 CREATE TABLE service_heartbeats (
   instance_id text PRIMARY KEY,

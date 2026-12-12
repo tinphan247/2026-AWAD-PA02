@@ -7,28 +7,20 @@
 export const SLO_NAME = 'judge_e2e_60s_95pct_15m';
 
 /**
+ * Pure read-only SLO computation (no DB writes, logs, or webhooks).
+ * Safe for read-only GET /ops/dashboard and GET /ops/api/slo endpoints.
+ *
  * @param {import('../repo/db.js').Queryable} db
  * @param {{
  *   now?: () => Date,
  *   windowMinutes?: number,
  *   targetSeconds?: number,
  *   threshold?: number,
- *   logger?: ReturnType<typeof import('./logger.js').createLogger> | null,
- *   webhookUrl?: string | null,
- *   note?: string | null,
  * }} [options]
  */
-export async function evaluateJudgeSlo(
+export async function computeJudgeSlo(
   db,
-  {
-    now = () => new Date(),
-    windowMinutes = 15,
-    targetSeconds = 60,
-    threshold = 0.95,
-    logger = null,
-    webhookUrl = process.env.ALERT_WEBHOOK_URL || null,
-    note = null,
-  } = {},
+  { now = () => new Date(), windowMinutes = 15, targetSeconds = 60, threshold = 0.95 } = {},
 ) {
   const current = now();
   const currentIso = current.toISOString();
@@ -48,14 +40,16 @@ export async function evaluateJudgeSlo(
   if (eligibleCount === 0) {
     return {
       sloName: SLO_NAME,
-      status: /** @type {const} */ ('insufficient_data'),
+      status: /** @type {'insufficient_data'} */ ('insufficient_data'),
       sliRatio: null,
       thresholdRatio: threshold,
       eligibleCount: 0,
       goodCount: 0,
       badCount: 0,
+      badIds: /** @type {number[]} */ ([]),
       windowStart,
       windowEnd: eligibleCutoff,
+      evaluatedAt: currentIso,
     };
   }
 
@@ -80,19 +74,73 @@ export async function evaluateJudgeSlo(
   const sliRatio = Number((goodCount / eligibleCount).toFixed(4));
   const breached = sliRatio < threshold;
 
-  const { rows: openRows } = await db.query(
-    `SELECT id FROM slo_alerts WHERE slo_name = $1 AND state = 'firing' ORDER BY id DESC LIMIT 1`,
-    [SLO_NAME],
-  );
-  const openAlertId = openRows[0] ? Number(openRows[0].id) : null;
+  return {
+    sloName: SLO_NAME,
+    status: /** @type {'ok' | 'breached'} */ (breached ? 'breached' : 'ok'),
+    sliRatio,
+    thresholdRatio: threshold,
+    eligibleCount,
+    goodCount,
+    badCount,
+    badIds,
+    windowStart,
+    windowEnd: eligibleCutoff,
+    evaluatedAt: currentIso,
+  };
+}
 
-  if (breached && openAlertId === null) {
+/**
+ * Worker-side SLO evaluation with atomic alert deduplication (`slo_alerts_one_open_idx`).
+ *
+ * @param {import('../repo/db.js').Queryable} db
+ * @param {{
+ *   now?: () => Date,
+ *   windowMinutes?: number,
+ *   targetSeconds?: number,
+ *   threshold?: number,
+ *   logger?: ReturnType<typeof import('./logger.js').createLogger> | null,
+ *   webhookUrl?: string | null,
+ *   note?: string | null,
+ * }} [options]
+ */
+export async function evaluateJudgeSlo(
+  db,
+  {
+    now = () => new Date(),
+    windowMinutes = 15,
+    targetSeconds = 60,
+    threshold = 0.95,
+    logger = null,
+    webhookUrl = process.env.ALERT_WEBHOOK_URL || null,
+    note = null,
+  } = {},
+) {
+  const computed = await computeJudgeSlo(db, { now, windowMinutes, targetSeconds, threshold });
+  if (computed.status === 'insufficient_data') {
+    return computed;
+  }
+
+  const {
+    evaluatedAt: currentIso,
+    windowStart,
+    windowEnd: eligibleCutoff,
+    sliRatio,
+    eligibleCount,
+    goodCount,
+    badCount,
+    badIds,
+  } = computed;
+  const breached = computed.status === 'breached';
+
+  if (breached) {
     const sampleIds = badIds.slice(0, 10);
-    await db.query(
+    const { rows: inserted } = await db.query(
       `INSERT INTO slo_alerts
          (slo_name, state, fired_at, window_start, window_end, sli_ratio, threshold_ratio,
           eligible_count, good_count, bad_count, sample_submission_ids, notified_via, note)
-       VALUES ($1, 'firing', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+       VALUES ($1, 'firing', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       ON CONFLICT (slo_name) WHERE state = 'firing' DO NOTHING
+       RETURNING id`,
       [
         SLO_NAME,
         currentIso,
@@ -108,60 +156,56 @@ export async function evaluateJudgeSlo(
         note,
       ],
     );
-    logger?.error('slo.alert.fired', {
-      sloName: SLO_NAME,
-      sliRatio,
-      thresholdRatio: threshold,
-      eligibleCount,
-      goodCount,
-      badCount,
-      firedAt: currentIso,
-      sampleSubmissionIds: sampleIds,
-    });
-    if (webhookUrl) {
-      try {
-        await fetch(webhookUrl, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            sloName: SLO_NAME,
-            state: 'firing',
-            firedAt: currentIso,
-            sliRatio,
-            threshold,
-            eligibleCount,
-            goodCount,
-            badCount,
-          }),
-        });
-      } catch {
-        // Best-effort webhook notification.
+    if (inserted.length > 0) {
+      logger?.error('slo.alert.fired', {
+        sloName: SLO_NAME,
+        sliRatio,
+        thresholdRatio: threshold,
+        eligibleCount,
+        goodCount,
+        badCount,
+        firedAt: currentIso,
+        sampleSubmissionIds: sampleIds,
+      });
+      if (webhookUrl) {
+        try {
+          await fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              sloName: SLO_NAME,
+              state: 'firing',
+              firedAt: currentIso,
+              sliRatio,
+              threshold,
+              eligibleCount,
+              goodCount,
+              badCount,
+            }),
+          });
+        } catch {
+          // Best-effort webhook notification.
+        }
       }
     }
-  } else if (!breached && openAlertId !== null) {
-    await db.query(`UPDATE slo_alerts SET state = 'resolved', resolved_at = $2 WHERE id = $1`, [
-      openAlertId,
-      currentIso,
-    ]);
-    logger?.info('slo.alert.resolved', {
-      sloName: SLO_NAME,
-      sliRatio,
-      thresholdRatio: threshold,
-      resolvedAt: currentIso,
-    });
+  } else {
+    const { rows: resolvedRows } = await db.query(
+      `UPDATE slo_alerts SET state = 'resolved', resolved_at = $2
+        WHERE slo_name = $1 AND state = 'firing'
+        RETURNING id`,
+      [SLO_NAME, currentIso],
+    );
+    if (resolvedRows.length > 0) {
+      logger?.info('slo.alert.resolved', {
+        sloName: SLO_NAME,
+        sliRatio,
+        thresholdRatio: threshold,
+        resolvedAt: currentIso,
+      });
+    }
   }
 
-  return {
-    sloName: SLO_NAME,
-    status: /** @type {'ok' | 'breached'} */ (breached ? 'breached' : 'ok'),
-    sliRatio,
-    thresholdRatio: threshold,
-    eligibleCount,
-    goodCount,
-    badCount,
-    windowStart,
-    windowEnd: eligibleCutoff,
-  };
+  return computed;
 }
 
 /**

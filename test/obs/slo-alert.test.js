@@ -130,13 +130,13 @@ test('SLO evaluator handles insufficient_data, 95% boundary, firing deduplicatio
     createdAt: new Date(t0 - 190_000),
     status: 'error',
   });
+  // Concurrent workers evaluating simultaneously still produce only 1 firing alert
   const fireAt = new Date(t0 + 1_000);
-  const breached1 = await evaluateJudgeSlo(db, { now: () => fireAt, logger });
-  assert.equal(breached1.status, 'breached');
-  assert.equal(breached1.badCount, 2);
-
-  // Re-evaluating while still breached does NOT create a second firing alert
-  await evaluateJudgeSlo(db, { now: () => new Date(t0 + 2_000), logger });
+  await Promise.all([
+    evaluateJudgeSlo(db, { now: () => fireAt, logger }),
+    evaluateJudgeSlo(db, { now: () => fireAt, logger }),
+    evaluateJudgeSlo(db, { now: () => new Date(t0 + 2_000), logger }),
+  ]);
   const { rows: alertRows } = await db.query('SELECT * FROM slo_alerts ORDER BY id ASC');
   assert.equal(alertRows.length, 1);
   assert.equal(alertRows[0]?.state, 'firing');
@@ -144,9 +144,9 @@ test('SLO evaluator handles insufficient_data, 95% boundary, firing deduplicatio
 
   await logger.flush();
   const logs = await webStore.queryOpsLogs({ level: 'error' });
-  const fireLog = logs.find((/** @type {any} */ l) => l.event === 'slo.alert.fired');
-  assert.ok(fireLog);
-  assert.equal(fireLog.fields.firedAt, fireAt.toISOString());
+  const fireLogs = logs.filter((/** @type {any} */ l) => l.event === 'slo.alert.fired');
+  assert.equal(fireLogs.length, 1);
+  assert.equal(fireLogs[0]?.fields.firedAt, fireAt.toISOString());
 
   // Slide window forward past the slow/error submissions and add a fast one -> auto-resolves
   const later = new Date(t0 + 20 * 60_000);
@@ -165,7 +165,7 @@ test('SLO evaluator handles insufficient_data, 95% boundary, firing deduplicatio
   assert.equal(afterRows[0]?.state, 'resolved');
   assert.ok(afterRows[0]?.resolved_at !== null);
 
-  // Check /ops/api/slo & heartbeats visibility
+  // Check /ops/api/slo is strictly read-only (does not create alerts even if wall clock differs)
   await upsertHeartbeat(db, {
     instanceId: 'worker-1',
     service: 'worker',

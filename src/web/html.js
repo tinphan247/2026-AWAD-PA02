@@ -7,6 +7,7 @@
 
 import { cppTokenLines, tokenizeCpp } from './cpp-highlight.js';
 import { workspaceScript } from './workspace-client.js';
+import { statusScript } from './status-client.js';
 
 /** @type {Readonly<Record<string, string>>} */
 const ESCAPES = Object.freeze({
@@ -1572,6 +1573,7 @@ export function layout({
 <header class="topbar">${nav}</header>
 <main${mainClass}>${body}</main>
 ${enhance ? ENHANCE_SCRIPT : ''}
+${enhance && user?.role === 'student' && body.includes('data-sub-detail=') ? `<script>${statusScript}</script>` : ''}
 </body>
 </html>`;
 }

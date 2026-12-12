@@ -867,8 +867,8 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           </tbody></table></div>`;
 
     const kpis = `<div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">Trạng thái</div><div class="kpi-value"><span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">${submission.status}</span></div></div>
-      <div class="kpi-card"><div class="kpi-label">Điểm constraint</div><div class="kpi-value">${lab.publishedAt === null ? 'Chờ công bố' : `${constraintScore} / 10`}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Trạng thái</div><div class="kpi-value" aria-live="polite"><span data-status="${submission.status}" class="badge ${submission.status === 'judged' ? 'pass' : submission.status === 'error' ? 'violation' : 'pending'}">${submission.status}${submission.judgeVerdict ? ' · ' + escapeHtml(submission.judgeVerdict) : ''}</span></div></div>
+      <div class="kpi-card" data-mark><div class="kpi-label">Điểm constraint</div><div class="kpi-value">${lab.publishedAt === null ? 'Chờ công bố' : `${constraintScore} / 10`}</div></div>
       <div class="kpi-card"><div class="kpi-label">Dung lượng code</div><div class="kpi-value">${sourceBytes} byte</div></div>
     </div>`;
 
@@ -877,15 +877,17 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       .join('');
     return `<div data-sub-detail="${submission.id}">
       ${kpis}
+      <p data-notice role="status">${submission.status === 'error' ? 'Chấm bài gặp lỗi. Hãy báo trợ giảng kèm mã bài nộp.' : ''}</p>
       <div class="split-workspace">
         <div>
           <h2>Kết quả test</h2>
-          ${tests}
+          <div data-tests>${tests}</div>
           <p class="muted">Không hiển thị input/output của test (FAQ-02).</p>
         </div>
         <div>
           <h2>Verdict constraint</h2>
-          ${verdicts}
+          <button type="button" class="btn btn-secondary btn-sm" data-refresh>Cập nhật điểm và phản hồi</button>
+          <div data-review aria-live="polite">${verdicts}</div>
         </div>
       </div>
       <h2>Code | C++</h2>

@@ -1961,3 +1961,17 @@
 - Local checks on Node 24.24.0: `npm run lint`, `npm run format:check`,
   `npm run typecheck` and `npm test` passed (439 passed, 12 Docker tests
   skipped, 0 failed). No production database or real model was used locally.
+
+## 2026-12-12 — Codex (GPT-6) — PA#5 planning
+
+- Task: turn the PA#5 rubric into a balanced plan for three team members.
+- Changed: drafted [PA5_PLAN.md](PA5_PLAN.md) with four work packages per
+  person, review assignments, handoffs, and acceptance checks. The 20 hours
+  per person are estimates, including integration and evidence collection.
+- Updated at the team's request: Tuệ owns the walkthrough recording and
+  viewing link. Tín takes over ZIP preparation to balance the estimated work.
+- Rejected during planning: treating the two different PA#4 CI outcomes as
+  proof of quota exhaustion. The failed run shows model errors and a timeout.
+  A post-mortem still needs evidence of the cause and the fix.
+- Scope: documentation only. Reopening an appeal depends on the current FAQ.
+  No endpoint, schema, deployment or production measurement was changed.

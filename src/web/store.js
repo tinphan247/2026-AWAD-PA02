@@ -7,6 +7,7 @@
  */
 
 import { isBanList, newSampleSeed } from '../domain/labs.js';
+import { summarizeLatencies } from '../obs/dashboard-queries.js';
 
 /** @typedef {import('../domain/labs.js').Lab} Lab */
 /** @typedef {import('../domain/labs.js').Constraint} Constraint */
@@ -98,6 +99,8 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
   const opsLogs = [];
   /** @type {Array<import('../obs/trace.js').TraceSpan & { id: number }>} */
   const traceSpans = [];
+  /** @type {import('../obs/http-metrics.js').HttpMetricBucket[]} */
+  const httpMetrics = [];
 
   let nextLabId = 1;
   let nextConstraintId = 1;
@@ -440,6 +443,153 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
             (filter.traceId == null || span.traceId === filter.traceId),
         )
         .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id - b.id);
+    },
+
+    /**
+     * @param {import('../obs/http-metrics.js').HttpMetricBucket[]} buckets
+     * @returns {void}
+     */
+    recordHttpMetrics(buckets) {
+      for (const b of buckets) {
+        const existing = httpMetrics.find(
+          (e) =>
+            e.bucketTs === b.bucketTs && e.routeGroup === b.routeGroup && e.method === b.method,
+        );
+        if (existing) {
+          existing.reqCount += b.reqCount;
+          existing.err4xxCount += b.err4xxCount;
+          existing.err5xxCount += b.err5xxCount;
+          existing.latencySumMs += b.latencySumMs;
+          existing.latencyMaxMs = Math.max(existing.latencyMaxMs, b.latencyMaxMs);
+        } else {
+          httpMetrics.push({ ...b });
+        }
+      }
+    },
+
+    /**
+     * In-memory fallback for /ops/dashboard when running without Postgres.
+     * @param {{ from: string, to: string, labId?: number | null }} filter
+     */
+    queryDashboard({ from, to, labId = null }) {
+      const fromMs = Date.parse(from);
+      const toMs = Date.parse(to);
+      const windowMin = Math.max(1, (toMs - fromMs) / 60_000);
+      const buckets = httpMetrics.filter((b) => {
+        const t = Date.parse(b.bucketTs);
+        return t >= fromMs - 60_000 && t <= toMs;
+      });
+      let totalRequests = 0;
+      let err4xx = 0;
+      let err5xx = 0;
+      let latSum = 0;
+      let maxLatencyMs = 0;
+      for (const b of buckets) {
+        totalRequests += b.reqCount;
+        err4xx += b.err4xxCount;
+        err5xx += b.err5xxCount;
+        latSum += b.latencySumMs;
+        maxLatencyMs = Math.max(maxLatencyMs, b.latencyMaxMs);
+      }
+      const matchedSubs = submissions.filter((s) => {
+        const t = Date.parse(s.submittedAt);
+        return t >= fromMs && t <= toMs && (labId === null || s.labId === labId);
+      });
+      const subIds = new Set(matchedSubs.map((s) => s.id));
+      const matchedCalls = modelCalls.filter((c) => subIds.has(c.submissionId));
+      const matchedVerdicts = verdicts.filter((v) => subIds.has(v.submissionId));
+      const unsureVerdicts = matchedVerdicts.filter((v) => v.verdict === 'unsure').length;
+      const labList = [...labs.values()]
+        .filter((l) => labId === null || l.id === labId)
+        .map((l) => {
+          const lSubIds = new Set(matchedSubs.filter((s) => s.labId === l.id).map((s) => s.id));
+          const lCalls = matchedCalls.filter((c) => lSubIds.has(c.submissionId));
+          const spentUsd = lCalls.reduce((acc, c) => acc + c.costUsd, 0);
+          return {
+            labId: l.id,
+            title: l.title,
+            submissionsCount: lSubIds.size,
+            distinctModelSubmissions: new Set(lCalls.map((c) => c.submissionId)).size,
+            modelCalls: lCalls.length,
+            spentUsd,
+            costCapUsd: 1,
+            capUsagePct: Math.min(100, spentUsd * 100),
+          };
+        });
+      return {
+        filter: { from, to, labId },
+        http: {
+          totalRequests,
+          rpm: Number((totalRequests / windowMin).toFixed(2)),
+          err4xx,
+          err5xx,
+          errorRate4xx: totalRequests > 0 ? err4xx / totalRequests : 0,
+          errorRate5xx: totalRequests > 0 ? err5xx / totalRequests : 0,
+          avgLatencyMs: totalRequests > 0 ? Math.round(latSum / totalRequests) : 0,
+          maxLatencyMs,
+          series: [],
+        },
+        queue: {
+          queuedCount: submissions.filter((s) => s.status === 'queued').length,
+          claimedCount: submissions.filter((s) => s.status === 'judging').length,
+          failedCount: submissions.filter((s) => s.status === 'error').length,
+          oldestQueuedAgeSec: 0,
+        },
+        latency: {
+          judgeMs: summarizeLatencies([]),
+          e2eMs: summarizeLatencies([]),
+        },
+        model: {
+          totalCalls: matchedCalls.length,
+          answeredCalls: matchedCalls.length,
+          errorCalls: 0,
+          timeoutCalls: 0,
+          latencyP50Ms: 0,
+          latencyP95Ms: 0,
+          byModel: [],
+        },
+        quality: {
+          totalVerdicts: matchedVerdicts.length,
+          unsureVerdicts,
+          unsureRate: matchedVerdicts.length > 0 ? unsureVerdicts / matchedVerdicts.length : 0,
+          unsureByReason: [],
+          distinctModelSubmissions: new Set(matchedCalls.map((c) => c.submissionId)).size,
+          labs: labList,
+        },
+      };
+    },
+
+    /**
+     * @param {{ labId: number, from?: string | null, to?: string | null }} filter
+     */
+    queryLabSummary({ labId }) {
+      const lab = labs.get(labId) ?? null;
+      if (!lab) return null;
+      const subs = submissions.filter((s) => s.labId === labId);
+      const subIds = new Set(subs.map((s) => s.id));
+      const calls = modelCalls.filter((c) => subIds.has(c.submissionId));
+      return {
+        labId: lab.id,
+        title: lab.title,
+        receivedCount: subs.length,
+        judgedCount: subs.filter((s) => s.status === 'judged').length,
+        errorCount: subs.filter((s) => s.status === 'error').length,
+        queuedCount: subs.filter((s) => s.status === 'queued').length,
+        judgingCount: subs.filter((s) => s.status === 'judging').length,
+        distinctModelSubmissions: new Set(calls.map((c) => c.submissionId)).size,
+        modelCallsTotal: calls.length,
+        modelCallsAnswered: calls.length,
+        modelCallsFailed: 0,
+        modelCallsTimeout: 0,
+        unsureCount: verdicts.filter((v) => subIds.has(v.submissionId) && v.verdict === 'unsure')
+          .length,
+        costUsd: calls.reduce((acc, c) => acc + c.costUsd, 0),
+        costCapUsd: 1,
+        firstReceivedAt: subs[0]?.submittedAt ?? null,
+        lastJudgedAt: null,
+        queueDrainedAt: null,
+        e2eLatencyMs: { p50: 0, p95: 0 },
+      };
     },
   };
 }

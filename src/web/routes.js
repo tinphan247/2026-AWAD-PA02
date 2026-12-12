@@ -21,7 +21,8 @@
 
 import { pairTestFiles, parseConstraintLines } from '../domain/labs.js';
 import { parseEvidenceLines, selectReviewQueue, validateDecision } from '../domain/review.js';
-import { totalDeduction } from '../domain/scoring.js';
+import { publishedScore, removed } from '../domain/appeals.js';
+import { studentAppeals, appealList, taAppeals } from './appeal-views.js';
 import { summarizeLabCost } from '../model/cost.js';
 import { clearCookie, parseCookies, readForm, serializeCookie, SESSION_COOKIE } from './form.js';
 import { escapeHtml, layout, redirect, renderCppLines, sendError, sendHtml } from './html.js';
@@ -346,7 +347,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
               ? ''
               : `<div class="muted" style="margin-top:0.25rem;">unsure: ${escapeHtml(verdict.unsureReason)}</div>`
           }</td>
-          <td>${verdict === null ? '—' : decisionCell(verdict)}</td>
+          <td>${verdict === null ? '—' : lab.publishedAt ? (verdict.taDecision ?? '—') : decisionCell(verdict)}</td>
         </tr>`);
       }
     }
@@ -394,6 +395,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         </div>
       </div>
       ${kpis}
+      ${lab.publishedAt && user.role === 'ta' ? appealList(await store.listLabAppeals(lab.id)) : ''}
       <ul class="tabs">
         <li><a href="?tab=queue" ${tab === 'queue' ? 'aria-current="page"' : ''}>Review queue (FAQ-10)</a></li>
         <li><a href="?tab=all" ${tab === 'all' ? 'aria-current="page"' : ''}>Tất cả verdict</a></li>
@@ -692,7 +694,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           <td>${escapeHtml(constraint.text)}<div class="muted">trừ ${constraint.deduction}</div></td>
           <td>${verdictBadge(verdict)}${source}</td>
           <td>${evidence}</td>
-          <td>${verdict === null ? '<span class="muted">Chờ kết quả</span>' : decisionCell(verdict, returnTo)}</td>
+          <td>${verdict === null ? '<span class="muted">Chờ kết quả</span>' : lab.publishedAt ? (verdict.taDecision ?? '—') : decisionCell(verdict, returnTo)}</td>
         </tr>`;
       })
       .join('');
@@ -749,6 +751,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
               <summary>Đề bài</summary>
               <div class="statement-body">${escapeHtml(lab.statement)}</div>
             </details>
+            ${lab.publishedAt && user.role === 'ta' ? taAppeals(lab, verdicts, await store.listAppeals(submission.id)) : ''}
             ${reviewPanel}
           </div>
         </section>
@@ -841,8 +844,16 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
       lab.publishedAt === null || nonAccepted || !submission.counted
         ? []
         : await store.listVerdictsForSubmission(submission.id);
-    const totalDeducted = totalDeduction(submissionVerdicts, lab.constraints);
-    const constraintScore = nonAccepted ? 0 : Math.max(0, 10 - totalDeducted);
+    const appeals = submissionVerdicts.length ? await store.listAppeals(submission.id) : [];
+    const reasons = submissionVerdicts.length
+      ? await store.reviewReasons(submission.id)
+      : new Map();
+    const { total: totalDeducted, score } = publishedScore(
+      submissionVerdicts,
+      lab.constraints,
+      appeals,
+    );
+    const constraintScore = nonAccepted ? 0 : score;
     const sourceBytes = Buffer.byteLength(submission.sourceCode, 'utf8');
 
     const verdicts =
@@ -851,16 +862,27 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
              <svg class="alert-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
              <div>Verdict constraint chưa được công bố. Trợ giảng xem lại trước (FAQ-08).</div>
            </div>`
-        : `<p>Tổng trừ: <strong>${totalDeducted}</strong> · Điểm constraint: <strong>${constraintScore} / 10</strong></p>
+        : !submission.counted
+          ? '<p>Bài cũ, không tính điểm.</p>'
+          : nonAccepted
+            ? '<p>Điểm constraint: <strong>0 / 10</strong> · Bài không AC.</p>'
+            : `<p>Tổng trừ: <strong>${totalDeducted}</strong> · Điểm constraint: <strong>${constraintScore} / 10</strong></p>
           <div class="table-wrap"><table><thead><tr><th>Constraint</th><th>Kết quả</th><th>Evidence</th><th>Trừ</th></tr></thead><tbody>
           ${submissionVerdicts
             .map((verdict) => {
               const constraint = lab.constraints.find((entry) => entry.id === verdict.constraintId);
-              const isViolation = verdict.taDecision === 'violation';
+              const isViolation =
+                verdict.taDecision === 'violation' &&
+                !appeals.some((a) => a.constraintId === verdict.constraintId && removed(a));
               const decisionLabel = isViolation ? 'violation' : 'pass';
               const deducted = isViolation ? (constraint?.deduction ?? 0) : 0;
               const evidenceHtml = isViolation
-                ? evidenceList(verdict)
+                ? evidenceList(verdict) +
+                  '<p>' +
+                  escapeHtml(
+                    reasons.get(verdict.id) ?? 'TA xác nhận vi phạm tại các dòng bằng chứng.',
+                  ) +
+                  '</p>'
                 : '<span class="muted">—</span>';
               return `<tr><td>${escapeHtml(constraint?.text ?? '')}</td>
                 <td><span class="badge ${decisionLabel}">${decisionLabel}</span></td>
@@ -872,7 +894,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
 
     const kpis = `<div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-label">Trạng thái</div><div class="kpi-value" aria-live="polite"><span data-status="${submission.status}" class="badge ${submission.status === 'judged' ? 'pass' : submission.status === 'error' ? 'violation' : 'pending'}">${submission.status}${submission.judgeVerdict ? ' · ' + escapeHtml(submission.judgeVerdict) : ''}</span></div></div>
-      <div class="kpi-card" data-mark><div class="kpi-label">Điểm constraint</div><div class="kpi-value">${lab.publishedAt === null ? 'Chờ công bố' : `${constraintScore} / 10`}</div></div>
+      <div class="kpi-card" data-mark><div class="kpi-label">Điểm constraint</div><div class="kpi-value">${!submission.counted ? 'Bài cũ' : lab.publishedAt === null ? 'Chờ công bố' : `${constraintScore} / 10`}</div></div>
       <div class="kpi-card"><div class="kpi-label">Dung lượng code</div><div class="kpi-value">${sourceBytes} byte</div></div>
     </div>`;
 
@@ -891,7 +913,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         <div>
           <h2>Verdict constraint</h2>
           <button type="button" class="btn btn-secondary btn-sm" data-refresh>Cập nhật điểm và phản hồi</button>
-          <div data-review aria-live="polite">${verdicts}</div>
+          <div data-review aria-live="polite">${verdicts}${studentAppeals(submission, lab, submissionVerdicts, appeals, clock.now())}</div>
         </div>
       </div>
       <h2>Code | C++</h2>
@@ -1156,6 +1178,38 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         }
 
         const form = await readForm(req, 64 * 1024);
+        if (lab.publishedAt !== null) {
+          const backTo = `/ta/submissions/${submission.id}?tab=all`;
+          if (user.role !== 'ta' || form.fields.correction !== 'remove') {
+            sendError(res, 409, 'Không thể sửa verdict đã công bố.', { user, backTo });
+            return true;
+          }
+          const reason = form.fields.reason?.trim();
+          if (!reason) {
+            sendError(res, 422, 'Cần ghi lý do sửa điểm.', { user, backTo });
+            return true;
+          }
+          const appeal = (await store.listAppeals(submission.id)).find(
+            (a) => a.constraintId === verdict.constraintId,
+          );
+          if (
+            !appeal ||
+            !(await store.decideAppeal(appeal.id, {
+              action: 'corrected',
+              actorId: user.id,
+              reason,
+              decidedAt: clock.now().toISOString(),
+            }))
+          ) {
+            sendError(res, 409, 'Chỉ sửa một lần cho khoản trừ đã bác khiếu nại.', {
+              user,
+              backTo,
+            });
+            return true;
+          }
+          redirect(res, backTo);
+          return true;
+        }
         // Only a fixed in-site path is accepted, so the form cannot redirect
         // elsewhere. Resolved before validation too, so a rejected decision
         // (invalid value, missing evidence, out-of-range line) still sends the

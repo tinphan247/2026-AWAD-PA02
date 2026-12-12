@@ -157,16 +157,27 @@ test('appeals enforce ownership before publication, one request per deduction an
   const form = { constraintId: String(a.id), explanation: 'I did not use that algorithm.' };
   const sv = 'sv1-token',
     ta = 'ta1-token';
+  /** @param {string} url @param {string} token */
+  const page = async (url, token) => {
+    const res = await fetch(base + url, { headers: { cookie: 'leetkob_session=' + token } });
+    assert.equal(res.status, 200);
+    return res.text();
+  };
+  const detail = '/student/submissions/' + sub.id;
+  assert.doesNotMatch(await page(detail, sv), /name="explanation"/);
   await post(path, '', form, 401, 'unauthorized');
   await post(path, 'sv2-token', form, 403, 'forbidden');
   await post(path, sv, form, 409, 'lab-not-published');
   store.publishLab(lab.id, now.toISOString());
+  assert.match(await page(detail, sv), /name="explanation"/);
   await post(path, sv, { ...form, explanation: '   ' }, 422, 'explanation-required');
   await post(path, sv, { ...form, constraintId: '900' }, 422, 'not-appealable');
   assert.deepEqual(store.listAppeals(sub.id), []);
   const created = await post(path, sv, form, 201);
   assert.equal(created.status, 'pending');
   const decision = '/ta/appeals/' + created.id + '/decision';
+  assert.match(await page('/ta/labs/' + lab.id + '/review', ta), /1 chờ xử lý/);
+  assert.ok((await page('/ta/submissions/' + sub.id, ta)).includes('action="' + decision + '"'));
   const reject = { decision: 'rejected', reason: 'See line one.' };
   await post(decision, sv, reject, 403, 'forbidden');
   await post(decision, 'ta2-token', reject, 403, 'forbidden');
@@ -189,4 +200,30 @@ test('appeals enforce ownership before publication, one request per deduction an
   );
   assert.equal(accepted.after, 2);
   assert.equal(store.listAppeals(sub.id).length, 2);
+  for (const url of [detail, '/student/labs/' + lab.id]) {
+    const html = await page(url, sv);
+    assert.match(html, /See line one\./);
+    assert.match(html, /Confirmed\./);
+    assert.match(html, /2 \/ 10/);
+    assert.doesNotMatch(html, /name="explanation"/);
+  }
+  const [v] = store.listVerdictsForSubmission(sub.id);
+  assert.ok(v);
+  /** @param {Record<string,string>} fields */
+  const revise = async (fields) =>
+    (
+      await fetch(base + '/ta/verdicts/' + v.id, {
+        method: 'POST',
+        headers: { cookie: 'leetkob_session=' + ta },
+        body: new URLSearchParams(fields),
+        redirect: 'manual',
+      })
+    ).status;
+  assert.equal(await revise({ decision: 'pass' }), 409);
+  assert.equal(await revise({ correction: 'remove' }), 422);
+  assert.equal(await revise({ correction: 'remove', reason: 'Updated <reason>.' }), 303);
+  const corrected = await page(detail, sv);
+  assert.match(corrected, /10 \/ 10/);
+  assert.match(corrected, /See line one\./);
+  assert.match(corrected, /Updated &lt;reason&gt;/);
 });

@@ -2,7 +2,9 @@ import { createHardRules } from '../src/checker/hard-rules/index.js';
 import { createJudge } from '../src/judge/pipeline.js';
 import { createCallRecorder } from '../src/judge/recorder.js';
 import { createLogger, createPostgresOpsLogStore } from '../src/obs/logger.js';
+import { evaluateJudgeSlo } from '../src/obs/slo.js';
 import { createPostgresTraceStore, createTraceRecorder } from '../src/obs/trace.js';
+import { resolveBuildSha, upsertHeartbeat } from '../src/obs/version.js';
 import { resolveModelClient } from '../src/model/provider.js';
 import { parseDailyCapUsd, spentTodayUsd } from '../src/model/budget.js';
 import { runWorker } from '../src/queue/worker.js';
@@ -71,25 +73,49 @@ const judge = createJudge({
 });
 
 const workerId = process.env.WORKER_ID ?? 'worker-1';
+const concurrency = Number(process.env.WORKER_CONCURRENCY ?? 1);
+const buildSha = resolveBuildSha();
+const startedAt = new Date();
 const logger = createLogger({
   service: 'worker',
+  buildSha,
   store: createPostgresOpsLogStore(db),
 });
 const tracer = createTraceRecorder({
   service: 'worker',
   store: createPostgresTraceStore(db),
 });
-logger.info('worker.started', { workerId, provider, model });
+logger.info('worker.started', { workerId, provider, model, concurrency, buildSha });
+await upsertHeartbeat(db, {
+  instanceId: workerId,
+  service: 'worker',
+  buildSha,
+  startedAt,
+  seenAt: startedAt,
+  meta: { concurrency, provider, model },
+}).catch(() => {});
 
 runWorker({
   db,
   judge,
   workerId,
+  concurrency,
   logger,
   tracer,
   pollIntervalMs: Number(process.env.POLL_INTERVAL_MS ?? 1000),
   maxIdleDelayMs: Number(process.env.WORKER_MAX_IDLE_MS ?? 30_000),
   signal: controller.signal,
+  onJobProcessed: async () => {
+    await upsertHeartbeat(db, {
+      instanceId: workerId,
+      service: 'worker',
+      buildSha,
+      startedAt,
+      seenAt: new Date(),
+      meta: { concurrency, provider, model },
+    });
+    await evaluateJudgeSlo(db, { logger });
+  },
 })
   .then(() => logger.flush())
   .then(() => db.close())

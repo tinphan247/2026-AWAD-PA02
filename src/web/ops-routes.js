@@ -4,6 +4,7 @@
  */
 
 import { escapeHtml, layout, redirect, sendError, sendHtml } from './html.js';
+import { resolveBuildSha } from '../obs/version.js';
 
 /** @typedef {ReturnType<typeof import('./store.js').createWebStore>} WebStore */
 /** @typedef {import('./store.js').User} User */
@@ -147,6 +148,12 @@ export function createOpsRoutes({ store }) {
       return true;
     }
 
+    if (path === '/ops/api/slo') {
+      const slo = await store.querySloStatus();
+      sendJson(res, 200, { webBuildSha: resolveBuildSha(), ...slo });
+      return true;
+    }
+
     if (path === '/ops/api/dashboard') {
       const { from, to } = parseTimeWindow(url.searchParams);
       const labIdFilter = parseOptionalInt(url.searchParams.get('labId'));
@@ -159,6 +166,8 @@ export function createOpsRoutes({ store }) {
       const { from, to, windowKey } = parseTimeWindow(url.searchParams);
       const labIdFilter = parseOptionalInt(url.searchParams.get('labId'));
       const data = await store.queryDashboard({ from, to, labId: labIdFilter });
+      const slo = await store.querySloStatus();
+      const webSha = resolveBuildSha();
       const allLabs = await store.listLabs(null);
       const labOptions = allLabs
         .map(
@@ -262,10 +271,47 @@ export function createOpsRoutes({ store }) {
         </div>
 
         <h2>4. Chi phí từng Lab so với trần</h2>
-        <div class="table-wrap">
+        <div class="table-wrap" style="margin-bottom:1rem;">
           <table>
             <thead><tr><th>Lab</th><th>Bài nộp</th><th>Bài gọi model</th><th>Model calls</th><th>Đã chi / Trần</th><th>% Trần</th></tr></thead>
             <tbody>${labRows}</tbody>
+          </table>
+        </div>
+
+        <h2>5. SLO (15 phút: ≥ 95% xong trong 60s) &amp; Phiên bản</h2>
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Trạng thái SLO</div><div class="kpi-value"><span class="badge ${slo.current.status === 'ok' ? 'pass' : slo.current.status === 'breached' ? 'violation' : 'pending'}">${escapeHtml(slo.current.status)}</span></div></div>
+          <div class="kpi-card"><div class="kpi-label">Tỷ lệ đạt (SLI)</div><div class="kpi-value">${slo.current.sliRatio === null ? 'Thiếu dữ liệu' : `${(slo.current.sliRatio * 100).toFixed(1)}% (${slo.current.goodCount}/${slo.current.eligibleCount})`}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Web Build SHA</div><div class="kpi-value"><code>${escapeHtml(webSha)}</code></div></div>
+        </div>
+        <div class="table-wrap" style="margin-bottom:1rem;">
+          <table>
+            <thead><tr><th>Instance</th><th>Dịch vụ</th><th>Build SHA</th><th>Seen at</th></tr></thead>
+            <tbody>${
+              slo.heartbeats.length === 0
+                ? '<tr><td colspan="4" class="muted">Chưa có heartbeat từ worker.</td></tr>'
+                : slo.heartbeats
+                    .map(
+                      (/** @type {any} */ h) =>
+                        `<tr><td><code>${escapeHtml(h.instanceId)}</code></td><td>${escapeHtml(h.service)}</td><td><code>${escapeHtml(h.buildSha)}</code></td><td><code>${escapeHtml(h.seenAt)}</code></td></tr>`,
+                    )
+                    .join('')
+            }</tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>SLO Alert</th><th>Trạng thái</th><th>SLI</th><th>Mẫu</th><th>Fired at</th><th>Resolved at</th></tr></thead>
+            <tbody>${
+              slo.alerts.length === 0
+                ? '<tr><td colspan="6" class="muted">Chưa có cảnh báo nào được kích hoạt.</td></tr>'
+                : slo.alerts
+                    .map(
+                      (/** @type {any} */ a) =>
+                        `<tr><td><code>${escapeHtml(a.sloName)}</code></td><td><span class="badge ${a.state === 'firing' ? 'violation' : 'pass'}">${escapeHtml(a.state)}</span></td><td>${(a.sliRatio * 100).toFixed(1)}%</td><td>${a.goodCount}/${a.eligibleCount}</td><td><code>${escapeHtml(a.firedAt)}</code></td><td><code>${escapeHtml(a.resolvedAt ?? '—')}</code></td></tr>`,
+                    )
+                    .join('')
+            }</tbody>
           </table>
         </div>`;
 

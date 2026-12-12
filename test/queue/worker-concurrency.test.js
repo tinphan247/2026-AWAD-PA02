@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { enqueueJob } from '../../src/queue/claim.js';
 import { runWorker } from '../../src/queue/worker.js';
 import { createTestDb, insertSubmission, seedLab } from '../queue/helpers.js';
 
@@ -9,7 +10,9 @@ test('runWorker with concurrency > 1 processes all queued jobs exactly once', as
   const ids = await seedLab(db);
   const subIds = [];
   for (let i = 0; i < 8; i += 1) {
-    subIds.push(await insertSubmission(db, ids, `int main() { return ${i}; }`));
+    const subId = await insertSubmission(db, ids);
+    await enqueueJob(db, subId);
+    subIds.push(subId);
   }
 
   /** @type {number[]} */
@@ -33,7 +36,7 @@ test('runWorker with concurrency > 1 processes all queued jobs exactly once', as
         testResults: [{ name: '01', verdict: 'AC' }],
         verdicts: [
           {
-            constraintId: ids.constraints[0],
+            constraintId: Number(ids.constraints[0]),
             verdict: 'pass',
             evidence: [],
             decidedBy: 'hard_rule',

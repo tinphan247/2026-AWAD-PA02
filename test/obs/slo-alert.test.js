@@ -144,9 +144,9 @@ test('SLO evaluator handles insufficient_data, 95% boundary, firing deduplicatio
 
   await logger.flush();
   const logs = await webStore.queryOpsLogs({ level: 'error' });
-  const fireLog = logs.find((l) => l.event === 'slo.alert.fired');
+  const fireLog = logs.find((/** @type {any} */ l) => l.event === 'slo.alert.fired');
   assert.ok(fireLog);
-  assert.equal(fireLog.ts, fireAt.toISOString());
+  assert.equal(fireLog.fields.firedAt, fireAt.toISOString());
 
   // Slide window forward past the slow/error submissions and add a fast one -> auto-resolves
   const later = new Date(t0 + 20 * 60_000);

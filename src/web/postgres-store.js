@@ -26,6 +26,8 @@ import {
   queryPostgresLabSummary,
   upsertHttpMetricBuckets,
 } from '../obs/dashboard-queries.js';
+import { SLO_NAME, evaluateJudgeSlo, listSloAlerts } from '../obs/slo.js';
+import { listHeartbeats } from '../obs/version.js';
 import { enqueueJob } from '../queue/claim.js';
 
 /** @param {string} token @returns {string} */
@@ -676,6 +678,16 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      */
     async queryLabSummary(filter) {
       return queryPostgresLabSummary(db, filter);
+    },
+
+    /**
+     * @param {{ now?: () => Date }} [options]
+     */
+    async querySloStatus({ now = () => new Date() } = {}) {
+      const current = await evaluateJudgeSlo(db, { now });
+      const alerts = await listSloAlerts(db, 50);
+      const heartbeats = await listHeartbeats(db);
+      return { sloName: SLO_NAME, current, alerts, heartbeats };
     },
   };
 }

@@ -8,6 +8,7 @@
 
 import { isBanList, newSampleSeed } from '../domain/labs.js';
 import { summarizeLatencies } from '../obs/dashboard-queries.js';
+import { SLO_NAME } from '../obs/slo.js';
 
 /** @typedef {import('../domain/labs.js').Lab} Lab */
 /** @typedef {import('../domain/labs.js').Constraint} Constraint */
@@ -589,6 +590,25 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
         lastJudgedAt: null,
         queueDrainedAt: null,
         e2eLatencyMs: { p50: 0, p95: 0 },
+      };
+    },
+
+    querySloStatus() {
+      return {
+        sloName: SLO_NAME,
+        current: {
+          sloName: SLO_NAME,
+          status: /** @type {'insufficient_data' | 'ok' | 'breached'} */ ('insufficient_data'),
+          sliRatio: null,
+          thresholdRatio: 0.95,
+          eligibleCount: 0,
+          goodCount: 0,
+          badCount: 0,
+          windowStart: new Date(Date.now() - 15 * 60_000).toISOString(),
+          windowEnd: new Date(Date.now() - 60_000).toISOString(),
+        },
+        alerts: [],
+        heartbeats: [],
       };
     },
   };

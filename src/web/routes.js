@@ -835,10 +835,13 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
             .join('')}
           </tbody></table></div>`;
 
+    const nonAccepted = submission.judgeVerdict !== null && submission.judgeVerdict !== 'AC';
     const submissionVerdicts =
-      lab.publishedAt === null ? [] : await store.listVerdictsForSubmission(submission.id);
+      lab.publishedAt === null || nonAccepted || !submission.counted
+        ? []
+        : await store.listVerdictsForSubmission(submission.id);
     const totalDeducted = totalDeduction(submissionVerdicts, lab.constraints);
-    const constraintScore = Math.max(0, 10 - totalDeducted);
+    const constraintScore = nonAccepted ? 0 : Math.max(0, 10 - totalDeducted);
     const sourceBytes = Buffer.byteLength(submission.sourceCode, 'utf8');
 
     const verdicts =

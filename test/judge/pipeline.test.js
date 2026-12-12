@@ -578,3 +578,39 @@ test('on a compile error a ban-list constraint is still decided by the hard rule
 
   await db.close();
 });
+
+test('PA5 worker skips all rule and model checks for non-AC results (FAQ-04)', async (t) => {
+  const db = await createTestDb();
+  t.after(() => db.close());
+  const ids = await seedLab(db);
+  await prepareLab(db, ids);
+  const submissionId = await addSubmission(db, ids.lab, ids.student);
+  for (const verdict of /** @type {const} */ (['WA', 'CE', 'TLE', 'MLE', 'RE'])) {
+    const judge = createJudge({
+      db,
+      acceptedOnly: true,
+      model: 'fake',
+      apiKey: 'fake',
+      rules: {
+        check() {
+          throw Error('unexpected rule');
+        },
+      },
+      modelJudge: async () => {
+        throw Error('unexpected model');
+      },
+      sandbox: async () => ({
+        verdict,
+        compile: verdict === 'CE' ? 'error' : 'ok',
+        tests: [],
+        killedByHost: false,
+        containerName: 'fake',
+      }),
+    });
+    assert.deepEqual(await judge(await submissionPayload(db, submissionId, ids.lab)), {
+      judgeVerdict: verdict,
+      testResults: [],
+      verdicts: [],
+    });
+  }
+});

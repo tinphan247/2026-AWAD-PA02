@@ -446,7 +446,8 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
         `SELECT v.id, v.submission_id, v.constraint_id, v.verdict, v.evidence_json,
                 v.decided_by, v.unsure_reason, v.ta_decision
            FROM verdicts v JOIN submissions s ON s.id = v.submission_id
-          WHERE s.lab_id = $1 ORDER BY v.submission_id, v.constraint_id`,
+          WHERE s.lab_id = $1 AND s.is_counted AND (s.judge_verdict IS NULL OR s.judge_verdict = 'AC')
+          ORDER BY v.submission_id, v.constraint_id`,
         [labId],
       );
       return rows.map(toVerdict);

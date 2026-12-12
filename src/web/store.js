@@ -355,7 +355,12 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
     listVerdictsForLab(labId) {
       const ids = new Set(
         submissions
-          .filter((submission) => submission.labId === labId)
+          .filter(
+            (submission) =>
+              submission.labId === labId &&
+              submission.counted &&
+              (!submission.judgeVerdict || submission.judgeVerdict === 'AC'),
+          )
           .map((submission) => submission.id),
       );
       return verdicts.filter((verdict) => ids.has(verdict.submissionId));

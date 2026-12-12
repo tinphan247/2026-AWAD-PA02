@@ -438,6 +438,10 @@ test('a submitted lab is judged by the worker through the postgres store', async
   const html = await page.text();
   assert.match(html, /judged/);
   assert.match(html, /WA/);
+  await store.publishLab(lab.id, new Date().toISOString());
+  const published = await fetch(base + submissionUrl, { headers: { cookie } });
+  assert.match(await published.text(), /Điểm constraint: <strong>0 \/ 10<\/strong>/);
+  assert.deepEqual(await store.listVerdictsForLab(lab.id), []);
 
   await close();
   await db.close();

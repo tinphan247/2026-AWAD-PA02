@@ -59,6 +59,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 }
 
 const judge = createJudge({
+  acceptedOnly: true,
   db,
   rules: await createHardRules(),
   apiKey,

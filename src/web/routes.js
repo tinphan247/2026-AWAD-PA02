@@ -102,9 +102,19 @@ function renderLabInfo(lab, titleTag = 'strong') {
 }
 
 /**
- * @param {{ store: WebStore, clock?: { now: () => Date }, logger?: ReturnType<typeof import('../obs/logger.js').createLogger> | null }} deps
+ * @param {{
+ *   store: WebStore,
+ *   clock?: { now: () => Date },
+ *   logger?: ReturnType<typeof import('../obs/logger.js').createLogger> | null,
+ *   tracer?: ReturnType<typeof import('../obs/trace.js').createTraceRecorder> | null,
+ * }} deps
  */
-export function createWebRoutes({ store, clock = { now: () => new Date() }, logger = null }) {
+export function createWebRoutes({
+  store,
+  clock = { now: () => new Date() },
+  logger = null,
+  tracer = null,
+}) {
   const ops = createOpsRoutes({ store });
   /**
    * @param {import('node:http').IncomingMessage} req
@@ -1259,12 +1269,13 @@ export function createWebRoutes({ store, clock = { now: () => new Date() }, logg
         }
 
         const traceId = newTraceId();
+        const startedAt = clock.now();
         const submission = await runWithLogContext({ traceId, labId: lab.id }, async () => {
           const created = await store.createSubmission({
             labId: lab.id,
             studentId: user.id,
             sourceCode,
-            submittedAt: clock.now().toISOString(),
+            submittedAt: startedAt.toISOString(),
             traceId,
           });
           logger?.info('submission.received', {
@@ -1273,6 +1284,15 @@ export function createWebRoutes({ store, clock = { now: () => new Date() }, logg
             bytes: Buffer.byteLength(sourceCode, 'utf8'),
           });
           return created;
+        });
+        await tracer?.recordSpan({
+          traceId,
+          submissionId: submission.id,
+          stage: 'http.submit',
+          startedAt,
+          endedAt: clock.now(),
+          status: 'ok',
+          attributes: { labId: lab.id, bytes: Buffer.byteLength(sourceCode, 'utf8') },
         });
 
         res.setHeader('x-trace-id', traceId);

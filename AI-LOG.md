@@ -1987,3 +1987,15 @@
 - Found and fixed during tests-first verification: [test/repo/migration-003.test.js](test/repo/migration-003.test.js) asserted an exact array of `['003_lab_sample_seed.sql']` when migrating from `002`, which failed once `004_observability.sql` existed; updated to check `applied[0] === '003_lab_sample_seed.sql'`.
 - Rejected: adding an external log-shipping dependency or background polling timer; kept zero new npm dependencies and best-effort insert-on-event so Neon Postgres can still scale to zero when idle.
 - Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (445 passed, 0 failed, 12 Docker tests skipped).
+
+## 2026-12-12 — Tùng — Antigravity (Gemini 4 Hydrogen): PA#5 G2 distributed trace and failed model call tracking
+
+- Prompt (Tùng's own words): "bắt đầu PR-G2".
+- Changed:
+  - Added [db/migrations/005_trace_spans.sql](db/migrations/005_trace_spans.sql) adding latency timestamps (`judging_started_at`, `judged_at`, `claimed_at`, `finished_at`), `model_calls.attempt` / `error_code`, and `trace_spans`.
+  - Added [src/obs/trace.js](src/obs/trace.js) (`createTraceRecorder`, `withSpan`, `createPostgresTraceStore`) and instrumented `http.submit` -> `queue.wait` -> `worker.job` -> `sandbox.run` -> `hard_rules.check` -> `model.call` -> `db.save_verdict` across [src/web/routes.js](src/web/routes.js), [src/queue/claim.js](src/queue/claim.js), [src/queue/worker.js](src/queue/worker.js), [src/judge/pipeline.js](src/judge/pipeline.js), and [worker/index.js](worker/index.js).
+  - Updated [src/judge/recorder.js](src/judge/recorder.js) and [src/model/judge.js](src/model/judge.js) to persist failed/timed-out model calls in `model_calls` (`cost_usd = 0`) while keeping `result.call === null` for guardrails.
+  - Added `/ops/traces/:submissionId` (HTML waterfall) and `/ops/api/traces/:submissionId` (JSON) in [src/web/ops-routes.js](src/web/ops-routes.js).
+- Found and fixed during tests-first verification: [src/obs/redact.js](src/obs/redact.js) matched `/token/i`, which masked `tokensIn` and `tokensOut` in trace span attributes as `'[REDACTED]'`; tightened the key regex to match auth/session tokens without masking token counts.
+- Rejected: logging failed model calls into `calls.jsonl`; kept `calls.jsonl` for answered eval calls while recording failures/timeouts in `model_calls` in Postgres.
+- Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (448 passed, 0 failed, 12 Docker tests skipped).

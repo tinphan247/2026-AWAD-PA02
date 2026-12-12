@@ -164,7 +164,18 @@ function withDeadline(start, ms) {
  *   apiKey: string,
  *   model: string,
  *   timeoutMs?: number,
- *   callLog?: { record: (entry: import('./calllog.js').CallLogEntry) => Promise<void> } | null,
+ *   callLog?: {
+ *     record: (entry: import('./calllog.js').CallLogEntry) => Promise<void>,
+ *     recordFailure?: (failure: {
+ *       submissionId: number,
+ *       constraintId: number,
+ *       provider: string,
+ *       model: string,
+ *       latencyMs: number,
+ *       outcome: 'timeout' | 'error',
+ *       errorCode: string,
+ *     }) => Promise<void>,
+ *   } | null,
  *   costCapUsd?: number,
  *   spentUsd?: number,
  *   now?: () => Date,
@@ -204,6 +215,7 @@ export async function judgeConstraint({
   const { system, user } = buildPrompt({ statement, constraint, code: anonymized });
 
   let reply;
+  const startedMs = now().getTime();
   try {
     reply = await withDeadline(
       () =>
@@ -219,6 +231,22 @@ export async function judgeConstraint({
     );
   } catch (error) {
     const code = /** @type {any} */ (error)?.code;
+    const outcome = code === 'TIMEOUT' ? 'timeout' : 'error';
+    if (callLog !== null && typeof callLog.recordFailure === 'function') {
+      try {
+        await callLog.recordFailure({
+          submissionId,
+          constraintId: constraint.id,
+          provider: String(/** @type {any} */ (error)?.provider ?? 'google'),
+          model: String(/** @type {any} */ (error)?.model ?? model),
+          latencyMs: Math.max(0, now().getTime() - startedMs),
+          outcome,
+          errorCode: String(code ?? 'model_error'),
+        });
+      } catch {
+        // Best-effort failure logging; never block returning unsure.
+      }
+    }
     return unsure(code === 'TIMEOUT' ? 'timeout' : 'model_error');
   }
 

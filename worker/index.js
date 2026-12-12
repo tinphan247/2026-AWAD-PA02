@@ -2,6 +2,7 @@ import { createHardRules } from '../src/checker/hard-rules/index.js';
 import { createJudge } from '../src/judge/pipeline.js';
 import { createCallRecorder } from '../src/judge/recorder.js';
 import { createLogger, createPostgresOpsLogStore } from '../src/obs/logger.js';
+import { createPostgresTraceStore, createTraceRecorder } from '../src/obs/trace.js';
 import { resolveModelClient } from '../src/model/provider.js';
 import { parseDailyCapUsd, spentTodayUsd } from '../src/model/budget.js';
 import { runWorker } from '../src/queue/worker.js';
@@ -74,6 +75,10 @@ const logger = createLogger({
   service: 'worker',
   store: createPostgresOpsLogStore(db),
 });
+const tracer = createTraceRecorder({
+  service: 'worker',
+  store: createPostgresTraceStore(db),
+});
 logger.info('worker.started', { workerId, provider, model });
 
 runWorker({
@@ -81,6 +86,7 @@ runWorker({
   judge,
   workerId,
   logger,
+  tracer,
   pollIntervalMs: Number(process.env.POLL_INTERVAL_MS ?? 1000),
   maxIdleDelayMs: Number(process.env.WORKER_MAX_IDLE_MS ?? 30_000),
   signal: controller.signal,

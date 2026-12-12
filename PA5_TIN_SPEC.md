@@ -4,14 +4,16 @@
 
 ## Bảng công việc ngày 12/12/2026
 
-**Ưu tiên ngày 12/12** — Chốt cách Tuệ lấy ID và kết quả, thống nhất với Tùng cách xử lý bài không AC, rồi duyệt contract cùng nhóm. Có thể chuẩn bị tài khoản và runbook song song với T2 sau khi đã bỏ qua `ACCESS.md` trong Git.
+**Đã xong ở local.** [Test HTTP và queue](test/web/postgres-store.test.js) dùng hai SV, một TA và judge giả. [Test khiếu nại](test/web/appeals.test.js) kiểm quyền, lỗi, thời hạn và tính điểm. [Test polling](test/web/status-client.test.js) kiểm phản hồi đến muộn và mất mạng. Chi tiết trong [AI-LOG](AI-LOG.md).
+
+**Tiếp theo** — Tuệ review và thử luồng trên public. Khi tích hợp #60–#63, giữ cả 004–008 ở các test migration, giữ `acceptedOnly: true` cùng trace và kiểm lại ánh xạ tài khoản quan sát. Chưa gắn tag, quay chính thức hoặc nộp ZIP.
 
 | Việc | Trạng thái | Mốc nội bộ (UTC+7) | Điều kiện để Tuệ xác nhận xong |
 |---|---|---|---|
-| [T1 · 4 giờ](#t1) | Đã xác minh FAQ, chờ duyệt contract | 12/12 chốt đề xuất, 13/12 20:00 chạy được | Một bài thật có ID, tự hiện kết quả, script đọc cùng kết quả |
-| [T2 · 5 giờ](#t2) | Chưa có luồng khiếu nại trên main | 13/12 20:00 có luồng cơ bản | Hai store cùng hành vi, đúng quyền, đúng điểm và có lịch sử |
-| [T3 · 4 giờ](#t3) | Có sẵn UI PA4, chờ T1–T2 | 14/12 16:00 thử đủ 6 bước, 15/12 20:00 tập quay | Tuệ chạy được cả hai ca từ chối, Reject và Accept trên bản public |
-| [T4 · 4 giờ](#t4) | Chưa xác minh bản PA5 trên public | 16/12 12:00 chốt SHA, 16:00 nhận video, 18:00 mục tiêu nộp | Web, worker, tag khớp nhau, kiểm ZIP sau giải nén và lưu xác nhận nộp |
+| [T1 · 4 giờ](#t1) | [API](docs/contract/pa5-web.md) và polling đã qua test local | 12/12 chốt đề xuất, 13/12 20:00 chạy được | Một bài thật có ID, tự hiện kết quả, script đọc cùng kết quả |
+| [T2 · 5 giờ](#t2) | Đã có migration 008, cả hai store qua test | 13/12 20:00 có luồng cơ bản | Hai store cùng hành vi, đúng quyền, đúng điểm và có lịch sử |
+| [T3 · 4 giờ](#t3) | Đã chạy 6 bước bằng HTTP với judge giả | 14/12 16:00 thử đủ 6 bước, 15/12 20:00 tập quay | Tuệ chạy được cả hai ca từ chối, Reject và Accept trên bản public |
+| [T4 · 4 giờ](#t4) | Có [runbook](PA5.md) và SHA web, chờ tích hợp | 16/12 12:00 chốt SHA, 16:00 nhận video, 18:00 mục tiêu nộp | Web, worker, tag khớp nhau, kiểm ZIP sau giải nén và lưu xác nhận nộp |
 
 Mỗi lần có PR, cập nhật trạng thái và gắn link PR, CI hoặc kết quả thử ngay cạnh ô tương ứng. Chỉ đánh dấu cả gói trong [kế hoạch nhóm](PA5_PLAN.md) sau khi Tuệ nghiệm thu. Ghi ngày, SHA, môi trường và kết quả thực tế khi thử trên public. Không ghi tài khoản, source hay dữ liệu sinh viên vào đây.
 
@@ -40,11 +42,11 @@ Mỗi lần có PR, cập nhật trạng thái và gắn link PR, CI hoặc kế
 
 **Đường nộp đang có.** [routes.js](src/web/routes.js) nhận `POST /student/labs/:id/submit` với phiên SV và trường `sourceCode`. [Postgres store](src/web/postgres-store.js) tạo submission và job trong cùng giao dịch. Phản hồi `303` có `Location: /student/submissions/<id>`. Tuệ đọc ID từ Location trước khi tự theo redirect. Giữ riêng contract `/v1` của PA2. Một job duy nhất trên mỗi submission chưa bảo đảm hai POST chỉ tạo một submission.
 
-### Đề xuất để nhóm duyệt trước khi code
+### Contract đã duyệt ngày 12/12
 
-Bảng dưới là bản nháp. Chưa thêm route hay đổi schema. Sau khi được duyệt, ghi ví dụ request, response, vai trò, thứ tự kiểm tra và lỗi vào [docs/contract](docs/contract/). API dùng RFC 9457 với `application/problem+json`, `type` ổn định, `title`, `status` và `detail`. UI diễn giải cùng lỗi bằng tiếng Việt.
+Tín đã duyệt ba API và migration 008. Xem [contract triển khai](docs/contract/pa5-web.md) để biết body, mã lỗi và cách gửi bằng form.
 
-| Thao tác đề xuất | Đầu vào | Kết quả mong đợi |
+| Thao tác | Đầu vào | Kết quả mong đợi |
 |---|---|---|
 | `GET /student/submissions/:id/status` | Phiên đúng chủ bài | `200` có `id, status, judgeVerdict, tests, counted, publishedAt`. Chỉ trả tên và verdict từng test, không gửi source, điểm hoặc dữ liệu soát trong payload này. |
 | `POST /student/submissions/:id/appeals` | `constraintId, explanation` | `201` với `id, status=pending, createdAt` sau khi kiểm quyền, thời hạn và khoản trừ trên server. |
@@ -53,38 +55,38 @@ Bảng dưới là bản nháp. Chưa thêm route hay đổi schema. Sau khi đ�
 
 - [ ] **Tín + Tuệ** chốt ví dụ `303 → GET status → judged`, quy ước `429` và cách đối soát theo ID nếu mất phản hồi. Không tự gửi lại POST khi chưa rõ server đã nhận chưa. Dùng một lab mới, ghi ID và thời điểm cho Tùng tìm trace.
 - [ ] **Tín + Tùng** chốt ánh xạ `submissions.judge_verdict` do [worker ghi](src/queue/claim.js) vào hai web store. Phân biệt `judged` với `AC` và `error`. CE có thể không có dòng test. [Pipeline](src/judge/pipeline.js) và [test CE](test/judge/pipeline.test.js) hiện vẫn xử lý ràng buộc khi CE. Đối chiếu FAQ-04 với yêu cầu cũ trước khi sửa chung, giữ nguyên các kiểm thử hiện hành.
-- [ ] **Tín** dùng chung logic trên trang bài riêng và phần xem trước ở lab. Đề xuất hỏi lại sau 2 giây, chỉ một request đang chờ mỗi lần. Cập nhật trạng thái và kết quả đúng ID, giữ nguyên code đang soạn. Hủy khi đổi bài hoặc rời trang, dừng khi `judged` hoặc `error`. Lỗi mạng thì giãn nhịp và báo đang thử lại. Khi đọc điểm sau Publish hoặc TA trả lời, làm mới phần kết quả độc lập với vòng theo dõi judge đã dừng.
+- [x] **Tín** dùng chung logic trên trang bài riêng và phần xem trước ở lab. Hỏi lại sau 2 giây, chỉ một request đang chờ mỗi lần. Cập nhật trạng thái và kết quả đúng ID, giữ nguyên code đang soạn. Hủy khi đổi bài hoặc rời trang, dừng khi `judged` hoặc `error`. Lỗi mạng thì giãn nhịp và báo đang thử lại. Khi đọc điểm sau Publish hoặc TA trả lời, làm mới phần kết quả độc lập với vòng theo dõi judge đã dừng.
 - [ ] **Nghiệm thu** với đồng hồ giả và hai tab SV. Bao phủ `queued → judging → judged`, job xong nhanh, retry về `queued`, `error`, CE, mất mạng, hết phiên và phản hồi cũ về muộn. Không reload, không lẫn bài, không lộ verdict soát trong HTML hoặc JSON trước Publish. Kiểm thêm một bài trên bản web nối worker thật với Tuệ.
 
 <a id="t2"></a>
 ## T2 · Khiếu nại, tính điểm và lịch sử
 
-- [ ] **Dữ liệu.** Thống nhất migration với Tùng trước khi sửa. Main có 001–003, nhánh #63 đã dùng 004–007. Đề xuất một khiếu nại duy nhất theo cặp `submissionId, constraintId` và lịch sử thay đổi chỉ ghi thêm. Lưu nội dung, mốc gửi, trạng thái, người quyết định, thời gian, lý do, điểm trước và sau. Không đưa các dữ liệu cá nhân vào log vận hành.
-- [ ] **Quyền và vòng đời.** Áp dụng cùng quy tắc trên [store bộ nhớ](src/web/store.js) và [Postgres](src/web/postgres-store.js). Kiểm chủ bài và lớp trước khi kiểm trạng thái Publish. Dùng đồng hồ server và `publishedAt` gốc. Hạn 7 ngày áp dụng cho lúc gửi. Chỉ cho TA của lớp quyết định từ `pending` sang `accepted` hoặc `rejected`.
-- [ ] **Tính điểm.** Dùng chung [scoring.js](src/domain/scoring.js) cho cả hai màn hình. Accept loại đúng khoản trừ đã được TA xác nhận và tính lại từ đầu. Reject giữ điểm. Ví dụ tổng trừ 12 gồm 8 và 4, điểm đang là 0. Gỡ khoản 4 thì điểm mới là 2. Cộng thẳng 4 vào điểm cũ sẽ sai. Giữ nguyên verdict gốc và lịch sử đã công bố.
-- [ ] **Nhất quán.** Ghi quyết định, hiệu lực khoản trừ và lịch sử trong một giao dịch. Hai TA xử lý cùng lúc chỉ có một quyết định thắng. Lỗi giữa chừng phải giữ nguyên điểm và trạng thái cũ. Đọc lại sau khi khởi động lại với Postgres.
-- [ ] **Sửa sau Publish.** Kiểm tra cả `POST /ta/verdicts/:id` hiện có. Tránh đổi điểm qua form cũ mà thiếu tác giả, mốc giờ, lý do hoặc điểm cũ. Nếu TA tự sửa sau khi bác đơn, giữ nguyên quyết định đã bác và ghi một sự kiện sửa điểm riêng theo [FAQ-12](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-12).
+- [x] **Dữ liệu.** [Migration 008](db/migrations/008_appeals.sql) dành 004–007 cho nhánh Tùng. Mỗi cặp bài và constraint có tối đa một đơn. Quyết định và sửa điểm được lưu bằng các sự kiện riêng, có người xử lý, thời gian, lý do và hai mức điểm.
+- [x] **Quyền và vòng đời.** Áp dụng cùng quy tắc trên [store bộ nhớ](src/web/store.js) và [Postgres](src/web/postgres-store.js). Kiểm chủ bài và lớp trước khi kiểm trạng thái Publish. Dùng đồng hồ server và `publishedAt` gốc. Hạn 7 ngày áp dụng cho lúc gửi. Chỉ cho TA của lớp quyết định từ `pending` sang `accepted` hoặc `rejected`.
+- [x] **Tính điểm.** Dùng chung [scoring.js](src/domain/scoring.js) cho cả hai màn hình. Accept loại đúng khoản trừ đã được TA xác nhận và tính lại từ đầu. Reject giữ điểm. Ví dụ tổng trừ 12 gồm 8 và 4, điểm đang là 0. Gỡ khoản 4 thì điểm mới là 2. Cộng thẳng 4 vào điểm cũ sẽ sai. Giữ nguyên verdict gốc và lịch sử đã công bố.
+- [x] **Nhất quán.** Ghi quyết định, hiệu lực khoản trừ và lịch sử trong một giao dịch. Hai TA xử lý cùng lúc chỉ có một quyết định thắng. Lỗi giữa chừng phải giữ nguyên điểm và trạng thái cũ. Đọc lại sau khi khởi động lại với Postgres.
+- [x] **Sửa sau Publish.** Kiểm tra cả `POST /ta/verdicts/:id` hiện có. Tránh đổi điểm qua form cũ mà thiếu tác giả, mốc giờ, lý do hoặc điểm cũ. Nếu TA tự sửa sau khi bác đơn, giữ nguyên quyết định đã bác và ghi một sự kiện sửa điểm riêng theo [FAQ-12](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-12).
 
-### Ma trận kiểm thử đề xuất cho cả hai store
+### Ma trận kiểm thử cho cả hai store
 
-Các tên lỗi và mốc biên sau cần nhóm duyệt cùng T1. Mọi ca từ chối phải giữ nguyên dữ liệu.
+Đã chốt mốc 7 ngày và mã lỗi cùng T1. Mọi ca từ chối phải giữ nguyên dữ liệu.
 
-| Ca kiểm tra | Kết quả đề xuất |
+| Ca kiểm tra | Kết quả |
 |---|---|
 | SV2 gửi cho bài mình trước Publish, kể cả khi chưa có khoản trừ | `409 lab-not-published`. Không xác nhận có vi phạm hay không. |
 | SV1 gửi cho bài SV2, TA ngoài lớp quyết định | `403 forbidden` kể cả khi khoản trừ đã được xử lý |
 | Bài cũ, khoản không bị trừ, điểm tay, kết quả test | `422 not-appealable` |
 | Bài cuối WA sau một bài AC, hoặc CE với danh sách test rỗng | Sau Publish hiện 0 điểm nếu không có chỉnh tay. Không hiện 10 điểm do danh sách khoản trừ rỗng. Không có khoản được khiếu nại. |
 | Thiếu giải thích hoặc lý do của TA, chỉ có khoảng trắng | `422 explanation-required` hoặc `422 reason-required` |
-| Ngay trước mốc 7 ngày và đúng mốc 7 ngày | Đề xuất nhận trước mốc, từ đúng mốc trả `409 appeal-window-closed`. Publish lặp không gia hạn. |
+| Ngay trước mốc 7 ngày và đúng mốc 7 ngày | Nhận trước mốc, từ đúng mốc trả `409 appeal-window-closed`. Publish lặp không gia hạn. |
 | Gửi hai lần, kể cả sau Reject, hoặc quyết định lại | `409 appeal-exists` hoặc `409 appeal-already-decided`. Một quyết định, một lần tính lại. |
 | Hai khoản khác nhau của cùng bài | Hai đơn độc lập. Thứ tự xử lý không làm thay đổi điểm cuối. |
 
 <a id="t3"></a>
 ## T3 · UI và 6 bước bàn giao cho Tuệ
 
-- [ ] **SV** xem điểm, lý do và bằng chứng nhất quán tại `/student/labs/:id` và `/student/submissions/:id`. Hiện hạn, trạng thái và phản hồi từng khoản. Trước Publish có cách thử gửi bằng ID bài và constraint công khai mà không tiết lộ khoản trừ.
-- [ ] **TA** có danh sách theo lab, mở được bài và bằng chứng, thấy giải thích, nhập lý do, xem điểm dự kiến rồi quyết định. Khi mở lại trang vẫn thấy người xử lý, giờ, lý do và điểm trước/sau. Xử lý phản hồi trùng rõ ràng.
+- [x] **SV** xem điểm, lý do và bằng chứng nhất quán tại `/student/labs/:id` và `/student/submissions/:id`. Hiện hạn, trạng thái và phản hồi từng khoản. Trước Publish có cách thử gửi bằng ID bài và constraint công khai mà không tiết lộ khoản trừ.
+- [x] **TA** có danh sách theo lab, mở được bài và bằng chứng, thấy giải thích, nhập lý do, xem điểm dự kiến rồi quyết định. Khi mở lại trang vẫn thấy người xử lý, giờ, lý do và điểm trước/sau. Xử lý phản hồi trùng rõ ràng.
 - [ ] **Tín bàn giao** URL, lab mẫu, thời hạn ngắn đủ nộp hai bài, cách thử hai lỗi bằng phiên SV, kết quả mong đợi và SHA cho Tuệ. Dùng form thử hoặc hướng dẫn gọi contract bằng phiên hiện tại, không để token xuất hiện trong video.
 
 | Bước | Tuệ thực hiện trên bản public | Tín đối chiếu |
@@ -103,7 +105,8 @@ Các tên lỗi và mốc biên sau cần nhóm duyệt cùng T1. Mọi ca từ 
 
 ### Chuẩn bị sớm và tích hợp ngày 14–15/12
 
-- [ ] Thêm `ACCESS.md` vào [.gitignore](.gitignore) trước khi tạo. Kiểm `git check-ignore -v ACCESS.md`, `git ls-files -- ACCESS.md` và `git log --all -- ACCESS.md`. Hai lệnh cuối phải rỗng. Chỉ dùng tài khoản chấm riêng cho Admin, TA, SV1, SV2, quyền quan sát chỉ đọc và hướng dẫn xác thực tải.
+- [x] Đã bỏ qua `ACCESS.md` trong [.gitignore](.gitignore). `git check-ignore -v ACCESS.md` khớp, `git ls-files -- ACCESS.md` và `git log --all -- ACCESS.md` đều rỗng.
+- [ ] Cấu hình tài khoản chấm riêng trên Render sau khi tích hợp. Ghi vào `ACCESS.md` của bản ZIP, bao gồm Admin, TA, SV1, SV2, tài khoản quan sát chỉ đọc và hướng dẫn chạy tải.
 - [ ] Kiểm lại [hạ tầng cũ](docs/deploy.md) và [URL PA4](PA4.md). Chuẩn bị `PA5.md` tại root với HTTPS, cách đọc SHA, từng bước deploy, nơi đặt cấu hình từng môi trường và rollback cả web lẫn worker. Ghi cách quay lại bản trước tương thích DB và chạy thử một bài sau rollback. Giữ bí mật ngoài tài liệu.
 - [ ] Phối hợp #63 để dùng chung nguồn SHA. Đề xuất hiện SHA tại footer công khai, ghi rõ vị trí trong `PA5.md`. So sánh với SHA tag, nếu rút gọn phải khớp đúng tiền tố và xác minh được commit. Kiểm cả worker đang nhận job, tránh dựa vào heartbeat cũ.
 - [ ] Nhận link logs, trace, dashboard, SLO và bằng chứng alert của Tùng. Thử quyền đọc với ID bài mới. Hỗ trợ Tuệ đối chiếu 80 bài, lỗi web và tác động điểm trong sự cố. Nhận lệnh chạy container, `load/RESULT.md` và đường dẫn post-mortem có thật. Đưa các link cùng FAQ vào `PA5.md`.

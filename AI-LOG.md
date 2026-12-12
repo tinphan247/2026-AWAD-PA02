@@ -1991,3 +1991,35 @@
   `node --test test/web/flow.test.js test/web/human-gate.test.js test/web/postgres-store.test.js test/unit/guardrail-no-model-marks.test.js`.
   All 23 baseline tests passed. These cover the existing flow and scoring
   safeguards. Appeals, live updates and production deployment remain open.
+
+## 2026-12-12 — Tín — Codex (GPT-6) — PA5 T1–T4 implementation
+
+- Changed: implemented the [web contract](docs/contract/pa5-web.md), owner-only
+  status polling and form handling, [migration 008](db/migrations/008_appeals.sql),
+  TA review history, appeal decisions and separate corrections. The PA5
+  worker skips rule/model checks on non-AC results (FAQ-04). The older
+  diagnostic path keeps its existing CE tests.
+- Rejected: adding the deduction to a score already floored at zero. With
+  deductions of 8 and 4, accepting the 4-point appeal restores 2 points.
+  The [two-store test](test/web/appeals.test.js) also exercises duplicate
+  decisions, rollback on an invalid actor and reading the history after restart.
+- Found and fixed: my first late-response test used `Promise.withResolvers()`.
+  It ran on Node 24 but `tsc --noEmit` reported TS2550 at
+  `test/web/status-client.test.js:60` with the project's ES2023 library.
+  The test now aborts before the async response resumes, keeping the compiler
+  settings unchanged. The regression asserts no stale render or extra timer.
+- Release preparation: added [PA5.md](PA5.md), an uncached Build footer and
+  optional private marking logins. Verified the footer and four roles with
+  synthetic values in `test/web/flow.test.js`. Git ignores `ACCESS.md`, and
+  neither the tracked files nor local history contained it.
+- Verified locally: `npm run lint`, `npm run format:check`, `npm run typecheck`
+  and `npm test` passed on Node 24.24.0 (450 passed, 12 Docker tests skipped,
+  0 failed). The [C2 HTTP walkthrough](test/web/postgres-store.test.js)
+  uses PGlite, a real queue and a fake judge. In a local browser with
+  simulated status changes, the student page showed queued → judging →
+  judged · AC with no reload. Switching previews #4 → #1 → #4 kept the
+  unpublished score hidden.
+- Pending: integrate the worker and observability branches, the load accounts
+  and the report links. Public release, rollback drill, actual model cost,
+  alert history and the tagged recording still require deployment evidence.
+  No real model, deployment credentials or production database were used locally.

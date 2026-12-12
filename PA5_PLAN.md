@@ -47,7 +47,7 @@ Mỗi người dự kiến **20 giờ**, gồm 17 giờ cho các gói việc đ�
 ## 2. Việc cần thống nhất trước khi code
 
 - [x] **Tín** đã [đối chiếu FAQ ngày 12/12](PA5_TIN_SPEC.md#faq). Theo [FAQ-13](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-13) và [FAQ-14](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-14), sinh viên có 7 ngày từ Publish, mỗi khoản trừ được khiếu nại một lần. Sau khi bác, TA có thể sửa điểm riêng kèm lý do.
-- [ ] **Tín** thêm `ACCESS.md` vào `.gitignore` trước khi tạo file, đưa thay đổi ignore vào PR đầu tiên trước khi gắn tag. Chỉ dùng tài khoản dành cho chấm bài.
+- [x] **Tín** đã thêm `ACCESS.md` vào `.gitignore` ở commit `45a351e` và kiểm tra lịch sử Git. Cấu hình tài khoản chấm riêng nằm trong [checklist phát hành](PA5_TIN_SPEC.md#t4).
 - [ ] **Tín + Tuệ** thống nhất đường nộp bài trên bản public, cách nhận ID, đọc trạng thái và nhận biết bài trùng. Kiểm tra bằng một bài thực sự vào queue và được worker xử lý. Không giả định endpoint PA2 và luồng web có cùng hành vi.
 - [ ] **Tín + Tùng** thống nhất cách nối HTTP với worker qua queue. Dùng ID của bài nộp để tra cứu, phân biệt với ID sinh viên. Thống nhất đơn vị thời gian, vị trí tạo trace và cách liên kết các lần thử lại.
 - [ ] **Tùng + Tuệ** thống nhất cách đọc số bài có gọi model, chi phí, số bản ghi và thời điểm queue hết việc của riêng lần chạy. Dùng lab riêng mỗi lần, không cần quyền DB trong container của giảng viên.

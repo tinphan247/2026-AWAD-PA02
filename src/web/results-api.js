@@ -69,6 +69,8 @@ export async function handleResults(req, res, path, user, store, clock) {
     const { fields, tooLarge } = await readForm(req, 64 * 1024);
     if (tooLarge) return fail(413, 'payload-too-large', 'Nội dung quá dài.');
     if (create) {
+      if (fields.submissionId !== undefined && fields.submissionId !== String(id))
+        return fail(422, 'not-appealable', 'Mã bài nộp không khớp.');
       if (now.getTime() >= Date.parse(lab.publishedAt) + APPEAL_WINDOW)
         return fail(409, 'appeal-window-closed', 'Đã hết hạn khiếu nại.');
       const constraintId = Number(fields.constraintId);

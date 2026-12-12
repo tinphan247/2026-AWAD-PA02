@@ -1397,6 +1397,12 @@ const ENHANCE_SCRIPT = `
   const subDetailTitle = document.getElementById('right-tab-submission-label');
   const subPreview = document.querySelector('[data-sub-preview]');
   const subLink = document.querySelector('[data-sub-link]');
+  const appealForm = document.querySelector('[data-appeal-by-id]');
+  appealForm?.addEventListener('submit', (event) => {
+    const id = appealForm.elements.namedItem('submissionId').value;
+    if (!/^[1-9][0-9]*$/.test(id)) return event.preventDefault();
+    appealForm.action = '/student/submissions/' + id + '/appeals';
+  });
   const latestDetail = subPreview?.querySelector('[data-sub-detail]');
   let previewRequest;
 

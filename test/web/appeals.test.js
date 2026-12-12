@@ -165,9 +165,17 @@ test('appeals enforce ownership before publication, one request per deduction an
   };
   const detail = '/student/submissions/' + sub.id;
   assert.doesNotMatch(await page(detail, sv), /name="explanation"/);
+  assert.match(await page('/student/labs/' + lab.id, sv), /data-appeal-by-id/);
   await post(path, '', form, 401, 'unauthorized');
   await post(path, 'sv2-token', form, 403, 'forbidden');
   await post(path, sv, form, 409, 'lab-not-published');
+  const earlyForm = await fetch(base + path, {
+    method: 'POST',
+    headers: { cookie: 'leetkob_session=' + sv, accept: 'text/html' },
+    body: new URLSearchParams(form),
+  });
+  assert.equal(earlyForm.status, 409);
+  assert.match(await earlyForm.text(), /lab-not-published/);
   store.publishLab(lab.id, now.toISOString());
   assert.match(await page(detail, sv), /name="explanation"/);
   await post(path, sv, { ...form, explanation: '   ' }, 422, 'explanation-required');
@@ -205,7 +213,11 @@ test('appeals enforce ownership before publication, one request per deduction an
     assert.match(html, /See line one\./);
     assert.match(html, /Confirmed\./);
     assert.match(html, /2 \/ 10/);
-    assert.doesNotMatch(html, /name="explanation"/);
+    assert.doesNotMatch(html, /Vì sao bạn không vi phạm ràng buộc này/);
+    assert.doesNotMatch(
+      html.replace(/<form data-appeal-by-id[^]*?<\/form>/, ''),
+      /name="explanation"/,
+    );
   }
   const [v] = store.listVerdictsForSubmission(sub.id);
   assert.ok(v);

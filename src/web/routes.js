@@ -541,6 +541,21 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           </div>
           <div class="lc-card-body lc-hidden" data-left-pane="submissions">
             ${submissionListRows}
+            ${
+              latest
+                ? `<details class="card">
+              <summary>Khiếu nại theo mã bài nộp</summary>
+              <p class="muted">Chỉ áp dụng cho khoản trừ đã công bố của bài được tính. Mỗi khoản được gửi một lần trong 7 ngày.</p>
+              <form data-appeal-by-id method="post" action="/student/submissions/${latest.id}/appeals">
+                <label>Mã bài nộp của bạn <input type="text" inputmode="numeric" pattern="[1-9][0-9]*" required name="submissionId" value="${latest.id}"></label>
+                <label>Ràng buộc <select name="constraintId" required>
+                ${lab.constraints.map((c) => `<option value="${c.id}">${escapeHtml(c.text)}</option>`).join('')}
+                </select></label>
+                <label>Giải thích <textarea required rows="2" name="explanation" placeholder="Vì sao bạn không vi phạm?"></textarea></label>
+                <button type="submit" class="btn btn-primary">Gửi khiếu nại</button>
+              </form></details>`
+                : ''
+            }
           </div>
         </section>
 

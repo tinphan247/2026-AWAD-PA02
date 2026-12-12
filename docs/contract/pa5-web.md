@@ -5,6 +5,11 @@ All three endpoints return JSON with `Cache-Control: no-store`. POST bodies use
 `application/x-www-form-urlencoded` (maximum 64 KiB). Send IDs as positive decimal
 integers. Times use UTC ISO 8601. The server determines the actor and time.
 
+For a native browser form explicitly requesting `text/html`, the same POST
+handlers redirect (303) to the relevant submission on success and render
+the same status, problem suffix and detail on errors. API clients should use
+`Accept: application/json` or the default `*/*`.
+
 ## Read the judge result
 
 `POST /student/labs/4/submit` with `sourceCode` creates a submission and

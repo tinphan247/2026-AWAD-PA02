@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createServer } from 'node:http';
+import { createApp } from '../../src/app.js';
 
 import { createWebStore } from '../../src/web/store.js';
 import { createPostgresWebStore } from '../../src/web/postgres-store.js';
@@ -111,3 +113,72 @@ for (const postgres of [false, true]) {
     },
   );
 }
+
+test('appeals enforce ownership before publication, one request per deduction and exactly seven days', async (t) => {
+  const store = createWebStore();
+  const { lab, sub, a, b } = await seed(store);
+  let time = now.getTime();
+  const app = createApp({ webStore: store, clock: { now: () => new Date(time) } });
+  const server = createServer(app.handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const addr = server.address();
+  assert.ok(addr && typeof addr !== 'string');
+  const base = 'http://127.0.0.1:' + addr.port;
+  const path = '/student/submissions/' + sub.id + '/appeals';
+  /** @param {string} route @param {string} token @param {Record<string,string>} body @param {number} status @param {string} [error] */
+  async function post(route, token, body, status, error) {
+    const res = await fetch(base + route, {
+      method: 'POST',
+      headers: { cookie: 'leetkob_session=' + token },
+      body: new URLSearchParams(body),
+      redirect: 'manual',
+    });
+    assert.equal(res.status, status);
+    const data = /** @type {Record<string,string|number>} */ (await res.json());
+    if (error) {
+      assert.equal(res.headers.get('content-type'), 'application/problem+json');
+      assert.equal(data.type, 'https://leetkob.example/problems/' + error);
+      assert.equal(data.status, status);
+    }
+    return data;
+  }
+  const form = { constraintId: String(a.id), explanation: 'I did not use that algorithm.' };
+  const sv = 'sv1-token',
+    ta = 'ta1-token';
+  await post(path, '', form, 401, 'unauthorized');
+  await post(path, 'sv2-token', form, 403, 'forbidden');
+  await post(path, sv, form, 409, 'lab-not-published');
+  store.publishLab(lab.id, now.toISOString());
+  await post(path, sv, { ...form, explanation: '   ' }, 422, 'explanation-required');
+  await post(path, sv, { ...form, constraintId: '900' }, 422, 'not-appealable');
+  assert.deepEqual(store.listAppeals(sub.id), []);
+  const created = await post(path, sv, form, 201);
+  assert.equal(created.status, 'pending');
+  const decision = '/ta/appeals/' + created.id + '/decision';
+  const reject = { decision: 'rejected', reason: 'See line one.' };
+  await post(decision, sv, reject, 403, 'forbidden');
+  await post(decision, 'ta2-token', reject, 403, 'forbidden');
+  await post(decision, ta, { ...reject, reason: ' ' }, 422, 'reason-required');
+  await post(decision, ta, { ...reject, decision: 'corrected' }, 422, 'invalid-decision');
+  const rejected = await post(decision, ta, reject, 200);
+  assert.equal(rejected.before, rejected.after);
+  await post(decision, ta, reject, 409, 'appeal-already-decided');
+  await post(path, sv, form, 409, 'appeal-exists');
+  await post(path, 'sv2-token', form, 403, 'forbidden');
+  time += 7 * 86400000 - 1;
+  const second = await post(path, sv, { ...form, constraintId: String(b.id) }, 201);
+  time++;
+  await post(path, sv, form, 409, 'appeal-window-closed');
+  const accepted = await post(
+    '/ta/appeals/' + second.id + '/decision',
+    ta,
+    { decision: 'accepted', reason: 'Confirmed.' },
+    200,
+  );
+  assert.equal(accepted.after, 2);
+  assert.equal(store.listAppeals(sub.id).length, 2);
+});

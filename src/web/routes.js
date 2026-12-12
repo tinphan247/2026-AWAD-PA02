@@ -964,7 +964,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
 
     const user = await currentUser(req);
 
-    if (await handleResults(req, res, path, user, store)) return true;
+    if (await handleResults(req, res, path, user, store, clock)) return true;
 
     if (path === '/ta' || path.startsWith('/ta/')) {
       if (user === null) {

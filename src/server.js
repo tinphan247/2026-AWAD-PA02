@@ -5,7 +5,7 @@ import { createApp } from './app.js';
 /**
  * Start the HTTP server on an ephemeral port by default.
  *
- * @param {{ port?: number, host?: string, webStore?: any, logger?: any, tracer?: any }} [options]
+ * @param {{ port?: number, host?: string, webStore?: any, logger?: any, tracer?: any, metrics?: any }} [options]
  * @returns {Promise<{ server: import('node:http').Server, url: string }>}
  */
 export function startServer({
@@ -14,8 +14,9 @@ export function startServer({
   webStore,
   logger = null,
   tracer = null,
+  metrics = null,
 } = {}) {
-  const server = createServer(createApp({ webStore, logger, tracer }).handler);
+  const server = createServer(createApp({ webStore, logger, tracer, metrics }).handler);
 
   return new Promise((resolve, reject) => {
     server.once('error', reject);

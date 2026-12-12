@@ -233,6 +233,7 @@ test('queue: migrations apply once and are recorded', async () => {
       '003_lab_sample_seed.sql',
       '004_observability.sql',
       '005_trace_spans.sql',
+      '006_http_metrics.sql',
     ],
   );
   await db.close();

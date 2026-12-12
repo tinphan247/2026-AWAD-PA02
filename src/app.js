@@ -41,6 +41,7 @@ function sendJson(res, status, body) {
  *   webStore?: ReturnType<typeof createWebStore>,
  *   logger?: ReturnType<typeof import('./obs/logger.js').createLogger> | null,
  *   tracer?: ReturnType<typeof import('./obs/trace.js').createTraceRecorder> | null,
+ *   metrics?: ReturnType<typeof import('./obs/http-metrics.js').createHttpMetricsCollector> | null,
  * }} [options]
  * @returns {{
  *   handler: import('node:http').RequestListener,
@@ -61,6 +62,7 @@ export function createApp({
   webStore,
   logger = null,
   tracer = null,
+  metrics = null,
 } = {}) {
   const store = repo ?? createMemoryRepo({ seed });
   const serverClock = clock ?? { now: () => new Date() };
@@ -112,6 +114,18 @@ export function createApp({
 
   /** @type {import('node:http').RequestListener} */
   const handler = (req, res) => {
+    const startedAtMs = metrics !== null ? Date.now() : 0;
+    if (metrics !== null) {
+      res.once('finish', () => {
+        const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+        metrics.record({
+          method: req.method ?? 'GET',
+          pathname,
+          statusCode: res.statusCode,
+          durationMs: Date.now() - startedAtMs,
+        });
+      });
+    }
     route(req, res).catch(() => {
       if (res.headersSent) {
         res.destroy();

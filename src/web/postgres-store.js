@@ -21,6 +21,11 @@
 
 import { defaultSeed } from './store.js';
 import { isBanList, newSampleSeed } from '../domain/labs.js';
+import {
+  queryPostgresDashboard,
+  queryPostgresLabSummary,
+  upsertHttpMetricBuckets,
+} from '../obs/dashboard-queries.js';
 import { enqueueJob } from '../queue/claim.js';
 
 /** @param {string} token @returns {string} */
@@ -649,6 +654,28 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
         status: row.status,
         attributes: row.attributes_json ?? {},
       }));
+    },
+
+    /**
+     * @param {import('../obs/http-metrics.js').HttpMetricBucket[]} buckets
+     * @returns {Promise<void>}
+     */
+    async recordHttpMetrics(buckets) {
+      await upsertHttpMetricBuckets(db, buckets);
+    },
+
+    /**
+     * @param {{ from: string, to: string, labId?: number | null, now?: () => Date }} filter
+     */
+    async queryDashboard(filter) {
+      return queryPostgresDashboard(db, filter);
+    },
+
+    /**
+     * @param {{ labId: number, from?: string | null, to?: string | null }} filter
+     */
+    async queryLabSummary(filter) {
+      return queryPostgresLabSummary(db, filter);
     },
   };
 }

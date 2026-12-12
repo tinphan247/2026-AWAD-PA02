@@ -1999,3 +1999,14 @@
 - Found and fixed during tests-first verification: [src/obs/redact.js](src/obs/redact.js) matched `/token/i`, which masked `tokensIn` and `tokensOut` in trace span attributes as `'[REDACTED]'`; tightened the key regex to match auth/session tokens without masking token counts.
 - Rejected: logging failed model calls into `calls.jsonl`; kept `calls.jsonl` for answered eval calls while recording failures/timeouts in `model_calls` in Postgres.
 - Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (448 passed, 0 failed, 12 Docker tests skipped).
+
+## 2026-12-12 — Tùng — Antigravity (Gemini 4 Hydrogen): PA#5 G3 dashboard, HTTP metrics, and C4 lab summary
+
+- Prompt (Tùng's own words): "làm tiếp PR-G3".
+- Changed:
+  - Added [db/migrations/006_http_metrics.sql](db/migrations/006_http_metrics.sql) creating `http_metrics_1m` for 1-minute HTTP request/error/latency buckets.
+  - Added [src/obs/http-metrics.js](src/obs/http-metrics.js) (`normalizeRouteGroup`, `createHttpMetricsCollector`) which skips DB writes when idle so Neon can scale to zero, and wired it into [src/app.js](src/app.js), [src/server.js](src/server.js), and [src/main.js](src/main.js).
+  - Added [src/obs/dashboard-queries.js](src/obs/dashboard-queries.js) computing all 5 required metric groups (HTTP traffic/errors, queue depth & oldest queued age, judge/E2E p50/p95, model calls including errors/timeouts, unsure rate & lab spend vs cap) plus `queryPostgresLabSummary` for C4 reconciliation without DB access.
+  - Added `/ops/dashboard`, `/ops/api/dashboard`, and `/ops/api/labs/:labId/summary` in [src/web/ops-routes.js](src/web/ops-routes.js).
+- Rejected: running a periodic DB scrape or adding an external metrics server; kept zero new dependencies and on-demand SQL aggregation over Postgres.
+- Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (451 passed, 0 failed, 12 Docker tests skipped).

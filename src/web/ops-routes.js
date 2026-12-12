@@ -25,6 +25,48 @@ function sendJson(res, status, body) {
 
 const TRACE_API_ROUTE = /^\/ops\/api\/traces\/(\d+)$/;
 const TRACE_PAGE_ROUTE = /^\/ops\/traces\/(\d+)$/;
+const LAB_SUMMARY_API_ROUTE = /^\/ops\/api\/labs\/(\d+)\/summary$/;
+
+/**
+ * @param {'dashboard' | 'logs' | 'trace'} active
+ * @returns {string}
+ */
+function opsNav(active) {
+  return `<ul class="tabs" style="margin-bottom:1rem;">
+    <li><a href="/ops/dashboard"${active === 'dashboard' ? ' aria-current="page"' : ''}>Dashboard</a></li>
+    <li><a href="/ops/logs"${active === 'logs' ? ' aria-current="page"' : ''}>Log vận hành</a></li>
+  </ul>`;
+}
+
+/**
+ * @param {URLSearchParams} searchParams
+ * @returns {{ from: string, to: string, windowKey: string }}
+ */
+function parseTimeWindow(searchParams) {
+  const now = new Date();
+  const windowKey = searchParams.get('window') ?? '1h';
+  const fromParam = searchParams.get('from');
+  const toParam = searchParams.get('to');
+  if (
+    fromParam &&
+    toParam &&
+    !Number.isNaN(Date.parse(fromParam)) &&
+    !Number.isNaN(Date.parse(toParam))
+  ) {
+    return {
+      from: new Date(fromParam).toISOString(),
+      to: new Date(toParam).toISOString(),
+      windowKey: 'custom',
+    };
+  }
+  const minutes =
+    windowKey === '15m' ? 15 : windowKey === '6h' ? 360 : windowKey === '24h' ? 1440 : 60;
+  return {
+    from: new Date(now.getTime() - minutes * 60_000).toISOString(),
+    to: now.toISOString(),
+    windowKey,
+  };
+}
 
 /**
  * @param {string | null} raw
@@ -88,6 +130,155 @@ export function createOpsRoutes({ store }) {
     const levelRaw = url.searchParams.get('level')?.trim() || null;
     const level =
       levelRaw === 'info' || levelRaw === 'warn' || levelRaw === 'error' ? levelRaw : null;
+
+    const labSummaryId = parseOptionalInt(LAB_SUMMARY_API_ROUTE.exec(path)?.[1] ?? null);
+    if (labSummaryId !== null) {
+      const fromRaw = url.searchParams.get('from');
+      const toRaw = url.searchParams.get('to');
+      const from =
+        fromRaw && !Number.isNaN(Date.parse(fromRaw)) ? new Date(fromRaw).toISOString() : null;
+      const to = toRaw && !Number.isNaN(Date.parse(toRaw)) ? new Date(toRaw).toISOString() : null;
+      const summary = await store.queryLabSummary({ labId: labSummaryId, from, to });
+      if (summary === null) {
+        sendJson(res, 404, { error: 'lab_not_found' });
+        return true;
+      }
+      sendJson(res, 200, summary);
+      return true;
+    }
+
+    if (path === '/ops/api/dashboard') {
+      const { from, to } = parseTimeWindow(url.searchParams);
+      const labIdFilter = parseOptionalInt(url.searchParams.get('labId'));
+      const data = await store.queryDashboard({ from, to, labId: labIdFilter });
+      sendJson(res, 200, data);
+      return true;
+    }
+
+    if (path === '/ops/dashboard') {
+      const { from, to, windowKey } = parseTimeWindow(url.searchParams);
+      const labIdFilter = parseOptionalInt(url.searchParams.get('labId'));
+      const data = await store.queryDashboard({ from, to, labId: labIdFilter });
+      const allLabs = await store.listLabs(null);
+      const labOptions = allLabs
+        .map(
+          (l) =>
+            `<option value="${l.id}"${labIdFilter === l.id ? ' selected' : ''}>#${l.id} · ${escapeHtml(l.title)}</option>`,
+        )
+        .join('');
+
+      const modelRows =
+        data.model.byModel.length === 0
+          ? '<tr><td colspan="7" class="muted">Chưa có lệnh gọi model trong khoảng thời gian này.</td></tr>'
+          : data.model.byModel
+              .map(
+                (/** @type {any} */ m) => `<tr>
+                  <td>${escapeHtml(m.provider)}</td>
+                  <td><code>${escapeHtml(m.model)}</code></td>
+                  <td>${m.calls}</td>
+                  <td>${m.answered}</td>
+                  <td>${m.error} / ${m.timeout}</td>
+                  <td>${m.tokensIn} / ${m.tokensOut}</td>
+                  <td>$${m.costUsd.toFixed(6)}</td>
+                </tr>`,
+              )
+              .join('');
+
+      const labRows =
+        data.quality.labs.length === 0
+          ? '<tr><td colspan="6" class="muted">Chưa có lab nào.</td></tr>'
+          : data.quality.labs
+              .map(
+                (/** @type {any} */ l) => `<tr>
+                  <td>#${l.labId} · ${escapeHtml(l.title)}</td>
+                  <td>${l.submissionsCount}</td>
+                  <td>${l.distinctModelSubmissions}</td>
+                  <td>${l.modelCalls}</td>
+                  <td>$${l.spentUsd.toFixed(6)} / $${l.costCapUsd.toFixed(2)}</td>
+                  <td>${l.capUsagePct.toFixed(1)}%</td>
+                </tr>`,
+              )
+              .join('');
+
+      const dashBody = `${opsNav('dashboard')}
+        <div class="page-header">
+          <div>
+            <h1>Dashboard vận hành (Chỉ đọc)</h1>
+            <p class="page-meta">Khoảng: <code>${escapeHtml(from)}</code> → <code>${escapeHtml(to)}</code></p>
+          </div>
+          <a class="btn btn-secondary" href="/ops/api/dashboard?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${labIdFilter ? `&labId=${labIdFilter}` : ''}">JSON API</a>
+        </div>
+        <div class="card" style="margin-bottom:1rem;">
+          <form method="get" action="/ops/dashboard" style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end;">
+            <div>
+              <label for="window">Khoảng thời gian</label>
+              <select id="window" name="window">
+                <option value="15m"${windowKey === '15m' ? ' selected' : ''}>15 phút</option>
+                <option value="1h"${windowKey === '1h' ? ' selected' : ''}>1 giờ</option>
+                <option value="6h"${windowKey === '6h' ? ' selected' : ''}>6 giờ</option>
+                <option value="24h"${windowKey === '24h' ? ' selected' : ''}>24 giờ</option>
+              </select>
+            </div>
+            <div>
+              <label for="labId">Lab</label>
+              <select id="labId" name="labId">
+                <option value="">Tất cả lab</option>
+                ${labOptions}
+              </select>
+            </div>
+            <button type="submit">Lọc</button>
+          </form>
+        </div>
+
+        <h2>1. HTTP Traffic &amp; Lỗi</h2>
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Tổng request</div><div class="kpi-value">${data.http.totalRequests}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Tốc độ (req/phút)</div><div class="kpi-value">${data.http.rpm}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Lỗi 4xx / 5xx</div><div class="kpi-value">${data.http.err4xx} / ${data.http.err5xx}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Độ trễ TB / Max</div><div class="kpi-value">${data.http.avgLatencyMs} / ${data.http.maxLatencyMs} ms</div></div>
+        </div>
+
+        <h2>2. Hàng đợi &amp; Độ trễ Judge / E2E</h2>
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Job chờ / đang chấm / lỗi</div><div class="kpi-value">${data.queue.queuedCount} / ${data.queue.claimedCount} / ${data.queue.failedCount}</div></div>
+          <div class="kpi-card"><div class="kpi-label">Job chờ cũ nhất</div><div class="kpi-value">${data.queue.oldestQueuedAgeSec} s</div></div>
+          <div class="kpi-card"><div class="kpi-label">Judge p50 / p95</div><div class="kpi-value">${data.latency.judgeMs.p50} / ${data.latency.judgeMs.p95} ms</div></div>
+          <div class="kpi-card"><div class="kpi-label">E2E p50 / p95</div><div class="kpi-value">${data.latency.e2eMs.p50} / ${data.latency.e2eMs.p95} ms</div></div>
+        </div>
+
+        <h2>3. Model Calls &amp; Chất lượng</h2>
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Tổng calls (OK / Err / Timeout)</div><div class="kpi-value">${data.model.totalCalls} (${data.model.answeredCalls}/${data.model.errorCalls}/${data.model.timeoutCalls})</div></div>
+          <div class="kpi-card"><div class="kpi-label">Model p50 / p95</div><div class="kpi-value">${data.model.latencyP50Ms} / ${data.model.latencyP95Ms} ms</div></div>
+          <div class="kpi-card"><div class="kpi-label">Tỷ lệ unsure</div><div class="kpi-value">${(data.quality.unsureRate * 100).toFixed(1)}% (${data.quality.unsureVerdicts}/${data.quality.totalVerdicts})</div></div>
+          <div class="kpi-card"><div class="kpi-label">Số bài đã gọi model</div><div class="kpi-value">${data.quality.distinctModelSubmissions}</div></div>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:1rem;">
+          <table>
+            <thead><tr><th>Provider</th><th>Model</th><th>Calls</th><th>Answered</th><th>Error / Timeout</th><th>Tokens (In/Out)</th><th>Chi phí</th></tr></thead>
+            <tbody>${modelRows}</tbody>
+          </table>
+        </div>
+
+        <h2>4. Chi phí từng Lab so với trần</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Lab</th><th>Bài nộp</th><th>Bài gọi model</th><th>Model calls</th><th>Đã chi / Trần</th><th>% Trần</th></tr></thead>
+            <tbody>${labRows}</tbody>
+          </table>
+        </div>`;
+
+      sendHtml(
+        res,
+        200,
+        layout({ title: 'Dashboard vận hành', user, body: dashBody, wide: true }),
+        {
+          'cache-control': 'no-store',
+        },
+      );
+      return true;
+    }
 
     const traceApiId = parseOptionalInt(TRACE_API_ROUTE.exec(path)?.[1] ?? null);
     if (traceApiId !== null) {
@@ -196,7 +387,7 @@ export function createOpsRoutes({ store }) {
               )
               .join('');
 
-      const body = `<div class="page-header">
+      const body = `${opsNav('logs')}<div class="page-header">
           <div>
             <h1>Log vận hành (Chỉ đọc)</h1>
             <p class="page-meta">Liên kết web &amp; worker theo submissionId / traceId. Đã lọc bỏ secrets, PII và source code.</p>

@@ -78,6 +78,7 @@ function toSubmission(row) {
     studentId: Number(row.student_id),
     sourceCode: String(row.source_code),
     status: row.status,
+    judgeVerdict: row.judge_verdict,
     counted: Boolean(row.is_counted),
     submittedAt: new Date(row.created_at).toISOString(),
     tests:
@@ -298,7 +299,7 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
       }
       const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
       const { rows } = await db.query(
-        `SELECT id, lab_id, student_id, source_code, status, is_counted, created_at, test_results_json
+        `SELECT id, lab_id, student_id, source_code, status, judge_verdict, is_counted, created_at, test_results_json
            FROM submissions ${where} ORDER BY id`,
         params,
       );
@@ -337,7 +338,7 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      */
     async findSubmission(id) {
       const { rows } = await db.query(
-        'SELECT id, lab_id, student_id, source_code, status, is_counted, created_at, test_results_json FROM submissions WHERE id = $1',
+        'SELECT id, lab_id, student_id, source_code, status, judge_verdict, is_counted, created_at, test_results_json FROM submissions WHERE id = $1',
         [id],
       );
       return rows[0] ? toSubmission(rows[0]) : null;
@@ -359,7 +360,7 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
         const { rows } = await tx.query(
           `INSERT INTO submissions (lab_id, student_id, source_code, is_counted)
            VALUES ($1, $2, $3, true)
-           RETURNING id, lab_id, student_id, source_code, status, is_counted, created_at, test_results_json`,
+           RETURNING id, lab_id, student_id, source_code, status, judge_verdict, is_counted, created_at, test_results_json`,
           [labId, studentId, sourceCode],
         );
         const submission = toSubmission(rows[0]);

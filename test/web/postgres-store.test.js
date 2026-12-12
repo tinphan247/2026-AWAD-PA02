@@ -409,6 +409,8 @@ test('a submitted lab is judged by the worker through the postgres store', async
   });
 
   assert.equal(await processNextJob({ db, workerId: 'w1', judge }), 'done');
+  assert.equal((await store.findSubmission(submissionId)).judgeVerdict, 'WA');
+  assert.equal((await store.listSubmissions({ labId: lab.id }))[0].judgeVerdict, 'WA');
 
   const page = await fetch(`${base}/student/submissions/${submissionId}`, { headers: { cookie } });
   assert.equal(page.status, 200);

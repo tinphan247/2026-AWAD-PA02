@@ -118,7 +118,8 @@ test('ops logs: correlate web submit and worker job by submissionId without leak
     headers: { cookie: observerCookie },
   });
   assert.equal(apiRes.status, 200);
-  const payload = await apiRes.json();
+  /** @type {{ logs: Array<{ service: string, event: string, traceId: string | null }> }} */
+  const payload = /** @type {any} */ (await apiRes.json());
   assert.ok(Array.isArray(payload.logs));
   assert.ok(
     payload.logs.some((entry) => entry.service === 'web' && entry.event === 'submission.received'),

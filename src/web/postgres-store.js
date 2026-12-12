@@ -84,6 +84,7 @@ function toSubmission(row) {
       /** @type {Array<{ name: string, verdict: 'AC' | 'WA' | 'TLE' | 'MLE' | 'RE' | 'CE' }>} */ (
         row.test_results_json ?? []
       ),
+    traceId: row.trace_id ?? null,
   };
 }
 
@@ -347,20 +348,20 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      * Only the last submission of a student in a lab is counted (FAQ-02), and the
      * new one is queued for the worker in the same transaction.
      *
-     * @param {{ labId: number, studentId: number, sourceCode: string, submittedAt: string }} input
+     * @param {{ labId: number, studentId: number, sourceCode: string, submittedAt: string, traceId?: string | null }} input
      * @returns {Promise<Submission>}
      */
-    async createSubmission({ labId, studentId, sourceCode }) {
+    async createSubmission({ labId, studentId, sourceCode, traceId = null }) {
       return db.transaction(async (tx) => {
         await tx.query(
           'UPDATE submissions SET is_counted = false WHERE lab_id = $1 AND student_id = $2',
           [labId, studentId],
         );
         const { rows } = await tx.query(
-          `INSERT INTO submissions (lab_id, student_id, source_code, is_counted)
-           VALUES ($1, $2, $3, true)
-           RETURNING id, lab_id, student_id, source_code, status, is_counted, created_at, test_results_json`,
-          [labId, studentId, sourceCode],
+          `INSERT INTO submissions (lab_id, student_id, source_code, is_counted, trace_id)
+           VALUES ($1, $2, $3, true, $4)
+           RETURNING id, lab_id, student_id, source_code, status, is_counted, created_at, test_results_json, trace_id`,
+          [labId, studentId, sourceCode, traceId],
         );
         const submission = toSubmission(rows[0]);
         await enqueueJob(tx, submission.id);
@@ -509,6 +510,74 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
         latencyMs: Number(row.latency_ms ?? 0),
         costUsd: Number(row.cost_usd ?? 0),
         at: new Date(row.created_at).toISOString(),
+      }));
+    },
+
+    /**
+     * @param {import('../obs/logger.js').OpsLogEntry} entry
+     * @returns {Promise<void>}
+     */
+    async appendOpsLog(entry) {
+      await db.query(
+        `INSERT INTO ops_logs
+           (ts, level, service, event, trace_id, submission_id, lab_id, job_id, attempt, fields_json)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          entry.ts,
+          entry.level,
+          entry.service,
+          entry.event,
+          entry.traceId,
+          entry.submissionId,
+          entry.labId,
+          entry.jobId,
+          entry.attempt,
+          JSON.stringify(entry.fields),
+        ],
+      );
+    },
+
+    /**
+     * @param {{ submissionId?: number | null, traceId?: string | null, level?: string | null, limit?: number }} [filter]
+     * @returns {Promise<Array<import('../obs/logger.js').OpsLogEntry & { id: number }>>}
+     */
+    async queryOpsLogs(filter = {}) {
+      const limit = Math.min(200, Math.max(1, filter.limit ?? 100));
+      /** @type {string[]} */
+      const conditions = [];
+      /** @type {any[]} */
+      const params = [];
+      if (filter.submissionId != null) {
+        params.push(filter.submissionId);
+        conditions.push(`submission_id = $${params.length}`);
+      }
+      if (filter.traceId != null && filter.traceId !== '') {
+        params.push(filter.traceId);
+        conditions.push(`trace_id = $${params.length}`);
+      }
+      if (filter.level != null && filter.level !== '') {
+        params.push(filter.level);
+        conditions.push(`level = $${params.length}`);
+      }
+      const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+      params.push(limit);
+      const { rows } = await db.query(
+        `SELECT id, ts, level, service, event, trace_id, submission_id, lab_id, job_id, attempt, fields_json
+           FROM ops_logs ${where} ORDER BY ts ASC, id ASC LIMIT $${params.length}`,
+        params,
+      );
+      return rows.map((row) => ({
+        id: Number(row.id),
+        ts: new Date(row.ts).toISOString(),
+        level: row.level,
+        service: row.service,
+        event: String(row.event),
+        traceId: row.trace_id ?? null,
+        submissionId: row.submission_id === null ? null : Number(row.submission_id),
+        labId: row.lab_id === null ? null : Number(row.lab_id),
+        jobId: row.job_id === null ? null : Number(row.job_id),
+        attempt: row.attempt === null ? null : Number(row.attempt),
+        fields: row.fields_json ?? {},
       }));
     },
   };

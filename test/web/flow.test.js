@@ -265,6 +265,38 @@ test('the PA#3 flow: TA creates a lab, student submits, TA reviews and decides',
   }
 });
 
+test('marking logins use private configuration for all roles and omit demo buttons', async (t) => {
+  const values = ['admin-token', 'ta1-token', 'sv1-token', 'sv2-token'].map((alias, i) => [
+    alias,
+    'synthetic-for-testing-only-' + i,
+  ]);
+  const prev = process.env.MARKING_ACCOUNTS;
+  t.after(() => {
+    if (prev === undefined) delete process.env.MARKING_ACCOUNTS;
+    else process.env.MARKING_ACCOUNTS = prev;
+  });
+  process.env.MARKING_ACCOUNTS = '{}';
+  assert.throws(() => createApp(), /Invalid MARKING_ACCOUNTS/);
+  process.env.MARKING_ACCOUNTS = JSON.stringify(Object.fromEntries(values));
+  const app = await start();
+  t.after(() => app.close());
+  const html = await (await fetch(app.base + '/')).text();
+  assert.doesNotMatch(html, /synthetic-for-testing-only|ta1-token|sv1-token/);
+  assert.match(html, /type="password"/);
+  for (const [, token] of values) {
+    assert.ok(token);
+    const cookie = await login(app.base, token);
+    const res = await fetch(app.base + '/', { headers: { cookie }, redirect: 'manual' });
+    assert.equal(res.status, 303);
+  }
+  const demo = await fetch(app.base + '/login', {
+    method: 'POST',
+    body: new URLSearchParams({ token: 'ta1-token' }),
+    redirect: 'manual',
+  });
+  assert.equal(demo.status, 401);
+});
+
 test('the public login footer shows the deployed SHA without caching or arbitrary metadata', async (t) => {
   const previous = process.env.RENDER_GIT_COMMIT;
   const fallback = process.env.BUILD_SHA;

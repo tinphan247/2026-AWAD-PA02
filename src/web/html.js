@@ -919,7 +919,7 @@ label {
   font-size: 0.92rem;
   color: var(--color-text);
 }
-input[type=text], input[type=datetime-local], input[type=file], select, textarea {
+input[type=text], input[type=password], input[type=datetime-local], input[type=file], select, textarea {
   width: 100%;
   padding: 0.55rem 0.75rem;
   font: inherit;

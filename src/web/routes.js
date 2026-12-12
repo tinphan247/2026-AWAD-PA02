@@ -28,6 +28,7 @@ import { clearCookie, parseCookies, readForm, serializeCookie, SESSION_COOKIE } 
 import { escapeHtml, layout, redirect, renderCppLines, sendError, sendHtml } from './html.js';
 import { workspaceScriptHash } from './workspace-client.js';
 import { handleResults } from './results-api.js';
+import { markingAccounts } from './marking.js';
 
 /** @typedef {ReturnType<typeof import('./store.js').createWebStore>} WebStore */
 /** @typedef {import('./store.js').Submission} Submission */
@@ -105,6 +106,12 @@ function renderLabInfo(lab, titleTag = 'strong') {
  * @param {{ store: WebStore, clock?: { now: () => Date } }} deps
  */
 export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
+  const accounts = markingAccounts(process.env.MARKING_ACCOUNTS);
+  /** @param {string} token */
+  function signedInUser(token) {
+    const key = accounts === null ? token : accounts.get(token);
+    return key ? store.findUserByToken(key) : null;
+  }
   /**
    * @param {import('node:http').IncomingMessage} req
    * @returns {Promise<import('./store.js').User | null>}
@@ -112,7 +119,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
   async function currentUser(req) {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
     if (token === undefined || token.length === 0) return null;
-    return store.findUserByToken(token);
+    return signedInUser(token);
   }
 
   /**
@@ -153,15 +160,19 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         ${error === null ? '' : `<div class="error" role="alert">${escapeHtml(error)}</div>`}
         <form method="post" action="/login">
           <label for="token">Token đăng nhập</label>
-          <input id="token" type="text" name="token" autocomplete="off" placeholder="Nhập hoặc chọn token bên dưới..." required>
+          <input id="token" type="${accounts ? 'password' : 'text'}" name="token" autocomplete="off" placeholder="Nhập token đăng nhập" required>
           <div style="margin-top: 1rem;">
             <button type="submit" style="width: 100%;">Đăng nhập</button>
           </div>
         </form>
-        <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--color-border);">
+        ${
+          accounts
+            ? ''
+            : `<div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--color-border);">
           <p class="muted" style="margin: 0 0 0.4rem;">Tài khoản demo (PA3.md) — bấm để điền nhanh:</p>
           <div class="token-chips">${chips}</div>
-        </div>
+        </div>`
+        }
       </div>
     </div>`;
     sendHtml(res, error === null ? 200 : 401, layout({ title: 'Đăng nhập', body }), {
@@ -983,7 +994,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
 
       const form = await readForm(req, 64 * 1024);
       const token = (form.fields.token ?? '').trim();
-      const user = token.length === 0 ? null : await store.findUserByToken(token);
+      const user = token.length === 0 ? null : await signedInUser(token);
       if (user === null) {
         renderLogin(res, 'Token không hợp lệ.');
         return true;

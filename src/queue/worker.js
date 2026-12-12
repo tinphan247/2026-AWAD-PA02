@@ -5,6 +5,7 @@
  * tested without Docker or a model.
  */
 
+import { runWithLogContext } from '../obs/logger.js';
 import {
   DEFAULT_LEASE_MS,
   DEFAULT_MAX_ATTEMPTS,
@@ -19,6 +20,7 @@ import {
  *   id: number,
  *   labId: number,
  *   sourceCode: string,
+ *   traceId?: string | null,
  *   constraints: Array<{ id: number, text: string, kind: string, deduction: number }>,
  *   identities?: string[],
  *   studentName?: string,
@@ -33,6 +35,7 @@ import {
  *   judge: Judge,
  *   leaseMs?: number,
  *   maxAttempts?: number,
+ *   logger?: ReturnType<typeof import('../obs/logger.js').createLogger> | null,
  * }} WorkerOptions
  */
 
@@ -54,6 +57,7 @@ export async function processNextJob({
   judge,
   leaseMs = DEFAULT_LEASE_MS,
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
+  logger = null,
 }) {
   const job = await claimJob(db, workerId, { leaseMs, maxAttempts });
   if (!job) return 'idle';
@@ -69,13 +73,35 @@ export async function processNextJob({
 
   try {
     const submission = await loadSubmission(db, job.submissionId);
-    const result = await judge(submission);
-    clearInterval(heartbeat);
-    return (await completeJob(db, job, workerId, result)) ? 'done' : 'lost';
+    const ctx = {
+      traceId: submission.traceId ?? null,
+      submissionId: job.submissionId,
+      labId: submission.labId,
+      jobId: job.id,
+      attempt: job.attempts,
+    };
+    return await runWithLogContext(ctx, async () => {
+      logger?.info('job.claimed', { workerId });
+      const result = await judge(submission);
+      clearInterval(heartbeat);
+      const saved = await completeJob(db, job, workerId, result);
+      logger?.info(saved ? 'job.completed' : 'job.lost', {
+        workerId,
+        judgeVerdict: result.judgeVerdict,
+      });
+      return saved ? 'done' : 'lost';
+    });
   } catch (error) {
     clearInterval(heartbeat);
     const message = error instanceof Error ? error.message : String(error);
     const status = await releaseJob(db, job, workerId, message, { maxAttempts });
+    logger?.warn(status === 'failed' ? 'job.failed' : 'job.retry_scheduled', {
+      submissionId: job.submissionId,
+      jobId: job.id,
+      attempt: job.attempts,
+      workerId,
+      error: message,
+    });
     if (status === 'failed') return 'failed';
     return status === 'queued' ? 'retry' : 'lost';
   }
@@ -135,9 +161,10 @@ export function idleDelay(idlePolls, { pollIntervalMs, maxIdleDelayMs }) {
  * @returns {Promise<SubmissionToJudge>}
  */
 async function loadSubmission(db, submissionId) {
-  const { rows } = await db.query('SELECT id, lab_id, source_code FROM submissions WHERE id = $1', [
-    submissionId,
-  ]);
+  const { rows } = await db.query(
+    'SELECT id, lab_id, source_code, trace_id FROM submissions WHERE id = $1',
+    [submissionId],
+  );
   const row = rows[0];
   if (!row) throw new Error(`submission ${submissionId} not found`);
   const constraints = await db.query(
@@ -148,6 +175,7 @@ async function loadSubmission(db, submissionId) {
     id: Number(row.id),
     labId: Number(row.lab_id),
     sourceCode: row.source_code,
+    traceId: row.trace_id ?? null,
     constraints: constraints.rows.map((c) => ({
       id: Number(c.id),
       text: c.text,

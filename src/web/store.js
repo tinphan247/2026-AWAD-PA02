@@ -16,7 +16,7 @@ import { isBanList, newSampleSeed } from '../domain/labs.js';
 /** @typedef {import('../domain/review.js').VerdictValue} VerdictValue */
 /** @typedef {import('../domain/review.js').EvidenceLine} EvidenceLine */
 
-/** @typedef {'admin' | 'ta' | 'student'} Role */
+/** @typedef {'admin' | 'ta' | 'student' | 'observer'} Role */
 /** @typedef {{ id: number, name: string, role: Role, classId: number | null, token: string }} User */
 /** @typedef {{ id: number, name: string }} ClassRoom */
 /** @typedef {{ name: string, verdict: 'AC' | 'WA' | 'TLE' | 'MLE' | 'RE' | 'CE' }} TestResult */
@@ -30,6 +30,7 @@ import { isBanList, newSampleSeed } from '../domain/labs.js';
  *   counted: boolean,
  *   submittedAt: string,
  *   tests: TestResult[],
+ *   traceId?: string | null,
  * }} Submission
  */
 
@@ -66,6 +67,7 @@ export function defaultSeed() {
       { id: 5, name: 'Sinh viên 2', role: 'student', classId: 1, token: 'sv2-token' },
       { id: 6, name: 'Sinh viên 3', role: 'student', classId: 1, token: 'sv3-token' },
       { id: 7, name: 'Sinh viên lớp 2', role: 'student', classId: 2, token: 'sv4-token' },
+      { id: 8, name: 'Quan sát viên', role: 'observer', classId: null, token: 'observer-token' },
     ],
     classes: [
       { id: 1, name: 'Lớp 1' },
@@ -92,11 +94,14 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
   const verdicts = [];
   /** @type {ModelCall[]} */
   const modelCalls = [];
+  /** @type {Array<import('../obs/logger.js').OpsLogEntry & { id: number }>} */
+  const opsLogs = [];
 
   let nextLabId = 1;
   let nextConstraintId = 1;
   let nextSubmissionId = 1;
   let nextVerdictId = 1;
+  let nextOpsLogId = 1;
 
   return {
     /**
@@ -242,10 +247,10 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
     /**
      * Only the last submission of a student in a lab is counted (FAQ-02).
      *
-     * @param {{ labId: number, studentId: number, sourceCode: string, submittedAt: string }} input
+     * @param {{ labId: number, studentId: number, sourceCode: string, submittedAt: string, traceId?: string | null }} input
      * @returns {Submission}
      */
-    createSubmission({ labId, studentId, sourceCode, submittedAt }) {
+    createSubmission({ labId, studentId, sourceCode, submittedAt, traceId = null }) {
       for (const previous of submissions) {
         if (previous.labId === labId && previous.studentId === studentId) {
           previous.counted = false;
@@ -262,6 +267,7 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
         counted: true,
         submittedAt,
         tests: [],
+        traceId,
       };
 
       nextSubmissionId += 1;
@@ -384,6 +390,30 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
           .map((submission) => submission.id),
       );
       return modelCalls.filter((call) => ids.has(call.submissionId));
+    },
+
+    /**
+     * @param {import('../obs/logger.js').OpsLogEntry} entry
+     * @returns {void}
+     */
+    appendOpsLog(entry) {
+      opsLogs.push({ ...entry, id: nextOpsLogId });
+      nextOpsLogId += 1;
+    },
+
+    /**
+     * @param {{ submissionId?: number | null, traceId?: string | null, level?: string | null, limit?: number }} [filter]
+     * @returns {Array<import('../obs/logger.js').OpsLogEntry & { id: number }>}
+     */
+    queryOpsLogs(filter = {}) {
+      const limit = Math.min(200, Math.max(1, filter.limit ?? 100));
+      const matched = opsLogs.filter(
+        (entry) =>
+          (filter.submissionId == null || entry.submissionId === filter.submissionId) &&
+          (filter.traceId == null || entry.traceId === filter.traceId) &&
+          (filter.level == null || entry.level === filter.level),
+      );
+      return matched.slice(-limit);
     },
   };
 }

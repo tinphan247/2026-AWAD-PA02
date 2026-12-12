@@ -23,8 +23,10 @@ import { pairTestFiles, parseConstraintLines } from '../domain/labs.js';
 import { parseEvidenceLines, selectReviewQueue, validateDecision } from '../domain/review.js';
 import { totalDeduction } from '../domain/scoring.js';
 import { summarizeLabCost } from '../model/cost.js';
+import { newTraceId, runWithLogContext } from '../obs/logger.js';
 import { clearCookie, parseCookies, readForm, serializeCookie, SESSION_COOKIE } from './form.js';
 import { escapeHtml, layout, redirect, renderCppLines, sendError, sendHtml } from './html.js';
+import { createOpsRoutes } from './ops-routes.js';
 import { workspaceScriptHash } from './workspace-client.js';
 
 /** @typedef {ReturnType<typeof import('./store.js').createWebStore>} WebStore */
@@ -100,9 +102,10 @@ function renderLabInfo(lab, titleTag = 'strong') {
 }
 
 /**
- * @param {{ store: WebStore, clock?: { now: () => Date } }} deps
+ * @param {{ store: WebStore, clock?: { now: () => Date }, logger?: ReturnType<typeof import('../obs/logger.js').createLogger> | null }} deps
  */
-export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
+export function createWebRoutes({ store, clock = { now: () => new Date() }, logger = null }) {
+  const ops = createOpsRoutes({ store });
   /**
    * @param {import('node:http').IncomingMessage} req
    * @returns {Promise<import('./store.js').User | null>}
@@ -921,7 +924,10 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         renderLogin(res);
         return true;
       }
-      redirect(res, user.role === 'student' ? '/student' : '/ta');
+      redirect(
+        res,
+        user.role === 'observer' ? '/ops/logs' : user.role === 'student' ? '/student' : '/ta',
+      );
       return true;
     }
 
@@ -957,6 +963,8 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
     }
 
     const user = await currentUser(req);
+
+    if (await ops.handle(req, res, user, url)) return true;
 
     if (path === '/ta' || path.startsWith('/ta/')) {
       if (user === null) {
@@ -1119,6 +1127,7 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           return true;
         }
         await store.publishLab(lab.id, now.toISOString());
+        logger?.info('lab.published', { labId: lab.id });
         redirect(res, `/ta/labs/${lab.id}/review`);
         return true;
       }
@@ -1249,13 +1258,24 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
           return true;
         }
 
-        const submission = await store.createSubmission({
-          labId: lab.id,
-          studentId: user.id,
-          sourceCode,
-          submittedAt: clock.now().toISOString(),
+        const traceId = newTraceId();
+        const submission = await runWithLogContext({ traceId, labId: lab.id }, async () => {
+          const created = await store.createSubmission({
+            labId: lab.id,
+            studentId: user.id,
+            sourceCode,
+            submittedAt: clock.now().toISOString(),
+            traceId,
+          });
+          logger?.info('submission.received', {
+            submissionId: created.id,
+            labId: lab.id,
+            bytes: Buffer.byteLength(sourceCode, 'utf8'),
+          });
+          return created;
         });
 
+        res.setHeader('x-trace-id', traceId);
         redirect(res, `/student/submissions/${submission.id}`);
         return true;
       }

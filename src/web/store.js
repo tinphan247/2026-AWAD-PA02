@@ -7,6 +7,7 @@
  */
 
 import { isBanList, newSampleSeed } from '../domain/labs.js';
+import { nextDecision } from '../domain/appeals.js';
 
 /** @typedef {import('../domain/labs.js').Lab} Lab */
 /** @typedef {import('../domain/labs.js').Constraint} Constraint */
@@ -93,6 +94,8 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
   const verdicts = [];
   /** @type {ModelCall[]} */
   const modelCalls = [];
+  /** @type {import('../domain/appeals.js').Appeal[]} */
+  const appeals = [];
 
   let nextLabId = 1;
   let nextConstraintId = 1;
@@ -100,6 +103,49 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
   let nextVerdictId = 1;
 
   return {
+    /** @param {number} submissionId */
+    listAppeals(submissionId) {
+      return appeals.filter((a) => a.submissionId === submissionId);
+    },
+    /** @param {number} labId */
+    listLabAppeals(labId) {
+      const ids = new Set(submissions.filter((s) => s.labId === labId).map((s) => s.id));
+      return appeals.filter((a) => ids.has(a.submissionId));
+    },
+    /** @param {number} id */
+    findAppeal(id) {
+      return appeals.find((a) => a.id === id) ?? null;
+    },
+    /** @param {import('../domain/appeals.js').Request} input
+     * @returns {import('../domain/appeals.js').Appeal|null} */
+    createAppeal(input) {
+      if (
+        appeals.some(
+          (a) => a.submissionId === input.submissionId && a.constraintId === input.constraintId,
+        )
+      )
+        return null;
+      const appeal = { ...input, id: appeals.length + 1, events: [] };
+      appeals.push(appeal);
+      return appeal;
+    },
+    /** @param {number} id @param {import('../domain/appeals.js').Decision} decision */
+    decideAppeal(id, decision) {
+      const appeal = this.findAppeal(id);
+      if (!appeal) return null;
+      const sub = this.findSubmission(appeal.submissionId);
+      const lab = sub && labs.get(sub.labId);
+      if (!lab) return null;
+      const event = nextDecision(
+        appeal,
+        decision,
+        this.listAppeals(sub.id),
+        this.listVerdictsForSubmission(sub.id),
+        lab.constraints,
+      );
+      if (event) appeal.events.push(event);
+      return event;
+    },
     /**
      * @param {string} token
      * @returns {User | null}

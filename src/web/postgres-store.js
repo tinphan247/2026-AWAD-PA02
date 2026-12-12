@@ -20,6 +20,7 @@
  */
 
 import { defaultSeed } from './store.js';
+import { postgresAppeals } from './postgres-appeals.js';
 import { isBanList, newSampleSeed } from '../domain/labs.js';
 import { enqueueJob } from '../queue/claim.js';
 
@@ -154,6 +155,7 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
   }
 
   return {
+    ...postgresAppeals(db),
     /**
      * @param {string} token
      * @returns {User | null}

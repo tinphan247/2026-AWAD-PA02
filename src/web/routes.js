@@ -164,7 +164,9 @@ export function createWebRoutes({ store, clock = { now: () => new Date() } }) {
         </div>
       </div>
     </div>`;
-    sendHtml(res, error === null ? 200 : 401, layout({ title: 'Đăng nhập', body }));
+    sendHtml(res, error === null ? 200 : 401, layout({ title: 'Đăng nhập', body }), {
+      'cache-control': 'no-store',
+    });
   }
 
   /**

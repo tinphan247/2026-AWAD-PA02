@@ -265,6 +265,28 @@ test('the PA#3 flow: TA creates a lab, student submits, TA reviews and decides',
   }
 });
 
+test('the public login footer shows the deployed SHA without caching or arbitrary metadata', async (t) => {
+  const previous = process.env.RENDER_GIT_COMMIT;
+  const fallback = process.env.BUILD_SHA;
+  t.after(() => {
+    if (previous === undefined) delete process.env.RENDER_GIT_COMMIT;
+    else process.env.RENDER_GIT_COMMIT = previous;
+    if (fallback === undefined) delete process.env.BUILD_SHA;
+    else process.env.BUILD_SHA = fallback;
+  });
+  const app = await start(createApp());
+  t.after(() => app.close());
+  process.env.BUILD_SHA = 'a'.repeat(40);
+  process.env.RENDER_GIT_COMMIT = 'b'.repeat(40);
+  const result = await fetch(app.base + '/');
+  assert.equal(result.headers.get('cache-control'), 'no-store');
+  assert.match(await result.text(), /data-build-sha>b{40}<\/code>/);
+  delete process.env.RENDER_GIT_COMMIT;
+  assert.match(await (await fetch(app.base + '/')).text(), /data-build-sha>a{40}<\/code>/);
+  process.env.BUILD_SHA = 'invalid-metadata';
+  assert.match(await (await fetch(app.base + '/')).text(), /data-build-sha>dev<\/code>/);
+});
+
 test('only the last submission of a student is counted (FAQ-02)', async () => {
   const app = await start();
   try {

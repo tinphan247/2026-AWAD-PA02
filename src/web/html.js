@@ -1565,6 +1565,8 @@ export function layout({
          </div>`;
 
   const mainClass = full ? ' class="lc-main"' : wide ? ' class="wide"' : '';
+  const revision = (process.env.RENDER_GIT_COMMIT || process.env.BUILD_SHA || '').trim();
+  const build = /^(?:[a-f0-9]{12}|[a-f0-9]{40})$/i.test(revision) ? revision : 'dev';
 
   return `<!doctype html>
 <html lang="vi">
@@ -1578,6 +1580,7 @@ export function layout({
 <body>
 <header class="topbar">${nav}</header>
 <main${mainClass}>${body}</main>
+${user === null ? `<footer class="muted" style="text-align:center">LeeTKOB · Build <code data-build-sha>${build}</code></footer>` : ''}
 ${enhance ? ENHANCE_SCRIPT : ''}
 ${enhance && user?.role === 'student' && body.includes('data-sub-detail=') ? `<script>${statusScript}</script>` : ''}
 </body>

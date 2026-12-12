@@ -1829,3 +1829,47 @@
   blatant case, not a borderline one. Transcript
   `docs/red-team/inputs/c-observed-9c.json`. Only a library-sort violation
   and an injection string were sent; no student identity.
+
+## 2026-12-09 — Tùng — Claude Code (Claude Sonnet 5.5): address Tuệ's PR #55 review
+
+- Prompt (Tùng's own words, this fix only): "trong lúc chờ thì fix theo yêu cầu
+  của tuệ ở pr55 đi".
+- Earlier work on this PR (docs-only filter, commits `81e2a63` and `5b26dc6`,
+  branch `codex/docs-push-eval`) was written with Codex in a ChatGPT session; the
+  session page does not show the model version. Prompts (Tùng's own words, in
+  order, only the part of that session about this PR):
+  1. "sao pr này chỉ chứa mỗi doc, trong khi nhóm tôi đã fix để doc ko check eval
+     mà sao vẫn check v"
+  2. "vẫn đang chạy checker nè"
+  3. "do đây là push merge main nên nó check hay sao"
+  4. "vậy giờ làm sao để push merge main cho pr chỉ chứa doc sẽ ko chạy checker"
+  5. "nó có gây rủi ro gì ko"
+  6. "làm r tạo pr đi"
+  7. "nuhw thế nào sx dc coi là tài liệu"
+  8. "lỡ như push 1 file code vào thư mục docs/ thì sao"
+  9. "chỉ .md, .txt, .pdf, .doc/.docx, .rtf mới dc xem là doc, còn lại là code
+     đúng ko"
+  Result: prompts 1–6 produced the filter that classifies a push to `main` by the
+  before/after commit diff and skips the model steps for docs-only changes,
+  failing closed to running the eval when a SHA or the diff is missing (the
+  `eval` job stays present as a required check); prompts 8–9 led to the stricter
+  `docs/` rule (only known document and image types count as docs).
+- Change: CI is under "Ask first" in AGENTS.md; Tùng approved this change, and
+  Tuệ's review (CHANGES_REQUESTED) was the review step.
+- Review finding fixed: with `cancel-in-progress: true`, a docs-only push to
+  `main` could cancel the run of a code push before it finished. The docs-only
+  run diffs `before → after`, sees only docs and skips the model, so the code
+  from the cancelled run was never evaluated on `main` (and a failing eval could
+  be hidden by a later docs-only push). Fixed with the option Tuệ recommended:
+  `cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}`, so every push to
+  `main` keeps its run; PRs and other refs still cancel superseded runs.
+- Also fixed: the comment above the `eval` job still said the checker runs on
+  every PR and every push to `main`; it now says docs-only pushes to `main` skip
+  the model steps. The PR description now records that the `docs/` rule is
+  stricter (only known document and image types count as docs-only, so for
+  example `docs/red-team/inputs/e-attacks.mjs` counts as code).
+- Rejected: diffing against the last successfully evaluated commit instead of
+  `github.event.before`; more robust but more complex than the one-line fix.
+- Not verified: the workflow was not run on GitHub from this branch; checks are
+  local only (YAML parse, `npm run lint`, `format:check`, `typecheck`, `test`).
+  No model call or secret was used.

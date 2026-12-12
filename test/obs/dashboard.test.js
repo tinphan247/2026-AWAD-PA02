@@ -92,6 +92,32 @@ test('http metrics collector skips DB flush when idle and batches active request
   assert.equal(flushed[0].latencyMaxMs, 80);
 });
 
+test('http metrics collector restores unsent buckets when DB flush fails', async () => {
+  let shouldFail = true;
+  /** @type {any[]} */
+  const flushed = [];
+  const collector = createHttpMetricsCollector({
+    store: {
+      async recordHttpMetrics(buckets) {
+        if (shouldFail) throw new Error('transient db outage');
+        flushed.push(...buckets);
+      },
+    },
+    flushIntervalMs: 0,
+    now: () => new Date('2026-12-12T10:01:00.000Z'),
+  });
+
+  collector.record({ method: 'GET', pathname: '/ops/dashboard', statusCode: 200, durationMs: 12 });
+  await collector.flush();
+  assert.equal(flushed.length, 0);
+
+  shouldFail = false;
+  await collector.flush();
+  assert.equal(flushed.length, 1);
+  assert.equal(flushed[0].reqCount, 1);
+  assert.equal(flushed[0].routeGroup, '/ops/dashboard');
+});
+
 test('dashboard and lab summary filter by labId and time window accurately across all 5 metric groups', async (t) => {
   const db = await createTestDb();
   t.after(() => db.close());

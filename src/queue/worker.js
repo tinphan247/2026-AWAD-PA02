@@ -6,6 +6,7 @@
  */
 
 import { runWithLogContext } from '../obs/logger.js';
+import { redactString } from '../obs/redact.js';
 import { newSpanId } from '../obs/trace.js';
 import {
   DEFAULT_LEASE_MS,
@@ -145,7 +146,7 @@ export async function processNextJob({
     });
   } catch (error) {
     clearInterval(heartbeat);
-    const message = error instanceof Error ? error.message : String(error);
+    const message = redactString(error instanceof Error ? error.message : String(error));
     const status = await releaseJob(db, job, workerId, message, { maxAttempts });
     logger?.warn(status === 'failed' ? 'job.failed' : 'job.retry_scheduled', {
       submissionId: job.submissionId,
@@ -167,35 +168,59 @@ export async function processNextJob({
  * @param {WorkerOptions & {
  *   pollIntervalMs?: number,
  *   maxIdleDelayMs?: number,
+ *   concurrency?: number,
  *   signal?: AbortSignal,
  *   log?: Pick<Console, 'error'>,
+ *   onJobProcessed?: (outcome: 'done' | 'lost' | 'retry' | 'failed') => Promise<void> | void,
  * }} options
  * @returns {Promise<void>}
  */
 export async function runWorker({
   pollIntervalMs = 1000,
   maxIdleDelayMs = 30_000,
+  concurrency = 1,
   signal,
   log = console,
+  onJobProcessed,
   ...options
 }) {
-  let idlePolls = 0;
-  while (!signal?.aborted) {
-    let outcome;
-    try {
-      outcome = await processNextJob(options);
-    } catch (error) {
-      // Database unreachable (e.g. a cold start): back off and try again.
-      log.error(`worker ${options.workerId}: poll failed:`, error);
-      outcome = 'idle';
+  const lanes = Math.max(1, Math.min(8, Math.floor(concurrency)));
+
+  async function runLoop(/** @type {string} */ laneWorkerId) {
+    let idlePolls = 0;
+    while (!signal?.aborted) {
+      /** @type {'idle' | 'done' | 'lost' | 'retry' | 'failed'} */
+      let outcome;
+      try {
+        outcome = await processNextJob({ ...options, workerId: laneWorkerId });
+      } catch (error) {
+        // Database unreachable (e.g. a cold start): back off and try again.
+        log.error(`worker ${laneWorkerId}: poll failed:`, error);
+        outcome = 'idle';
+      }
+      if (outcome !== 'idle') {
+        idlePolls = 0;
+        if (onJobProcessed) {
+          try {
+            await onJobProcessed(outcome);
+          } catch {
+            // Best-effort post-job hook (heartbeat/SLO) must not stop the worker loop.
+          }
+        }
+        continue;
+      }
+      await wait(idleDelay(idlePolls, { pollIntervalMs, maxIdleDelayMs }), signal);
+      idlePolls += 1;
     }
-    if (outcome !== 'idle') {
-      idlePolls = 0;
-      continue;
-    }
-    await wait(idleDelay(idlePolls, { pollIntervalMs, maxIdleDelayMs }), signal);
-    idlePolls += 1;
   }
+
+  if (lanes === 1) {
+    await runLoop(options.workerId);
+    return;
+  }
+  await Promise.all(
+    Array.from({ length: lanes }, (_, idx) => runLoop(`${options.workerId}#${idx + 1}`)),
+  );
 }
 
 /**

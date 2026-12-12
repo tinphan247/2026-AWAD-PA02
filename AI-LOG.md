@@ -2010,3 +2010,27 @@
   - Added `/ops/dashboard`, `/ops/api/dashboard`, and `/ops/api/labs/:labId/summary` in [src/web/ops-routes.js](src/web/ops-routes.js).
 - Rejected: running a periodic DB scrape or adding an external metrics server; kept zero new dependencies and on-demand SQL aggregation over Postgres.
 - Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (451 passed, 0 failed, 12 Docker tests skipped).
+
+## 2026-12-12 — Tùng — Antigravity (Gemini 4 Hydrogen): PA#5 G4 SLO alerts, heartbeats, worker concurrency, and runbook
+
+- Prompt (Tùng's own words): "làm tiếp luôn".
+- Changed:
+  - Added [db/migrations/007_slo_and_heartbeats.sql](db/migrations/007_slo_and_heartbeats.sql) creating `slo_alerts` and `service_heartbeats`.
+  - Added [src/obs/slo.js](src/obs/slo.js) (`evaluateJudgeSlo`, `listSloAlerts`) implementing the 15-minute sliding window SLO (>= 95% of >= 60s-observed submissions judged within 60s), `insufficient_data` guard, deduplicated `firing` -> `resolved` transitions, matching `slo.alert.fired` log timestamps, and optional webhook notification.
+  - Added [src/obs/version.js](src/obs/version.js) (`resolveBuildSha`, `upsertHeartbeat`, `listHeartbeats`) and exposed `GET /ops/api/slo` plus SLO/SHA panels on `/ops/dashboard` in [src/web/ops-routes.js](src/web/ops-routes.js).
+  - Added bounded `WORKER_CONCURRENCY` (1..8) and post-job heartbeat/SLO evaluation in [src/queue/worker.js](src/queue/worker.js) and [worker/index.js](worker/index.js) (keeping 0 DB queries when idle), plus startup web heartbeat in [src/main.js](src/main.js).
+  - Added worker release, SHA verification, and < 60s rollback runbook in [docs/worker-ops.md](docs/worker-ops.md).
+- Found and fixed during tests-first verification:
+  - [test/queue/worker-concurrency.test.js](test/queue/worker-concurrency.test.js) initially called `insertSubmission` without `enqueueJob`, leaving 0 queued jobs so `runWorker` never aborted; added `enqueueJob` per submission.
+  - [test/unit/smoke.test.js](test/unit/smoke.test.js) and [test/web/flow.test.js](test/web/flow.test.js) assert exact `{ status: 'ok' }` on `/health` and `/healthz`, so `buildSha` was exposed via `service_heartbeats` and `/ops/api/slo` instead of altering `/health`/`/healthz`.
+- Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (453 passed, 0 failed, 12 Docker tests skipped).
+
+### Fix independent QA review findings (P1/P2) on PR #63
+
+- Caught by independent review: `GET /ops/api/slo` and `GET /ops/dashboard` called `evaluateJudgeSlo()` directly, which mutated `slo_alerts`, wrote logs, and could fire `ALERT_WEBHOOK_URL` on a read-only `observer` `GET` (and caused a second alert in `test/obs/slo-alert.test.js:187` when wall-clock time differed from test timestamps).
+- Fixed:
+  - Split pure read-only `computeJudgeSlo()` from mutating `evaluateJudgeSlo()` in [src/obs/slo.js](src/obs/slo.js); `querySloStatus()` in [src/web/postgres-store.js](src/web/postgres-store.js) now calls `computeJudgeSlo()` only.
+  - Added partial unique index `slo_alerts_one_open_idx` (`WHERE state = 'firing'`) in [db/migrations/007_slo_and_heartbeats.sql](db/migrations/007_slo_and_heartbeats.sql) and `ON CONFLICT ... DO NOTHING RETURNING id` in `evaluateJudgeSlo()` for atomic deduplication across concurrent workers, verified with `Promise.all` in [test/obs/slo-alert.test.js](test/obs/slo-alert.test.js).
+  - Raised scoped log/trace query limits to `2000` in [src/web/postgres-store.js](src/web/postgres-store.js).
+  - Added bounded buffer restoration on DB flush failure in [src/obs/http-metrics.js](src/obs/http-metrics.js), `redactString` on `releaseJob` error messages in [src/queue/worker.js](src/queue/worker.js), and a 30s active-window SLO timer (`16m` after last job activity, still zero queries when idle) in [worker/index.js](worker/index.js).
+- Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (453 passed, 0 failed, 12 Docker tests skipped).

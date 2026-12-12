@@ -26,6 +26,8 @@ import {
   queryPostgresLabSummary,
   upsertHttpMetricBuckets,
 } from '../obs/dashboard-queries.js';
+import { SLO_NAME, computeJudgeSlo, listSloAlerts } from '../obs/slo.js';
+import { listHeartbeats } from '../obs/version.js';
 import { enqueueJob } from '../queue/claim.js';
 
 /** @param {string} token @returns {string} */
@@ -547,7 +549,10 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      * @returns {Promise<Array<import('../obs/logger.js').OpsLogEntry & { id: number }>>}
      */
     async queryOpsLogs(filter = {}) {
-      const limit = Math.min(200, Math.max(1, filter.limit ?? 100));
+      const scoped =
+        filter.submissionId != null || (filter.traceId != null && filter.traceId !== '');
+      const defaultLimit = scoped ? 2000 : 200;
+      const limit = Math.min(5000, Math.max(1, filter.limit ?? defaultLimit));
       /** @type {string[]} */
       const conditions = [];
       /** @type {any[]} */
@@ -635,7 +640,7 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
       const { rows } = await db.query(
         `SELECT id, trace_id, span_id, parent_span_id, submission_id, job_id, attempt,
                 service, stage, started_at, ended_at, duration_ms, status, attributes_json
-           FROM trace_spans ${where} ORDER BY started_at ASC, id ASC LIMIT 500`,
+           FROM trace_spans ${where} ORDER BY started_at ASC, id ASC LIMIT 2000`,
         params,
       );
       return rows.map((row) => ({
@@ -676,6 +681,17 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      */
     async queryLabSummary(filter) {
       return queryPostgresLabSummary(db, filter);
+    },
+
+    /**
+     * Pure read-only SLO status for GET /ops/api/slo & GET /ops/dashboard.
+     * @param {{ now?: () => Date }} [options]
+     */
+    async querySloStatus({ now = () => new Date() } = {}) {
+      const current = await computeJudgeSlo(db, { now });
+      const alerts = await listSloAlerts(db, 50);
+      const heartbeats = await listHeartbeats(db);
+      return { sloName: SLO_NAME, current, alerts, heartbeats };
     },
   };
 }

@@ -1,6 +1,6 @@
 /**
- * Optional local demo seeder (`SEED_DEMO=1`).
- * Never invoked by `createApp()` or automated tests.
+ * Optional in-memory demo (`SEED_DEMO=1` without a DATABASE_URL).
+ * Only the memory store returns mutable submissions backed by the store.
  */
 
 /** @typedef {ReturnType<typeof import('./store.js').createWebStore>} WebStore */

@@ -1874,18 +1874,26 @@
   local only (YAML parse, `npm run lint`, `format:check`, `typecheck`, `test`).
   No model call or secret was used.
 
-## 2026-12-11 — Codex: align Admin and TA submission detail with the student workspace
+## 2026-12-11 — Tín — Codex — Admin and TA submission detail
 
-- Reused the student workspace layout and visual styles for staff submission
+- Tool/model: Codex. The original session did not record a model version.
+  Codex (GPT-6) reviewed this work on 2026-12-12.
+- Changed: reused the student workspace layout and visual styles for staff submission
   detail. Added views for review, the lab statement, and automated test results.
 - Kept the verdict table and code line links so reviewers can compare evidence
   with decisions. Admin sees the class in the submission summary.
 - Used regular links for the views to preserve the page's script restriction.
   Queue navigation, decision forms, and role permissions stay in place.
+- Rejected: relaxing the staff page's script policy to switch views. The
+  original navigation used links. The later resize controls use one fixed
+  script with a matching hash.
+- Evidence: commits `5b508f9` and `6efab91`. The PR review run of `npm test`
+  covered role access, source line links and the script hash in
+  [the staff view tests](test/web/ta-submission-view.test.js).
 
-## 2026-12-12 — Codex: refine the staff and student workspaces
+## 2026-12-12 — Tín — Codex (GPT-6 review) — Staff and student workspaces
 
-- Combined the review and problem statement in the staff workspace and placed
+- Changed: combined the review and problem statement in the staff workspace and placed
   automated test results below the source pane. The review drawer follows
   the current queue or all submissions view.
 - Moved account details and logout into a shared avatar disclosure. Used
@@ -1928,3 +1936,28 @@
 - Included the existing student submission history and preview edits in a
   separate commit. The preview keeps the publication gate for constraint
   results and keeps submission source escaped in the HTML.
+
+### Address Tùng's [PR #58 review](https://github.com/tinphan247/2026-AWAD-PA02/pull/58#issuecomment-7648827933)
+
+- Changed: limited demo seeding to the in-memory startup branch. Mutating
+  a returned Postgres submission would leave its stored job queued.
+- Rejected: fetching verdicts and embedding every source file when opening
+  a lab. The history query returns summaries, and only the newest detail is
+  rendered initially. Older previews use the existing owner-checked page.
+  Both views share the publication check and escaped C++ rendering.
+- Found and fixed: the original highlighter ended a block comment at a line
+  break because the regex used a multiline end anchor. The first run of
+  `node --test test/web/cpp-highlight.test.js test/web/human-gate.test.js`
+  failed the block comment test (7 passed, 1 failed). The token for
+  `return` was a keyword inside a comment. The fix checks for actual EOF.
+- Verified: `node --test test/web/cpp-highlight.test.js test/web/human-gate.test.js test/web/postgres-store.test.js`
+  passed all 17 tests. The lab test checks zero verdict reads before Publish
+  and one for the newest preview after Publish. The PGlite test checks
+  student scoping, order, UTF-8 sizes and test counts without returning code.
+- Manually checked the four startup combinations of database configured or
+  absent and demo enabled or disabled with stubbed database and listener.
+  In a local browser with synthetic data, switching newest → older → newest
+  updated the detail and link while unpublished results stayed hidden.
+- Local checks on Node 24.24.0: `npm run lint`, `npm run format:check`,
+  `npm run typecheck` and `npm test` passed (439 passed, 12 Docker tests
+  skipped, 0 failed). No production database or real model was used locally.

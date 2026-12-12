@@ -306,6 +306,32 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
     },
 
     /**
+     * Only transfer the history table's columns, even for large source files.
+     * @param {number} labId
+     * @param {number} studentId
+     * @returns {Promise<ReturnType<ReturnType<typeof import('./store.js').createWebStore>['listStudentHistory']>>}
+     */
+    async listStudentHistory(labId, studentId) {
+      const { rows } = await db.query(
+        `SELECT id, status, is_counted, created_at, octet_length(source_code) AS source_bytes,
+                COALESCE(jsonb_array_length(test_results_json), 0) AS test_count,
+                (SELECT count(*)::int FROM jsonb_array_elements(test_results_json) AS test
+                  WHERE test->>'verdict' = 'AC') AS passed
+           FROM submissions WHERE lab_id = $1 AND student_id = $2 ORDER BY id DESC`,
+        [labId, studentId],
+      );
+      return rows.map((row) => ({
+        id: Number(row.id),
+        status: row.status,
+        counted: Boolean(row.is_counted),
+        submittedAt: new Date(row.created_at).toISOString(),
+        sourceBytes: Number(row.source_bytes),
+        testCount: Number(row.test_count),
+        passed: Number(row.passed),
+      }));
+    },
+
+    /**
      * @param {number} id
      * @returns {Promise<Submission | null>}
      */

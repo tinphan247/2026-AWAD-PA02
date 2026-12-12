@@ -6,7 +6,9 @@
  */
 export function tokenizeCpp(source) {
   const pattern =
-    /(?<comment>\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$))|(?<directive>^[\t ]*#[^\r\n]*)|(?<string>R"([^ ()\\\t\r\n]{0,16})\([\s\S]*?\)\4"|"(?:\\[\s\S]|[^"\\\r\n])*"|'(?:\\[\s\S]|[^'\\\r\n])*')|(?<number>\b(?:0[xX][\da-fA-F]+|0[bB][01]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)[uUlLfF]*\b)|(?<word>\b[A-Za-z_]\w*)/gm;
+    // With the multiline flag, $ also matches a line break. Only EOF can
+    // terminate an unfinished block comment before its closing delimiter.
+    /(?<comment>\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S])))|(?<directive>^[\t ]*#[^\r\n]*)|(?<string>R"([^ ()\\\t\r\n]{0,16})\([\s\S]*?\)\4"|"(?:\\[\s\S]|[^"\\\r\n])*"|'(?:\\[\s\S]|[^'\\\r\n])*')|(?<number>\b(?:0[xX][\da-fA-F]+|0[bB][01]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)[uUlLfF]*\b)|(?<word>\b[A-Za-z_]\w*)/gm;
   const keywords =
     /^(?:alignas|alignof|auto|break|case|catch|class|concept|const|constexpr|continue|decltype|default|delete|do|else|enum|explicit|export|false|for|friend|if|inline|mutable|namespace|new|noexcept|nullptr|operator|private|protected|public|requires|return|sizeof|static|struct|switch|template|this|throw|true|try|typedef|typename|union|using|virtual|volatile|while)$/;
   const types = /^(?:bool|char|double|float|int|long|short|signed|unsigned|void|wchar_t)$/;

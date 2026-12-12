@@ -15,10 +15,8 @@ if (databaseUrl !== '') {
   await migrate(db);
   webStore = await createPostgresWebStore({ db });
 } else if (process.env.SEED_DEMO === '1') {
+  // The demo sets results on live in-memory objects. Postgres jobs belong to the worker.
   webStore = createWebStore();
-}
-
-if (webStore !== undefined && process.env.SEED_DEMO === '1') {
   await seedDemoData(webStore);
 }
 

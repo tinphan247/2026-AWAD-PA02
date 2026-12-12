@@ -25,6 +25,24 @@ export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
 }
 
+/**
+ * Match the judge's line numbers: split on LF only, strip a terminal CR
+ * per line and don't count the newline at EOF as another source line.
+ * @param {string} source
+ * @returns {string[]}
+ */
+export function renderCppLines(source) {
+  const lines = source.split('\n').map((line) => line.replace(/\r$/, ''));
+  if (lines.length > 1 && lines.at(-1) === '') lines.pop();
+  return cppTokenLines(lines.join('\n')).map((tokens) =>
+    tokens
+      .map(({ kind, text }) =>
+        kind ? `<span class="cpp-${kind}">${escapeHtml(text)}</span>` : escapeHtml(text),
+      )
+      .join(''),
+  );
+}
+
 /** @typedef {{ id: number, name: string, role: 'admin' | 'ta' | 'student' }} SessionUser */
 
 const CSS = `
@@ -532,6 +550,12 @@ h2 {
 }
 .lc-sub-row.selected {
   background: var(--color-primary-light);
+}
+[data-sub-preview] .split-workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-sub-preview] .kpi-grid {
+  margin-top: 0.75rem;
 }
 .lc-code-readonly {
   border: 1px solid var(--color-border);
@@ -1235,7 +1259,6 @@ const ENHANCE_SCRIPT = `
 <script>
 (() => {
   ${tokenizeCpp.toString()}
-  ${cppTokenLines.toString()}
 
   const paintCpp = (element, tokens) => {
     const fragment = document.createDocumentFragment();
@@ -1251,12 +1274,6 @@ const ENHANCE_SCRIPT = `
     }
     element.replaceChildren(fragment);
   };
-
-  document.querySelectorAll('.lc-code-readonly table.code').forEach((table) => {
-    const cells = Array.from(table.querySelectorAll('.src'));
-    const lines = cppTokenLines(cells.map((cell) => cell.textContent || '').join('\\n'));
-    cells.forEach((cell, index) => paintCpp(cell, lines[index] || []));
-  });
 
   const sourceArea = document.querySelector('textarea[name="sourceCode"]');
   if (sourceArea) {
@@ -1377,7 +1394,10 @@ const ENHANCE_SCRIPT = `
   const rightPanes = document.querySelectorAll('[data-right-pane]');
   const subDetailTab = document.getElementById('right-tab-submission');
   const subDetailTitle = document.getElementById('right-tab-submission-label');
-  const subDetailBlocks = document.querySelectorAll('[data-sub-detail]');
+  const subPreview = document.querySelector('[data-sub-preview]');
+  const subLink = document.querySelector('[data-sub-link]');
+  const latestDetail = subPreview?.querySelector('[data-sub-detail]');
+  let previewRequest;
 
   const activateLeft = (name) => {
     leftTabs.forEach((t) => t.classList.toggle('active', t.getAttribute('data-left-tab') === name));
@@ -1389,17 +1409,33 @@ const ENHANCE_SCRIPT = `
     rightPanes.forEach((p) => p.classList.toggle('lc-hidden', p.getAttribute('data-right-pane') !== name));
   };
 
-  const openSubmissionDetail = (subId, label) => {
-    if (!subDetailTab) return;
+  const openSubmissionDetail = async (subId, label) => {
+    if (!subDetailTab || !subPreview || !subLink) return;
+    previewRequest?.abort();
     subDetailTab.classList.remove('lc-hidden');
     if (subDetailTitle) subDetailTitle.textContent = label || ('Bài nộp #' + subId);
-    subDetailBlocks.forEach((b) => {
-      b.classList.toggle('lc-hidden', b.getAttribute('data-sub-detail') !== String(subId));
-    });
+    subLink.href = '/student/submissions/' + subId;
     document.querySelectorAll('.lc-sub-row').forEach((r) => {
       r.classList.toggle('selected', r.getAttribute('data-sub-id') === String(subId));
     });
     activateRight('submission');
+    if (latestDetail?.dataset.subDetail === subId) {
+      subPreview.replaceChildren(latestDetail);
+      return;
+    }
+    const request = new AbortController();
+    previewRequest = request;
+    subPreview.textContent = 'Đang tải bài nộp…';
+    try {
+      const response = await fetch(subLink.href, { signal: request.signal, cache: 'no-store' });
+      if (!response.ok || response.redirected) throw new Error('Detail unavailable');
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const detail = page.querySelector('[data-sub-detail]');
+      if (detail?.dataset.subDetail !== subId) throw new Error('Unexpected submission');
+      if (!request.signal.aborted) subPreview.replaceChildren(detail);
+    } catch {
+      if (!request.signal.aborted) subPreview.textContent = 'Không tải được bài nộp. Hãy mở trang riêng để xem.';
+    }
   };
 
   leftTabs.forEach((t) => {
@@ -1427,13 +1463,16 @@ const ENHANCE_SCRIPT = `
   document.querySelectorAll('[data-close-sub-tab]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
+      previewRequest?.abort();
       if (subDetailTab) subDetailTab.classList.add('lc-hidden');
       activateRight('code');
     });
   });
 
   document.querySelectorAll('.lc-sub-row').forEach((row) => {
-    row.addEventListener('click', () => {
+    row.addEventListener('click', (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
       const subId = row.getAttribute('data-sub-id');
       const label = row.getAttribute('data-sub-label');
       if (subId) openSubmissionDetail(subId, label);

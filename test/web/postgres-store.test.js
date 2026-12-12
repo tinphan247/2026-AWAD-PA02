@@ -152,6 +152,57 @@ test('createSubmission flips is_counted and enqueues a job', async () => {
   await db.close();
 });
 
+test('Postgres history returns only this student’s summaries, newest first and without source', async (t) => {
+  const db = await createTestDb();
+  t.after(() => db.close());
+  const store = await createPostgresWebStore({ db });
+  const ta = store.findUserByToken('ta1-token');
+  const student = store.findUserByToken('sv1-token');
+  const other = store.findUserByToken('sv2-token');
+  const lab = await store.createLab({
+    classId: ta.classId,
+    title: 'History',
+    statement: 'History test',
+    tests: [],
+    constraints: [{ text: 'Use recursion.', deduction: 3 }],
+    createdBy: ta.id,
+    now: new Date(),
+  });
+  const input = { labId: lab.id, studentId: student.id, sourceCode: '// Tiếng Việt' };
+  const first = await store.createSubmission(input);
+  await db.query('UPDATE submissions SET test_results_json = $1 WHERE id = $2', [
+    JSON.stringify([
+      { name: '01', verdict: 'AC' },
+      { name: '02', verdict: 'WA' },
+    ]),
+    first.id,
+  ]);
+  const last = await store.createSubmission({ ...input, sourceCode: SOURCE });
+  await store.createSubmission({ ...input, studentId: other.id });
+
+  const history = await store.listStudentHistory(lab.id, student.id);
+  assert.deepEqual(history, [
+    {
+      id: last.id,
+      submittedAt: last.submittedAt,
+      counted: true,
+      status: 'queued',
+      sourceBytes: Buffer.byteLength(SOURCE),
+      testCount: 0,
+      passed: 0,
+    },
+    {
+      id: first.id,
+      submittedAt: first.submittedAt,
+      counted: false,
+      status: 'queued',
+      sourceBytes: Buffer.byteLength(input.sourceCode),
+      testCount: 2,
+      passed: 1,
+    },
+  ]);
+});
+
 test('addVerdict upserts rather than duplicating', async () => {
   const db = await createTestDb();
   const store = await createPostgresWebStore({ db });

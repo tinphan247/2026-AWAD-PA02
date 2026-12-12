@@ -216,6 +216,21 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
       );
     },
 
+    /** @param {number} labId @param {number} studentId */
+    listStudentHistory(labId, studentId) {
+      return this.listSubmissions({ labId, studentId })
+        .sort((a, b) => b.id - a.id)
+        .map(({ id, status, counted, submittedAt, tests, sourceCode }) => ({
+          id,
+          status,
+          counted,
+          submittedAt,
+          sourceBytes: Buffer.byteLength(sourceCode, 'utf8'),
+          testCount: tests.length,
+          passed: tests.filter((test) => test.verdict === 'AC').length,
+        }));
+    },
+
     /**
      * @param {number} id
      * @returns {Submission | null}

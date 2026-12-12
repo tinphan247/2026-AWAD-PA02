@@ -409,13 +409,13 @@ export function createOpsRoutes({ store }) {
     }
 
     if (path === '/ops/api/logs') {
-      const logs = await store.queryOpsLogs({ submissionId, traceId, level, limit: 200 });
+      const logs = await store.queryOpsLogs({ submissionId, traceId, level });
       sendJson(res, 200, { logs });
       return true;
     }
 
     if (path === '/ops' || path === '/ops/logs') {
-      const logs = await store.queryOpsLogs({ submissionId, traceId, level, limit: 200 });
+      const logs = await store.queryOpsLogs({ submissionId, traceId, level });
       const rows =
         logs.length === 0
           ? '<tr><td colspan="7" class="muted">Chưa có log khớp bộ lọc.</td></tr>'

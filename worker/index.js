@@ -97,10 +97,10 @@ await upsertHeartbeat(db, {
 
 // Evaluate SLO periodically while jobs were recently active (16m window), so
 // stalled submissions still fire alerts even if no new job finishes, while
-// allowing Neon to scale to zero when truly idle.
-let lastActivityAtMs = Date.now();
+// allowing Neon to scale to zero when truly idle (0 before first job).
+let lastActivityAtMs = 0;
 const sloTimer = setInterval(() => {
-  if (Date.now() - lastActivityAtMs <= 16 * 60_000) {
+  if (lastActivityAtMs > 0 && Date.now() - lastActivityAtMs <= 16 * 60_000) {
     void evaluateJudgeSlo(db, { logger }).catch(() => {});
   }
 }, 30_000);

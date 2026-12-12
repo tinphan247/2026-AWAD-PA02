@@ -274,6 +274,88 @@ test('human gate: Publish rejects before deadline (400), while queued (409), or 
   }
 });
 
+test('student lab previews only the newest source and reads TA results only after Publish', async (t) => {
+  const clock = controllableClock(new Date('2026-12-01T10:00:00Z'));
+  const app = createApp({ clock });
+  const srv = await start(app);
+  t.after(() => srv.close());
+  const ta = await login(srv.base, 'ta1-token');
+  const student = await login(srv.base, 'sv1-token');
+  const labId = await createLabWithDeadline(srv.base, ta, '2026-12-01T11:00:00Z');
+  const store = app.testing.webStore;
+  const lab = store.findLab(labId);
+  assert.ok(lab);
+  const [first, second] = lab.constraints;
+  assert.ok(first && second);
+  const headers = { cookie: student };
+  const url = srv.base + '/student/labs/' + labId;
+  const readLab = async () => {
+    const response = await fetch(url, { headers });
+    assert.equal(response.status, 200);
+    return response.text();
+  };
+  assert.match(await readLab(), /Chưa có bài nộp nào/);
+  const previous = await submitSolution(srv.base, student, labId, 'int olderSource;');
+  const previousPath = previous.headers.get('location');
+  assert.ok(previousPath);
+  await submitSolution(srv.base, student, labId, 'int latestSource; // <script>');
+  const [older, latest] = store.listSubmissions({ labId });
+  assert.ok(older && latest);
+  latest.status = 'judged';
+  latest.tests = [{ name: '01', verdict: 'AC' }];
+  const overruled = store.addVerdict({
+    submissionId: latest.id,
+    constraintId: first.id,
+    verdict: 'violation',
+    evidence: [{ line: 1, text: 'model-only evidence' }],
+    decidedBy: 'model',
+  });
+  const confirmed = store.addVerdict({
+    submissionId: latest.id,
+    constraintId: second.id,
+    verdict: 'unsure',
+    unsureReason: 'timeout',
+  });
+  store.decideVerdict(overruled.id, 'pass', []);
+  store.decideVerdict(confirmed.id, 'violation', [{ line: 1, text: 'TA-only evidence' }]);
+  const reads = t.mock.method(store, 'listVerdictsForSubmission');
+  const before = await readLab();
+  assert.equal(reads.mock.callCount(), 0);
+  assert.ok(before.includes('href="' + previousPath + '"'));
+  assert.match(before, /latestSource/);
+  assert.match(before, /&lt;script&gt;/);
+  assert.match(before, /1\/1 AC/);
+  assert.match(before, /Chờ công bố/);
+  assert.doesNotMatch(
+    before,
+    /olderSource|model-only evidence|TA-only evidence|>violation<|>pass<|>unsure<|7 \/ 10/,
+  );
+
+  clock.advanceBy(2 * 60 * 60 * 1000);
+  const published = await fetch(srv.base + '/ta/labs/' + labId + '/publish', {
+    method: 'POST',
+    headers: { cookie: ta },
+    redirect: 'manual',
+  });
+  assert.equal(published.status, 303);
+  reads.mock.resetCalls();
+  const after = await readLab();
+  assert.equal(reads.mock.callCount(), 1);
+  assert.deepEqual(reads.mock.calls[0]?.arguments, [latest.id]);
+  assert.match(after, /TA-only evidence/);
+  assert.match(after, /Tổng trừ: <strong>3<\/strong>/);
+  assert.match(after, /Điểm constraint: <strong>7 \/ 10<\/strong>/);
+  assert.match(after, />pass</);
+  assert.match(after, />violation</);
+  assert.doesNotMatch(after, /model-only evidence|>unsure<|olderSource|Chờ công bố/);
+  const detail = await fetch(srv.base + previousPath, { headers });
+  assert.equal(detail.status, 200);
+  const html = await detail.text();
+  assert.ok(html.includes('data-sub-detail="' + older.id + '"'));
+  assert.match(html, /olderSource/);
+  assert.doesNotMatch(html, /latestSource|TA-only evidence/);
+});
+
 test('human gate: student submission hides verdicts before Publish and shows TA-only deductions after Publish without unsure', async () => {
   const clock = controllableClock(new Date('2026-12-01T10:00:00Z'));
   const app = createApp({ clock });

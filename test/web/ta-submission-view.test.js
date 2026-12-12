@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 
 import { createApp } from '../../src/app.js';
@@ -122,6 +123,36 @@ test('TA view: an admin can open any submission', async () => {
   }
 });
 
+test('lab info is inside the student statement and in the header for staff', async () => {
+  const app = createApp();
+  const srv = await start(app);
+  try {
+    const { lab, submission } = await seedSubmission(app, SOURCE);
+    const student = await login(srv.base, 'sv1-token');
+    const res = await fetch(`${srv.base}/student/labs/${lab.id}`, { headers: { cookie: student } });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? '';
+    assert.doesNotMatch(header, /workspace-lab-meta/);
+    assert.match(header, /form="student-submit-form" class="btn btn-primary btn-sm"/);
+    assert.match(
+      html,
+      /<main\b[^>]*>[\s\S]*?<div class="student-lab-info"><h1 class="workspace-lab-title"/,
+    );
+
+    for (const token of ['ta1-token', 'admin-token']) {
+      const cookie = await login(srv.base, token);
+      const staffRes = await view(srv.base, cookie, submission.id);
+      assert.equal(staffRes.status, 200);
+      const staffHeader =
+        (await staffRes.text()).match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? '';
+      assert.match(staffHeader, /class="workspace-lab"[\s\S]*?class="workspace-lab-meta"/);
+    }
+  } finally {
+    await srv.close();
+  }
+});
+
 test('TA view: a visitor who is not logged in is sent to the login page', async () => {
   const app = createApp();
   const srv = await start(app);
@@ -192,7 +223,7 @@ test('TA view: source code is escaped, so a script in it is shown as text', asyn
     const html = await (await view(srv.base, ta1, submission.id)).text();
     assert.doesNotMatch(html, /<script>alert\(1\)/);
     assert.doesNotMatch(html, /<img src=x/);
-    assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+    assert.match(html, /&lt;script&gt;alert\(<span class="cpp-number">1<\/span>\)&lt;\/script&gt;/);
   } finally {
     await srv.close();
   }
@@ -214,7 +245,7 @@ test('TA view: the lines quoted as evidence are highlighted and linked', async (
   }
 });
 
-test('TA view: the response is not cached and carries a content security policy', async () => {
+test('TA view: only the workspace script is authorized by the uncached response CSP', async () => {
   const app = createApp();
   const srv = await start(app);
   try {
@@ -224,7 +255,20 @@ test('TA view: the response is not cached and carries a content security policy'
     assert.equal(res.headers.get('cache-control'), 'no-store');
     const csp = res.headers.get('content-security-policy') ?? '';
     assert.match(csp, /default-src 'none'/);
-    assert.doesNotMatch(csp, /script-src/);
+    const scripts = Array.from(
+      (await res.text()).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g),
+    );
+    assert.equal(scripts.length, 1);
+    const [script] = scripts;
+    assert.ok(script);
+    assert.equal(script[1], ' id="workspace-script"');
+    const hash = createHash('sha256')
+      .update(script[2] ?? '')
+      .digest('base64');
+    assert.equal(
+      csp.split('; ').find((part) => part.startsWith('script-src')),
+      "script-src 'sha256-" + hash + "'",
+    );
   } finally {
     await srv.close();
   }
@@ -358,13 +402,21 @@ test('TA view: previous and next go to the neighbouring counted submissions of t
     const ta1 = await login(srv.base, 'ta1-token');
 
     const middle = await (await view(srv.base, ta1, second.id)).text();
-    assert.match(middle, new RegExp(`href="/ta/submissions/${first.id}\\?tab=queue">← Bài trước`));
-    assert.match(middle, new RegExp(`href="/ta/submissions/${third.id}\\?tab=queue">Bài sau`));
+    assert.match(
+      middle,
+      new RegExp(`href="/ta/submissions/${first.id}\\?tab=queue" aria-label="Bài trước`),
+    );
+    assert.match(
+      middle,
+      new RegExp(`href="/ta/submissions/${third.id}\\?tab=queue" aria-label="Bài sau`),
+    );
 
     const start1 = await (await view(srv.base, ta1, first.id)).text();
-    assert.doesNotMatch(start1, /href="[^"]*">← Bài trước/);
+    assert.doesNotMatch(start1, /href="[^"]*" aria-label="Bài trước/);
+    assert.match(start1, /<button type="button" disabled aria-label="Bài trước"/);
     const end = await (await view(srv.base, ta1, third.id)).text();
-    assert.doesNotMatch(end, /href="[^"]*">Bài sau/);
+    assert.doesNotMatch(end, /href="[^"]*" aria-label="Bài sau/);
+    assert.match(end, /<button type="button" disabled aria-label="Bài sau"/);
   } finally {
     await srv.close();
   }
@@ -410,7 +462,10 @@ test('TA view: previous and next skip a replaced submission that is no longer co
     const ta1 = await login(srv.base, 'ta1-token');
     const html = await (await view(srv.base, ta1, other.id)).text();
     assert.doesNotMatch(html, new RegExp(`/ta/submissions/${old.id}[?"]`));
-    assert.match(html, new RegExp(`href="/ta/submissions/${replacement.id}\\?tab=queue">Bài sau`));
+    assert.match(
+      html,
+      new RegExp(`href="/ta/submissions/${replacement.id}\\?tab=queue" aria-label="Bài sau`),
+    );
   } finally {
     await srv.close();
   }

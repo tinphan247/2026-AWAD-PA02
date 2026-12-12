@@ -1975,3 +1975,19 @@
   A post-mortem still needs evidence of the cause and the fix.
 - Scope: documentation only. Reopening an appeal depends on the current FAQ.
   No endpoint, schema, deployment or production measurement was changed.
+
+## 2026-12-12 — Tín — Codex (GPT-6) — PA#5 web and release specification
+
+- Changed: wrote [Tín's T1–T4 checklist](PA5_TIN_SPEC.md) and updated the
+  team walkthrough in [PA5_PLAN.md](PA5_PLAN.md). The proposed routes,
+  error names and exact seven-day boundary are pending review.
+- Rejected: reusing a rejected appeal to demonstrate acceptance.
+  [FAQ-13](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90ca3696fa81c68464f8a51ceb86406fef6/FAQ.md#faq-13)
+  defines the seven-day window per deduction.
+  [FAQ-14](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90ca3696fa81c68464f8a51ceb86406fef6/FAQ.md#faq-14)
+  bars a second student appeal on that deduction. Use a separate deduction
+  for acceptance and preserve the rejection in history.
+- Verified on `7068ae3`, Node 24.24.0, with
+  `node --test test/web/flow.test.js test/web/human-gate.test.js test/web/postgres-store.test.js test/unit/guardrail-no-model-marks.test.js`.
+  All 23 baseline tests passed. These cover the existing flow and scoring
+  safeguards. Appeals, live updates and production deployment remain open.

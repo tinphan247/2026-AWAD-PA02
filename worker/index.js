@@ -2,7 +2,9 @@ import { createHardRules } from '../src/checker/hard-rules/index.js';
 import { createJudge } from '../src/judge/pipeline.js';
 import { createCallRecorder } from '../src/judge/recorder.js';
 import { createLogger, createPostgresOpsLogStore } from '../src/obs/logger.js';
+import { createSloMonitor } from '../src/obs/slo.js';
 import { createPostgresTraceStore, createTraceRecorder } from '../src/obs/trace.js';
+import { resolveBuildSha, upsertHeartbeat } from '../src/obs/version.js';
 import { resolveModelClient } from '../src/model/provider.js';
 import { parseDailyCapUsd, spentTodayUsd } from '../src/model/budget.js';
 import { runWorker } from '../src/queue/worker.js';
@@ -71,26 +73,64 @@ const judge = createJudge({
 });
 
 const workerId = process.env.WORKER_ID ?? 'worker-1';
+const concurrency = Number(process.env.WORKER_CONCURRENCY ?? 1);
+const buildSha = resolveBuildSha();
+const startedAt = new Date();
 const logger = createLogger({
   service: 'worker',
+  buildSha,
   store: createPostgresOpsLogStore(db),
 });
 const tracer = createTraceRecorder({
   service: 'worker',
   store: createPostgresTraceStore(db),
 });
-logger.info('worker.started', { workerId, provider, model });
+logger.info('worker.started', { workerId, provider, model, concurrency, buildSha });
+await upsertHeartbeat(db, {
+  instanceId: workerId,
+  service: 'worker',
+  buildSha,
+  startedAt,
+  seenAt: startedAt,
+  meta: { concurrency, provider, model },
+}).catch(() => {});
+
+// Evaluate SLO periodically while jobs were recently active (16m window),
+// marked at claim time so even a stuck first job triggers SLO evaluation, while
+// allowing Neon to scale to zero when truly idle (0 before first job).
+const sloMonitor = createSloMonitor({ db, logger });
+const sloTimer = setInterval(() => {
+  void sloMonitor.tick().catch(() => {});
+}, 30_000);
+sloTimer.unref();
 
 runWorker({
   db,
   judge,
   workerId,
+  concurrency,
   logger,
   tracer,
   pollIntervalMs: Number(process.env.POLL_INTERVAL_MS ?? 1000),
   maxIdleDelayMs: Number(process.env.WORKER_MAX_IDLE_MS ?? 30_000),
   signal: controller.signal,
+  onJobClaimed: () => {
+    sloMonitor.markActivity();
+  },
+  onJobProcessed: async () => {
+    sloMonitor.markActivity();
+    await upsertHeartbeat(db, {
+      instanceId: workerId,
+      service: 'worker',
+      buildSha,
+      startedAt,
+      seenAt: new Date(),
+      meta: { concurrency, provider, model },
+    });
+    await sloMonitor.tick();
+  },
 })
+  .finally(() => clearInterval(sloTimer))
   .then(() => logger.flush())
   .then(() => db.close())
   .catch((error) => {

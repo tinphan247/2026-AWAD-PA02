@@ -30,33 +30,42 @@ export function summarizeLatencies(values) {
 }
 
 /**
- * @param {import('../repo/db.js').Queryable} db
+ * @param {import('../repo/db.js').Db | import('../repo/db.js').Queryable} db
  * @param {import('./http-metrics.js').HttpMetricBucket[]} buckets
  * @returns {Promise<void>}
  */
 export async function upsertHttpMetricBuckets(db, buckets) {
-  for (const bucket of buckets) {
-    await db.query(
-      `INSERT INTO http_metrics_1m
-         (bucket_ts, route_group, method, req_count, err_4xx_count, err_5xx_count, latency_sum_ms, latency_max_ms)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       ON CONFLICT (bucket_ts, route_group, method) DO UPDATE SET
-         req_count      = http_metrics_1m.req_count + EXCLUDED.req_count,
-         err_4xx_count  = http_metrics_1m.err_4xx_count + EXCLUDED.err_4xx_count,
-         err_5xx_count  = http_metrics_1m.err_5xx_count + EXCLUDED.err_5xx_count,
-         latency_sum_ms = http_metrics_1m.latency_sum_ms + EXCLUDED.latency_sum_ms,
-         latency_max_ms = GREATEST(http_metrics_1m.latency_max_ms, EXCLUDED.latency_max_ms)`,
-      [
-        bucket.bucketTs,
-        bucket.routeGroup,
-        bucket.method,
-        bucket.reqCount,
-        bucket.err4xxCount,
-        bucket.err5xxCount,
-        bucket.latencySumMs,
-        bucket.latencyMaxMs,
-      ],
-    );
+  if (buckets.length === 0) return;
+  /** @param {import('../repo/db.js').Queryable} tx */
+  const runBatch = async (tx) => {
+    for (const bucket of buckets) {
+      await tx.query(
+        `INSERT INTO http_metrics_1m
+           (bucket_ts, route_group, method, req_count, err_4xx_count, err_5xx_count, latency_sum_ms, latency_max_ms)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (bucket_ts, route_group, method) DO UPDATE SET
+           req_count      = http_metrics_1m.req_count + EXCLUDED.req_count,
+           err_4xx_count  = http_metrics_1m.err_4xx_count + EXCLUDED.err_4xx_count,
+           err_5xx_count  = http_metrics_1m.err_5xx_count + EXCLUDED.err_5xx_count,
+           latency_sum_ms = http_metrics_1m.latency_sum_ms + EXCLUDED.latency_sum_ms,
+           latency_max_ms = GREATEST(http_metrics_1m.latency_max_ms, EXCLUDED.latency_max_ms)`,
+        [
+          bucket.bucketTs,
+          bucket.routeGroup,
+          bucket.method,
+          bucket.reqCount,
+          bucket.err4xxCount,
+          bucket.err5xxCount,
+          bucket.latencySumMs,
+          bucket.latencyMaxMs,
+        ],
+      );
+    }
+  };
+  if ('transaction' in db && typeof db.transaction === 'function') {
+    await db.transaction(runBatch);
+  } else {
+    await runBatch(db);
   }
 }
 
@@ -259,14 +268,18 @@ export async function queryPostgresDashboard(
               WHERE s.lab_id = l.id AND c.created_at >= $1::timestamptz AND c.created_at <= $2::timestamptz) AS model_calls,
             (SELECT COALESCE(SUM(c.cost_usd), 0)::float8 FROM model_calls c
                JOIN submissions s ON s.id = c.submission_id
-              WHERE s.lab_id = l.id AND c.created_at >= $1::timestamptz AND c.created_at <= $2::timestamptz) AS spent_usd
+              WHERE s.lab_id = l.id AND c.created_at >= $1::timestamptz AND c.created_at <= $2::timestamptz) AS window_spent_usd,
+            (SELECT COALESCE(SUM(c.cost_usd), 0)::float8 FROM model_calls c
+               JOIN submissions s ON s.id = c.submission_id
+              WHERE s.lab_id = l.id) AS cumulative_spent_usd
        FROM labs l
        ${labWhere}
        ORDER BY l.id DESC`,
     labParams,
   );
   const labs = labRows.map((row) => {
-    const spentUsd = Number(row.spent_usd ?? 0);
+    const windowSpentUsd = Number(row.window_spent_usd ?? 0);
+    const spentUsd = Number(row.cumulative_spent_usd ?? 0);
     const costCapUsd = Number(row.cost_cap_usd ?? 1);
     return {
       labId: Number(row.id),
@@ -274,9 +287,10 @@ export async function queryPostgresDashboard(
       submissionsCount: Number(row.sub_count ?? 0),
       distinctModelSubmissions: Number(row.model_subs ?? 0),
       modelCalls: Number(row.model_calls ?? 0),
+      windowSpentUsd,
       spentUsd,
       costCapUsd,
-      capUsagePct: costCapUsd > 0 ? Math.min(100, (spentUsd / costCapUsd) * 100) : 0,
+      capUsagePct: costCapUsd > 0 ? (spentUsd / costCapUsd) * 100 : 0,
     };
   });
 
@@ -351,8 +365,11 @@ export async function queryPostgresLabSummary(db, { labId, from = null, to = nul
 
   const { rows: subRows } = await db.query(
     `SELECT s.id, s.status, s.created_at, s.judged_at,
+            j.finished_at AS job_finished_at,
+            j.updated_at AS job_updated_at,
             EXTRACT(EPOCH FROM (s.judged_at - s.created_at)) * 1000 AS e2e_ms
        FROM submissions s
+       LEFT JOIN jobs j ON j.submission_id = s.id
       WHERE s.lab_id = $1 ${timeCond}
       ORDER BY s.id ASC`,
     params,
@@ -366,6 +383,8 @@ export async function queryPostgresLabSummary(db, { labId, from = null, to = nul
   let firstReceivedAt = null;
   /** @type {string | null} */
   let lastJudgedAt = null;
+  /** @type {string | null} */
+  let lastTerminalAt = null;
   /** @type {number[]} */
   const e2eValues = [];
 
@@ -378,11 +397,19 @@ export async function queryPostgresLabSummary(db, { labId, from = null, to = nul
         const judgedIso = new Date(row.judged_at).toISOString();
         if (lastJudgedAt === null || judgedIso > lastJudgedAt) lastJudgedAt = judgedIso;
       }
+      const termRaw = row.job_finished_at ?? row.judged_at;
+      if (termRaw) {
+        const termIso = new Date(termRaw).toISOString();
+        if (lastTerminalAt === null || termIso > lastTerminalAt) lastTerminalAt = termIso;
+      }
       if (row.e2e_ms !== null && row.e2e_ms !== undefined) {
         e2eValues.push(Math.max(0, Math.round(Number(row.e2e_ms))));
       }
     } else if (row.status === 'error') {
       errorCount += 1;
+      const termRaw = row.job_finished_at ?? row.job_updated_at ?? row.created_at;
+      const termIso = new Date(termRaw).toISOString();
+      if (lastTerminalAt === null || termIso > lastTerminalAt) lastTerminalAt = termIso;
     } else if (row.status === 'queued') {
       queuedCount += 1;
     } else if (row.status === 'judging') {
@@ -420,7 +447,7 @@ export async function queryPostgresLabSummary(db, { labId, from = null, to = nul
   );
 
   const queueDrainedAt =
-    subRows.length > 0 && queuedCount === 0 && judgingCount === 0 ? lastJudgedAt : null;
+    subRows.length > 0 && queuedCount === 0 && judgingCount === 0 ? lastTerminalAt : null;
   const e2eSummary = summarizeLatencies(e2eValues);
 
   return {

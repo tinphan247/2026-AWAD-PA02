@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 
 import { createApp } from '../../src/app.js';
+import { upsertHttpMetricBuckets } from '../../src/obs/dashboard-queries.js';
 import { createHttpMetricsCollector, normalizeRouteGroup } from '../../src/obs/http-metrics.js';
 import { createPostgresWebStore } from '../../src/web/postgres-store.js';
 import { createTestDb } from '../queue/helpers.js';
@@ -285,5 +286,113 @@ test('dashboard and lab summary filter by labId and time window accurately acros
       })
     ).status,
     403,
+  );
+});
+
+test('dashboard computes cumulative capUsagePct >100% across windows, tracks failed queueDrainedAt, and rolls back partial metrics batches', async (t) => {
+  const db = await createTestDb();
+  t.after(() => db.close());
+  const webStore = await createPostgresWebStore({ db });
+  const ta = webStore.findUserByToken('ta1-token');
+  const sv1 = webStore.findUserByToken('sv1-token');
+  assert.ok(ta && sv1);
+
+  const lab = await webStore.createLab({
+    classId: ta.classId,
+    title: 'Cap & Drain Lab',
+    statement: 'S',
+    tests: [],
+    constraints: [{ text: 'C1', deduction: 5 }],
+    createdBy: ta.id,
+    now: new Date(),
+  });
+  const sub = await webStore.createSubmission({
+    labId: lab.id,
+    studentId: sv1.id,
+    sourceCode: 'int main(){}',
+    submittedAt: new Date().toISOString(),
+  });
+
+  // Old spend (2h ago) exceeding $1 cap -> $1.25 -> capUsagePct must be 125% even on a 15m window
+  const oldCallAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
+  await db.query(
+    `INSERT INTO model_calls (submission_id, constraint_id, provider, model, tokens_in, tokens_out, latency_ms, cost_usd, outcome, created_at)
+     VALUES ($1, $2, 'google', 'gemini-3.1-flash-lite', 100, 20, 200, 1.25, 'answered', $3)`,
+    [sub.id, lab.constraints[0].id, oldCallAt],
+  );
+
+  // Mark job & submission failed with finished_at
+  const termAt = new Date(Date.now() - 10_000).toISOString();
+  await db.query(`UPDATE submissions SET status = 'error' WHERE id = $1`, [sub.id]);
+  await db.query(
+    `UPDATE jobs SET status = 'failed', finished_at = $2, updated_at = $2 WHERE submission_id = $1`,
+    [sub.id, termAt],
+  );
+
+  const dash = await webStore.queryDashboard({
+    from: new Date(Date.now() - 15 * 60_000).toISOString(),
+    to: new Date().toISOString(),
+    labId: lab.id,
+  });
+  assert.equal(dash.quality.labs[0].windowSpentUsd, 0);
+  assert.ok(Math.abs(dash.quality.labs[0].spentUsd - 1.25) < 1e-6);
+  assert.ok(dash.quality.labs[0].capUsagePct > 120);
+
+  const summary = await webStore.queryLabSummary({ labId: lab.id });
+  assert.ok(summary);
+  assert.equal(summary.errorCount, 1);
+  assert.equal(summary.queueDrainedAt, termAt);
+
+  // Atomic HTTP metrics batch: failure on 2nd bucket rolls back 1st bucket so retry does not double count
+  const b1 = {
+    bucketTs: '2026-12-12T10:00:00.000Z',
+    routeGroup: '/a',
+    method: 'GET',
+    reqCount: 2,
+    err4xxCount: 0,
+    err5xxCount: 0,
+    latencySumMs: 10,
+    latencyMaxMs: 5,
+  };
+  const b2 = {
+    bucketTs: '2026-12-12T10:00:00.000Z',
+    routeGroup: '/b',
+    method: 'GET',
+    reqCount: 1,
+    err4xxCount: 0,
+    err5xxCount: 0,
+    latencySumMs: 5,
+    latencyMaxMs: 5,
+  };
+  let calls = 0;
+  const wrappedDb = {
+    query: db.query,
+    exec: db.exec,
+    transaction: async (/** @type {any} */ fn) =>
+      db.transaction(async (tx) =>
+        fn({
+          exec: tx.exec,
+          query: async (/** @type {string} */ text, /** @type {any[]} */ params) => {
+            calls += 1;
+            if (calls === 2) throw new Error('mid-batch failure');
+            return tx.query(text, params);
+          },
+        }),
+      ),
+  };
+  await assert.rejects(
+    upsertHttpMetricBuckets(/** @type {any} */ (wrappedDb), [b1, b2]),
+    /mid-batch/,
+  );
+  await upsertHttpMetricBuckets(db, [b1, b2]);
+  const { rows: mRows } = await db.query(
+    `SELECT route_group, req_count FROM http_metrics_1m ORDER BY route_group ASC`,
+  );
+  assert.deepEqual(
+    mRows.map((r) => ({ route: r.route_group, count: Number(r.req_count) })),
+    [
+      { route: '/a', count: 2 },
+      { route: '/b', count: 1 },
+    ],
   );
 });

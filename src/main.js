@@ -14,9 +14,11 @@ const host = process.env.HOST ?? '127.0.0.1';
 
 const databaseUrl = process.env.DATABASE_URL ?? '';
 const buildSha = resolveBuildSha();
+/** @type {ReturnType<typeof createPostgresDb> | null} */
+let db = null;
 let webStore;
 if (databaseUrl !== '') {
-  const db = createPostgresDb(databaseUrl);
+  db = createPostgresDb(databaseUrl);
   await migrate(db);
   webStore = await createPostgresWebStore({ db });
   const now = new Date();
@@ -37,12 +39,23 @@ if (databaseUrl !== '') {
 const logger = createLogger({ service: 'web', store: webStore ?? null });
 const tracer = createTraceRecorder({ service: 'web', store: webStore ?? null });
 const metrics = createHttpMetricsCollector({ store: webStore ?? null });
+const { server, url } = await startServer({ port, host, webStore, logger, tracer, metrics });
+
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  await new Promise((resolve) => server.close(() => resolve(undefined)));
+  await metrics.close();
+  await logger.flush();
+  if (db !== null) await db.close();
+  process.exit(0);
+}
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () => {
-    void metrics.close();
+    void shutdown();
   });
 }
-const { url } = await startServer({ port, host, webStore, logger, tracer, metrics });
 
 logger.info('web.started', { port, host });
 console.log(`LeeTKOB listening on ${url}`);

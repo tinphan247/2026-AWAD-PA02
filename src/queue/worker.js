@@ -75,10 +75,19 @@ export async function processNextJob({
     Math.max(10, Math.floor(leaseMs / 3)),
   );
 
+  /** @type {import('../obs/logger.js').LogContext} */
+  let ctx = {
+    traceId: null,
+    submissionId: job.submissionId,
+    labId: null,
+    jobId: job.id,
+    attempt: job.attempts,
+  };
+
   try {
     const submission = await loadSubmission(db, job.submissionId);
     const traceId = submission.traceId ?? `job-${job.id}`;
-    const ctx = {
+    ctx = {
       traceId,
       submissionId: job.submissionId,
       labId: submission.labId,
@@ -146,6 +155,7 @@ export async function processNextJob({
     });
   } catch (error) {
     clearInterval(heartbeat);
+<<<<<<< HEAD
     const message = redactString(error instanceof Error ? error.message : String(error));
     const status = await releaseJob(db, job, workerId, message, { maxAttempts });
     logger?.warn(status === 'failed' ? 'job.failed' : 'job.retry_scheduled', {
@@ -154,9 +164,18 @@ export async function processNextJob({
       attempt: job.attempts,
       workerId,
       error: message,
+=======
+    const message = error instanceof Error ? error.message : String(error);
+    return await runWithLogContext(ctx, async () => {
+      const status = await releaseJob(db, job, workerId, message, { maxAttempts });
+      logger?.warn(status === 'failed' ? 'job.failed' : 'job.retry_scheduled', {
+        workerId,
+        error: message,
+      });
+      if (status === 'failed') return 'failed';
+      return status === 'queued' ? 'retry' : 'lost';
+>>>>>>> tung/pa5-ops-dashboard
     });
-    if (status === 'failed') return 'failed';
-    return status === 'queued' ? 'retry' : 'lost';
   }
 }
 

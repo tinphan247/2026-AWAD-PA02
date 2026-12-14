@@ -75,6 +75,7 @@ export async function claimJob(
   await db.query(
     `WITH dead AS (
        UPDATE jobs SET status = 'failed', claimed_by = NULL, lease_until = NULL,
+              finished_at = now(),
               last_error = coalesce(last_error, 'lease expired on the last attempt'),
               updated_at = now()
        WHERE status = 'claimed' AND lease_until < now() AND attempts >= $1
@@ -99,7 +100,7 @@ export async function claimJob(
               claimed_at = now(),
               attempts = jobs.attempts + 1, updated_at = now()
        FROM next WHERE jobs.id = next.id
-       RETURNING jobs.id, jobs.submission_id, jobs.attempts, jobs.created_at, jobs.claimed_at
+       RETURNING jobs.id, jobs.submission_id, jobs.attempts, jobs.queued_at, jobs.claimed_at
      ),
      marked AS (
        UPDATE submissions
@@ -108,7 +109,7 @@ export async function claimJob(
        FROM claimed WHERE submissions.id = claimed.submission_id
        RETURNING submissions.id
      )
-     SELECT id, submission_id, attempts, created_at, claimed_at FROM claimed`,
+     SELECT id, submission_id, attempts, queued_at, claimed_at FROM claimed`,
     [workerId, leaseMs, maxAttempts],
   );
   const row = rows[0];
@@ -117,7 +118,7 @@ export async function claimJob(
     id: Number(row.id),
     submissionId: Number(row.submission_id),
     attempts: Number(row.attempts),
-    queuedAt: new Date(row.created_at).toISOString(),
+    queuedAt: new Date(row.queued_at).toISOString(),
     claimedAt: new Date(row.claimed_at).toISOString(),
   };
 }
@@ -213,7 +214,10 @@ export async function releaseJob(
   return db.transaction(async (tx) => {
     const { rows } = await tx.query(
       `UPDATE jobs SET status = CASE WHEN attempts >= $3 THEN 'failed' ELSE 'queued' END,
-              claimed_by = NULL, lease_until = NULL, last_error = $4, updated_at = now()
+              claimed_by = NULL, lease_until = NULL, last_error = $4,
+              queued_at = CASE WHEN attempts >= $3 THEN queued_at ELSE now() END,
+              finished_at = CASE WHEN attempts >= $3 THEN now() ELSE finished_at END,
+              updated_at = now()
        WHERE id = $1 AND claimed_by = $2 AND status = 'claimed'
        RETURNING status`,
       [job.id, workerId, maxAttempts, error.slice(0, 2000)],

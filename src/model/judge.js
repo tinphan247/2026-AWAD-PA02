@@ -48,6 +48,13 @@ import { VERDICT_RESPONSE_SCHEMA, validateVerdictOutput } from './schema.js';
  *   user: string,
  *   responseSchema?: unknown,
  *   timeoutMs: number,
+ *   onAttempt?: (attempt: {
+ *     provider: string,
+ *     model: string,
+ *     outcome: 'timeout' | 'error',
+ *     errorCode: string,
+ *     latencyMs: number,
+ *   }) => Promise<void> | void,
  * }) => Promise<ModelReply>} CallModel
  */
 
@@ -176,6 +183,13 @@ function withDeadline(start, ms) {
  *       errorCode: string,
  *     }) => Promise<void>,
  *   } | null,
+ *   onProviderAttempt?: ((attempt: {
+ *     provider: string,
+ *     model: string,
+ *     outcome: 'timeout' | 'error',
+ *     errorCode: string,
+ *     latencyMs: number,
+ *   }) => Promise<void> | void) | null,
  *   costCapUsd?: number,
  *   spentUsd?: number,
  *   now?: () => Date,
@@ -193,6 +207,7 @@ export async function judgeConstraint({
   model,
   timeoutMs = 20_000,
   callLog = null,
+  onProviderAttempt = null,
   costCapUsd = Number.POSITIVE_INFINITY,
   spentUsd = 0,
   now = () => new Date(),
@@ -226,22 +241,39 @@ export async function judgeConstraint({
           user,
           responseSchema: VERDICT_RESPONSE_SCHEMA,
           timeoutMs,
+          onAttempt: async (attempt) => {
+            if (callLog !== null && typeof callLog.recordFailure === 'function') {
+              try {
+                await callLog.recordFailure({
+                  submissionId,
+                  constraintId: constraint.id,
+                  ...attempt,
+                });
+              } catch {
+                // Best-effort failure logging.
+              }
+            }
+            if (onProviderAttempt !== null) {
+              await onProviderAttempt(attempt);
+            }
+          },
         }),
       timeoutMs,
     );
   } catch (error) {
     const code = /** @type {any} */ (error)?.code;
+    const status = /** @type {any} */ (error)?.status;
     const outcome = code === 'TIMEOUT' ? 'timeout' : 'error';
     if (callLog !== null && typeof callLog.recordFailure === 'function') {
       try {
         await callLog.recordFailure({
           submissionId,
           constraintId: constraint.id,
-          provider: String(/** @type {any} */ (error)?.provider ?? 'google'),
+          provider: String(/** @type {any} */ (error)?.provider ?? 'unknown'),
           model: String(/** @type {any} */ (error)?.model ?? model),
           latencyMs: Math.max(0, now().getTime() - startedMs),
           outcome,
-          errorCode: String(code ?? 'model_error'),
+          errorCode: String(code ?? (status ? `HTTP_${status}` : 'model_error')),
         });
       } catch {
         // Best-effort failure logging; never block returning unsure.

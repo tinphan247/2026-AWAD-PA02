@@ -6,6 +6,7 @@ import { createApp } from '../../src/app.js';
 import { createJudge } from '../../src/judge/pipeline.js';
 import { createCallRecorder } from '../../src/judge/recorder.js';
 import { createLogger } from '../../src/obs/logger.js';
+import { createFallbackClient, withProvider } from '../../src/model/provider.js';
 import { createPostgresTraceStore, createTraceRecorder } from '../../src/obs/trace.js';
 import { processNextJob } from '../../src/queue/worker.js';
 import { createPostgresWebStore } from '../../src/web/postgres-store.js';
@@ -335,4 +336,132 @@ test('trace records retry attempts, skipped CE calls, and failed/timeout model_c
   assert.ok(skipSpan);
   assert.equal(skipSpan.status, 'skipped');
   assert.equal(skipSpan.attributes.skipReason, 'compile_error');
+});
+
+test('trace records failed primary provider attempt + fallback success and resets queue wait on retry', async (t) => {
+  const db = await createTestDb();
+  t.after(() => db.close());
+  const webStore = await createPostgresWebStore({ db });
+  const workerTracer = createTraceRecorder({
+    service: 'worker',
+    store: createPostgresTraceStore(db),
+  });
+
+  const ta = webStore.findUserByToken('ta1-token');
+  const sv = webStore.findUserByToken('sv1-token');
+  assert.ok(ta && sv);
+  const lab = await webStore.createLab({
+    classId: ta.classId,
+    title: 'Fallback Trace Lab',
+    statement: 'S',
+    tests: [],
+    constraints: [{ text: 'Dùng thuật toán ổn định.', deduction: 3 }],
+    createdBy: ta.id,
+    now: new Date(),
+  });
+  const sub = await webStore.createSubmission({
+    labId: lab.id,
+    studentId: sv.id,
+    sourceCode: 'int main(){ return 0; }',
+    submittedAt: new Date().toISOString(),
+    traceId: 'trace-fallback-1',
+  });
+
+  await db.query(
+    `UPDATE jobs SET created_at = now() - interval '120 seconds', queued_at = now() - interval '120 seconds' WHERE submission_id = $1`,
+    [sub.id],
+  );
+
+  const rules = {
+    check: () => ({
+      verdict: /** @type {const} */ ('pass'),
+      evidence: [],
+      decidedBy: /** @type {const} */ ('hard_rule'),
+    }),
+  };
+
+  const failJudge = createJudge({
+    db,
+    rules: /** @type {any} */ (rules),
+    apiKey: 'k',
+    model: 'Qwen-27B',
+    sandbox: async () => {
+      throw new Error('transient');
+    },
+  });
+  assert.equal(
+    await processNextJob({ db, workerId: 'w1', judge: failJudge, tracer: workerTracer }),
+    'retry',
+  );
+
+  const fallbackClient = createFallbackClient([
+    {
+      name: 'fit-ai',
+      apiKey: 'fit-k',
+      model: 'Qwen-27B',
+      call: withProvider(async () => {
+        throw Object.assign(new Error('rate limited'), { status: 429 });
+      }, 'fit-ai'),
+    },
+    {
+      name: 'gemini',
+      apiKey: 'gem-k',
+      model: 'gemini-3.1-flash-lite',
+      call: withProvider(
+        async () => ({
+          text: JSON.stringify({ verdict: 'pass', evidence: [], reason: 'ok' }),
+          requestId: 'req-gem-ok',
+          tokensIn: 100,
+          tokensOut: 15,
+          latencyMs: 250,
+        }),
+        'gemini',
+      ),
+    },
+  ]);
+
+  const okJudge = createJudge({
+    db,
+    rules: /** @type {any} */ (rules),
+    apiKey: 'k',
+    model: 'Qwen-27B',
+    recorder: createCallRecorder({ db }),
+    sandbox: async () => ({
+      verdict: /** @type {const} */ ('AC'),
+      tests: [],
+      compile: /** @type {const} */ ('ok'),
+      killedByHost: false,
+      containerName: 'stub',
+    }),
+    callModel: fallbackClient,
+  });
+  assert.equal(
+    await processNextJob({ db, workerId: 'w1', judge: okJudge, tracer: workerTracer }),
+    'done',
+  );
+
+  const { rows: mcRows } = await db.query(
+    'SELECT provider, model, outcome, error_code, cost_usd FROM model_calls WHERE submission_id = $1 ORDER BY id ASC',
+    [sub.id],
+  );
+  assert.equal(mcRows.length, 2);
+  assert.equal(mcRows[0]?.provider, 'fit-ai');
+  assert.equal(mcRows[0]?.outcome, 'error');
+  assert.equal(mcRows[0]?.error_code, 'HTTP_429');
+  assert.equal(Number(mcRows[0]?.cost_usd), 0);
+  assert.equal(mcRows[1]?.provider, 'gemini');
+  assert.equal(mcRows[1]?.outcome, 'answered');
+
+  /** @type {Array<{ attempt: number, stage: string, status: string, durationMs: number, attributes: Record<string, any> }>} */
+  const spans = await webStore.queryTraceSpans({ submissionId: sub.id });
+  const providerAttemptSpan = spans.find((s) => s.stage === 'model.provider_attempt');
+  assert.ok(providerAttemptSpan);
+  assert.equal(providerAttemptSpan.status, 'error');
+  assert.equal(providerAttemptSpan.attributes.provider, 'fit-ai');
+
+  const wait1 = spans.find((s) => s.stage === 'queue.wait' && s.attempt === 1);
+  const wait2 = spans.find((s) => s.stage === 'queue.wait' && s.attempt === 2);
+  assert.ok(wait1 && wait2);
+  assert.ok(wait1.durationMs >= 100_000);
+  assert.ok(wait2.durationMs < 10_000, `retry queue.wait was ${wait2.durationMs}ms`);
 });

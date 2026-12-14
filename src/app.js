@@ -42,6 +42,7 @@ function sendJson(res, status, body) {
  *   logger?: ReturnType<typeof import('./obs/logger.js').createLogger> | null,
  *   tracer?: ReturnType<typeof import('./obs/trace.js').createTraceRecorder> | null,
  *   metrics?: ReturnType<typeof import('./obs/http-metrics.js').createHttpMetricsCollector> | null,
+ *   db?: import('./repo/db.js').Db | null,
  * }} [options]
  * @returns {{
  *   handler: import('node:http').RequestListener,

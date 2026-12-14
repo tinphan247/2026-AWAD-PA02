@@ -89,16 +89,22 @@ const labDeadlineFormat = new Intl.DateTimeFormat('vi-VN', {
 });
 
 /**
+ * @param {string} iso
+ * @returns {string}
+ */
+function formatDeadlineTime(iso) {
+  const deadline = new Date(iso);
+  const label = Number.isNaN(deadline.getTime()) ? iso : labDeadlineFormat.format(deadline);
+  return `<time datetime="${escapeHtml(iso)}">${escapeHtml(label)}</time>`;
+}
+
+/**
  * @param {import('../domain/labs.js').Lab} lab
  * @param {'strong' | 'h1'} [titleTag]
  */
 function renderLabInfo(lab, titleTag = 'strong') {
-  const deadline = new Date(lab.deadlineAt);
-  const label = Number.isNaN(deadline.getTime())
-    ? lab.deadlineAt
-    : labDeadlineFormat.format(deadline);
   return `<${titleTag} class="workspace-lab-title" title="${escapeHtml(lab.title)}">${escapeHtml(lab.title)}</${titleTag}>
-    <span class="workspace-lab-meta">Lớp #${lab.classId} · Hạn nộp <time datetime="${escapeHtml(lab.deadlineAt)}">${escapeHtml(label)}</time></span>`;
+    <span class="workspace-lab-meta">Lớp #${lab.classId} · Hạn nộp ${formatDeadlineTime(lab.deadlineAt)}</span>`;
 }
 
 /**
@@ -397,7 +403,7 @@ export function createWebRoutes({
     const body = `<div class="page-header">
         <div>
           <h1>${escapeHtml(lab.title)}</h1>
-          <p class="page-meta">Lab #${lab.id} · lớp ${lab.classId} · hạn nộp ${escapeHtml(lab.deadlineAt)}</p>
+          <p class="page-meta">Lab #${lab.id} · lớp ${lab.classId} · hạn nộp ${formatDeadlineTime(lab.deadlineAt)}</p>
         </div>
         <div style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap;">
           ${publishBlock}
@@ -406,7 +412,7 @@ export function createWebRoutes({
       </div>
       ${kpis}
       <ul class="tabs">
-        <li><a href="?tab=queue" ${tab === 'queue' ? 'aria-current="page"' : ''}>Review queue (FAQ-10)</a></li>
+        <li><a href="?tab=queue" ${tab === 'queue' ? 'aria-current="page"' : ''}>Review queue</a></li>
         <li><a href="?tab=all" ${tab === 'all' ? 'aria-current="page"' : ''}>Tất cả verdict</a></li>
       </ul>
       ${
@@ -439,7 +445,7 @@ export function createWebRoutes({
                 <td><strong>#${lab.id}</strong></td>
                 <td>${escapeHtml(lab.title)}</td>
                 <td>${lab.constraints.length}</td>
-                <td class="muted">${escapeHtml(lab.deadlineAt)}</td>
+                <td class="muted">${formatDeadlineTime(lab.deadlineAt)}</td>
                 <td><a class="btn btn-primary btn-sm" href="/student/labs/${lab.id}">Mở</a></td>
               </tr>`,
             )
@@ -473,7 +479,6 @@ export function createWebRoutes({
         (constraint) => `<tr>
           <td>${escapeHtml(constraint.text)}</td>
           <td><strong>trừ ${constraint.deduction}</strong></td>
-          <td><span class="badge ${constraint.kind === 'ban_list' ? 'kind-ban' : 'kind-model'}">${constraint.kind === 'ban_list' ? 'luật cứng' : 'model'}</span></td>
         </tr>`,
       )
       .join('');
@@ -539,13 +544,13 @@ export function createWebRoutes({
 
             <h2 class="lc-section-title">Constraint và mức trừ</h2>
             <table>
-              <thead><tr><th>Constraint</th><th>Trừ</th><th>Cách soát</th></tr></thead>
+              <thead><tr><th>Constraint</th><th>Trừ</th></tr></thead>
               <tbody>${constraintRows}</tbody>
             </table>
 
             <div class="notice" style="margin-top:1rem; margin-bottom:0;">
               <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-              <div>Bài nộp được soát bằng <strong>luật cứng</strong> và <strong>model ngôn ngữ</strong>. Model chỉ nhận đề bài, constraint và code <em>đã bỏ comment, tên và MSSV</em> (FAQ-06). Model không quyết định điểm; trợ giảng xem lại verdict trước khi công bố (FAQ-08).</div>
+              <div>Bài nộp được soát bằng <strong>luật cứng</strong> và <strong>model ngôn ngữ</strong>. Model chỉ nhận đề bài, constraint và code <em>đã bỏ comment, tên và MSSV</em>. Model không quyết định điểm; trợ giảng xem lại verdict trước khi công bố.</div>
             </div>
           </div>
           <div class="lc-card-body lc-hidden" data-left-pane="submissions">
@@ -576,7 +581,7 @@ export function createWebRoutes({
               <textarea id="sourceCode" class="code-editor" name="sourceCode" placeholder="#include <iostream>&#10;int main() {&#10;  return 0;&#10;}" required></textarea>
             </div>
             <div class="lc-card-foot">
-              <span>Chỉ bài nộp cuối cùng được tính (FAQ-02)</span>
+              <span>Chỉ bài nộp cuối cùng được tính</span>
               <span class="editor-stats" style="font-family:var(--font-mono);">Ln 1, Col 1 · 0 byte</span>
             </div>
           </form>
@@ -857,7 +862,7 @@ export function createWebRoutes({
       lab.publishedAt === null
         ? `<div class="notice">
              <svg class="alert-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-             <div>Verdict constraint chưa được công bố. Trợ giảng xem lại trước (FAQ-08).</div>
+             <div>Verdict constraint chưa được công bố. Trợ giảng xem lại trước.</div>
            </div>`
         : `<p>Tổng trừ: <strong>${totalDeducted}</strong> · Điểm constraint: <strong>${constraintScore} / 10</strong></p>
           <div class="table-wrap"><table><thead><tr><th>Constraint</th><th>Kết quả</th><th>Evidence</th><th>Trừ</th></tr></thead><tbody>
@@ -893,7 +898,7 @@ export function createWebRoutes({
         <div>
           <h2>Kết quả test</h2>
           ${tests}
-          <p class="muted">Không hiển thị input/output của test (FAQ-02).</p>
+          <p class="muted">Không hiển thị input/output của test.</p>
         </div>
         <div>
           <h2>Verdict constraint</h2>

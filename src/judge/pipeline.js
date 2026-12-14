@@ -22,6 +22,38 @@ import { judgeConstraint } from '../model/judge.js';
 import { currentLogContext } from '../obs/logger.js';
 import { runInSandbox } from '../sandbox/run.js';
 
+/** @type {Map<number, Promise<void>>} */
+const labBudgetLocks = new Map();
+
+/**
+ * Serialize cost-cap check + model call + call recording per labId so
+ * concurrent worker lanes cannot both read a stale `spentUsd` and overspend.
+ *
+ * @template T
+ * @param {number} labId
+ * @param {() => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+async function withLabBudgetLock(labId, fn) {
+  const previous = labBudgetLocks.get(labId) ?? Promise.resolve();
+  /** @type {() => void} */
+  let release = () => {};
+  const current = new Promise((resolve) => {
+    release = () => resolve(undefined);
+  });
+  const tail = previous.then(() => current);
+  labBudgetLocks.set(labId, tail);
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (labBudgetLocks.get(labId) === tail) {
+      labBudgetLocks.delete(labId);
+    }
+  }
+}
+
 /**
  * @typedef {import('../queue/worker.js').SubmissionToJudge} SubmissionToJudge
  * @typedef {import('../queue/claim.js').JudgeResult} JudgeResult
@@ -321,108 +353,112 @@ export function createJudge({
         continue;
       }
 
-      if (!(spentUsd < lab.costCapUsd)) {
-        if (tracer !== null) {
-          const tNow = now();
-          await tracer.recordSpan({
-            traceId,
-            parentSpanId,
-            submissionId: submission.id,
-            jobId,
-            attempt,
-            stage: 'model.call',
-            startedAt: tNow,
-            endedAt: tNow,
-            status: 'skipped',
-            attributes: { constraintId: constraint.id, skipReason: 'cost_cap' },
-          });
-        }
-        verdicts.push(
-          toRow(constraint.id, {
-            verdict: 'unsure',
-            evidence: [],
-            decidedBy: 'fallback',
-            unsureReason: 'cost_cap',
-          }),
-        );
-        continue;
-      }
-
-      const invokeModel = (/** @type {string | null} */ modelSpanId) =>
-        ask({
-          submissionId: submission.id,
-          statement: lab.statement,
-          constraint,
-          sourceCode: submission.sourceCode,
-          identities: collected,
-          apiKey,
-          model,
-          timeoutMs,
-          callLog: recorder,
-          onProviderAttempt:
-            tracer === null
-              ? null
-              : async (pAttempt) => {
-                  const ended = now();
-                  const started = new Date(ended.getTime() - Math.max(0, pAttempt.latencyMs));
-                  await tracer.recordSpan({
-                    traceId,
-                    parentSpanId: modelSpanId,
-                    submissionId: submission.id,
-                    jobId,
-                    attempt,
-                    stage: 'model.provider_attempt',
-                    startedAt: started,
-                    endedAt: ended,
-                    status: pAttempt.outcome,
-                    attributes: {
-                      constraintId: constraint.id,
-                      provider: pAttempt.provider,
-                      model: pAttempt.model,
-                      errorCode: pAttempt.errorCode,
-                      ...(pAttempt.errorCode === 'BUDGET' ? { skipReason: 'daily_budget' } : {}),
-                    },
-                  });
-                },
-          costCapUsd: lab.costCapUsd,
-          spentUsd,
-          now,
-          callModel,
-        });
-
-      const result =
-        tracer === null
-          ? await invokeModel(null)
-          : await tracer.withSpan(
-              {
+      const runWithBudget = async () =>
+        withLabBudgetLock(submission.labId, async () => {
+          spentUsd = Math.max(spentUsd, await labSpentUsd(db, submission.labId));
+          if (!(spentUsd < lab.costCapUsd)) {
+            if (tracer !== null) {
+              const tNow = now();
+              await tracer.recordSpan({
                 traceId,
                 parentSpanId,
                 submissionId: submission.id,
                 jobId,
                 attempt,
                 stage: 'model.call',
-                attributes: { constraintId: constraint.id, model },
-              },
-              async (spanCtx) => {
-                const out = await invokeModel(spanCtx.spanId);
-                spanCtx.setAttributes({
-                  verdict: out.verdict,
-                  unsureReason: out.unsureReason,
-                  model: out.call?.model ?? model,
-                  provider: out.call?.provider ?? null,
-                  tokensIn: out.call?.tokensIn ?? 0,
-                  tokensOut: out.call?.tokensOut ?? 0,
-                  costUsd: out.call?.costUsd ?? 0,
-                });
-                if (out.unsureReason === 'timeout') spanCtx.setStatus('timeout');
-                else if (out.unsureReason === 'model_error') spanCtx.setStatus('error');
-                return out;
-              },
-            );
+                startedAt: tNow,
+                endedAt: tNow,
+                status: 'skipped',
+                attributes: { constraintId: constraint.id, skipReason: 'cost_cap' },
+              });
+            }
+            return toRow(constraint.id, {
+              verdict: 'unsure',
+              evidence: [],
+              decidedBy: 'fallback',
+              unsureReason: 'cost_cap',
+            });
+          }
 
-      // Later pairs in the same submission see the money the earlier ones spent.
-      if (result.call !== null) spentUsd += result.call.costUsd;
-      verdicts.push(toRow(constraint.id, result));
+          const invokeModel = (/** @type {string | null} */ modelSpanId) =>
+            ask({
+              submissionId: submission.id,
+              statement: lab.statement,
+              constraint,
+              sourceCode: submission.sourceCode,
+              identities: collected,
+              apiKey,
+              model,
+              timeoutMs,
+              callLog: recorder,
+              onProviderAttempt:
+                tracer === null
+                  ? null
+                  : async (pAttempt) => {
+                      const ended = now();
+                      const started = new Date(ended.getTime() - Math.max(0, pAttempt.latencyMs));
+                      await tracer.recordSpan({
+                        traceId,
+                        parentSpanId: modelSpanId,
+                        submissionId: submission.id,
+                        jobId,
+                        attempt,
+                        stage: 'model.provider_attempt',
+                        startedAt: started,
+                        endedAt: ended,
+                        status: pAttempt.outcome,
+                        attributes: {
+                          constraintId: constraint.id,
+                          provider: pAttempt.provider,
+                          model: pAttempt.model,
+                          errorCode: pAttempt.errorCode,
+                          ...(pAttempt.errorCode === 'BUDGET'
+                            ? { skipReason: 'daily_budget' }
+                            : {}),
+                        },
+                      });
+                    },
+              costCapUsd: lab.costCapUsd,
+              spentUsd,
+              now,
+              callModel,
+            });
+
+          const result =
+            tracer === null
+              ? await invokeModel(null)
+              : await tracer.withSpan(
+                  {
+                    traceId,
+                    parentSpanId,
+                    submissionId: submission.id,
+                    jobId,
+                    attempt,
+                    stage: 'model.call',
+                    attributes: { constraintId: constraint.id, model },
+                  },
+                  async (spanCtx) => {
+                    const out = await invokeModel(spanCtx.spanId);
+                    spanCtx.setAttributes({
+                      verdict: out.verdict,
+                      unsureReason: out.unsureReason,
+                      model: out.call?.model ?? model,
+                      provider: out.call?.provider ?? null,
+                      tokensIn: out.call?.tokensIn ?? 0,
+                      tokensOut: out.call?.tokensOut ?? 0,
+                      costUsd: out.call?.costUsd ?? 0,
+                    });
+                    if (out.unsureReason === 'timeout') spanCtx.setStatus('timeout');
+                    else if (out.unsureReason === 'model_error') spanCtx.setStatus('error');
+                    return out;
+                  },
+                );
+
+          if (result.call !== null) spentUsd += result.call.costUsd;
+          return toRow(constraint.id, result);
+        });
+
+      verdicts.push(await runWithBudget());
     }
 
     return { judgeVerdict: run.verdict, testResults: run.tests, verdicts };

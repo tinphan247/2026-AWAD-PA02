@@ -878,3 +878,145 @@ test('single-provider gemini attributes provider = gemini on HTTP error and time
   assert.equal(failures[1]?.provider, 'gemini');
   assert.equal(failures[1]?.outcome, 'timeout');
 });
+
+test('budget lookup timeout records 0 model_calls and single-provider fit-ai timeout always attributes fit-ai', async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  // 1. Single-provider fit-ai with slow budget lookup past deadline -> 0 model_calls, 0 HTTP calls
+  let httpCalled = false;
+  globalThis.fetch = async () => {
+    httpCalled = true;
+    return new Response('{}', { status: 200 });
+  };
+  const { callModel: fitBudgetClient, model: fitModel } = resolveModelClient({
+    provider: 'fit-ai',
+    dailyBudget: {
+      capUsd: 1,
+      spentToday: async () => {
+        await sleep(80);
+        return 0;
+      },
+    },
+  });
+  /** @type {Array<{ provider: string, outcome: string, errorCode: string }>} */
+  const budgetOnlyFailures = [];
+  const res1 = await judgeConstraint({
+    submissionId: 30,
+    statement: 'sort',
+    constraint: { id: 1, text: 'no std::sort' },
+    sourceCode: 'int main(){}',
+    apiKey: 'fake-key',
+    model: fitModel,
+    timeoutMs: 25,
+    callModel: fitBudgetClient,
+    callLog: {
+      record: async () => {},
+      recordFailure: async (f) => {
+        budgetOnlyFailures.push(f);
+      },
+    },
+  });
+  await sleep(90);
+  assert.equal(res1.unsureReason, 'timeout');
+  assert.equal(httpCalled, false);
+  assert.equal(budgetOnlyFailures.length, 0);
+
+  // 2. Fallback gemini 429 -> fit-ai budget lookup timeout -> exactly 1 model_call (gemini HTTP_429)
+  const fallbackBudgetClient = createFallbackClient([
+    {
+      name: 'gemini',
+      apiKey: 'k1',
+      model: 'gemini-3.1-flash-lite',
+      call: async () => {
+        throw Object.assign(new Error('rate limited'), { status: 429 });
+      },
+    },
+    {
+      name: 'fit-ai',
+      apiKey: 'k2',
+      model: 'Qwen-27B',
+      call: withDailyBudget(
+        async () => {
+          httpCalled = true;
+          return {
+            text: JSON.stringify({ verdict: 'pass', evidence: [] }),
+            requestId: 'r-never',
+            tokensIn: 10,
+            tokensOut: 5,
+            latencyMs: 1,
+          };
+        },
+        {
+          capUsd: 1,
+          spentToday: async () => {
+            await sleep(80);
+            return 0;
+          },
+        },
+      ),
+    },
+  ]);
+  /** @type {Array<{ provider: string, outcome: string, errorCode: string }>} */
+  const fbFailures = [];
+  const res2 = await judgeConstraint({
+    submissionId: 31,
+    statement: 'sort',
+    constraint: { id: 1, text: 'no std::sort' },
+    sourceCode: 'int main(){}',
+    apiKey: 'fake-key',
+    model: 'gemini-3.1-flash-lite',
+    timeoutMs: 25,
+    callModel: fallbackBudgetClient,
+    callLog: {
+      record: async () => {},
+      recordFailure: async (f) => {
+        fbFailures.push(f);
+      },
+    },
+  });
+  await sleep(90);
+  assert.equal(res2.unsureReason, 'timeout');
+  assert.equal(httpCalled, false);
+  assert.equal(fbFailures.length, 1);
+  assert.equal(fbFailures[0]?.provider, 'gemini');
+  assert.equal(fbFailures[0]?.errorCode, 'HTTP_429');
+
+  // 3. Single-provider fit-ai HTTP request timeout -> 10/10 times attributes provider = fit-ai
+  const { callModel: fitTimeoutClient } = resolveModelClient({ provider: 'fit-ai' });
+  globalThis.fetch = (_url, init) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        const err = new Error('aborted');
+        err.name = 'AbortError';
+        reject(err);
+      });
+    });
+
+  for (let i = 0; i < 5; i += 1) {
+    /** @type {Array<{ provider: string, outcome: string }>} */
+    const fitFailures = [];
+    const res3 = await judgeConstraint({
+      submissionId: 40 + i,
+      statement: 'sort',
+      constraint: { id: 1, text: 'no std::sort' },
+      sourceCode: 'int main(){}',
+      apiKey: 'fake-key',
+      model: fitModel,
+      timeoutMs: 15,
+      callModel: fitTimeoutClient,
+      callLog: {
+        record: async () => {},
+        recordFailure: async (f) => {
+          fitFailures.push(f);
+        },
+      },
+    });
+    assert.equal(res3.unsureReason, 'timeout');
+    assert.equal(fitFailures.length, 1);
+    assert.equal(fitFailures[0]?.provider, 'fit-ai');
+    assert.equal(fitFailures[0]?.outcome, 'timeout');
+  }
+});

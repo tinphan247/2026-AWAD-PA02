@@ -62,6 +62,9 @@ const FALLBACK_STATUSES = new Set([429, 503]);
  */
 export function withProvider(call, name) {
   return async (input) => {
+    if (typeof (/** @type {any} */ (input).onProviderStart) === 'function') {
+      /** @type {any} */ (input).onProviderStart({ provider: name, model: input.model });
+    }
     try {
       const reply = await call(input);
       return { ...reply, provider: name, model: input.model };
@@ -89,6 +92,9 @@ export function withProvider(call, name) {
  */
 export function withDailyBudget(call, budget) {
   return async (input) => {
+    if (typeof (/** @type {any} */ (input).onBudgetCheckStart) === 'function') {
+      /** @type {any} */ (input).onBudgetCheckStart();
+    }
     if (isDeadlineExceeded(input)) {
       const timeoutErr = /** @type {any} */ (new Error('model call exceeded its deadline'));
       timeoutErr.code = 'TIMEOUT';
@@ -109,6 +115,9 @@ export function withDailyBudget(call, budget) {
     }
     if (!(spent < budget.capUsd)) {
       throw Object.assign(new Error('daily budget reached'), { code: 'BUDGET' });
+    }
+    if (typeof (/** @type {any} */ (input).onExternalStart) === 'function') {
+      /** @type {any} */ (input).onExternalStart();
     }
     return call(input);
   };

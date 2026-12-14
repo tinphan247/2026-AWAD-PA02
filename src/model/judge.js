@@ -51,6 +51,8 @@ import { VERDICT_RESPONSE_SCHEMA, validateVerdictOutput } from './schema.js';
  *   signal?: AbortSignal,
  *   deadlineMs?: number,
  *   onProviderStart?: (info: { provider: string, model: string }) => void,
+ *   onBudgetCheckStart?: () => void,
+ *   onExternalStart?: () => void,
  *   onAttempt?: (attempt: {
  *     provider: string,
  *     model: string,
@@ -247,7 +249,8 @@ export async function judgeConstraint({
   let activeProvider = callModel === callGemini ? 'gemini' : null;
   /** @type {string | null} */
   let activeModel = callModel === callGemini ? model : null;
-  let handlingAttempt = false;
+  /** @type {'pending_external' | 'budget' | 'external' | 'attempt_logged'} */
+  let requestState = 'pending_external';
   try {
     reply = await withDeadline(
       ({ signal, deadlineMs }) =>
@@ -263,10 +266,16 @@ export async function judgeConstraint({
           onProviderStart: (/** @type {{ provider: string, model: string }} */ info) => {
             activeProvider = info.provider;
             activeModel = info.model;
-            handlingAttempt = false;
+            requestState = 'external';
+          },
+          onBudgetCheckStart: () => {
+            requestState = 'budget';
+          },
+          onExternalStart: () => {
+            requestState = 'external';
           },
           onAttempt: async (attempt) => {
-            handlingAttempt = true;
+            requestState = 'attempt_logged';
             if (
               attempt.errorCode !== 'BUDGET' &&
               callLog !== null &&
@@ -297,13 +306,12 @@ export async function judgeConstraint({
     const code = /** @type {any} */ (error)?.code;
     const status = /** @type {any} */ (error)?.status;
     const outcome = code === 'TIMEOUT' ? 'timeout' : 'error';
-    const duplicateTimeout = code === 'TIMEOUT' && handlingAttempt;
-    if (
-      !duplicateTimeout &&
-      code !== 'BUDGET' &&
-      callLog !== null &&
-      typeof callLog.recordFailure === 'function'
-    ) {
+    const state = /** @type {'pending_external' | 'budget' | 'external' | 'attempt_logged'} */ (
+      requestState
+    );
+    const skipFailureRecord =
+      code === 'BUDGET' || state === 'budget' || (code === 'TIMEOUT' && state === 'attempt_logged');
+    if (!skipFailureRecord && callLog !== null && typeof callLog.recordFailure === 'function') {
       try {
         await callLog.recordFailure({
           submissionId,

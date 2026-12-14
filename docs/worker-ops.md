@@ -11,6 +11,7 @@ Tài liệu này mô tả quy trình cấu hình, kiểm tra phiên bản (`BUIL
 | `GEMINI_API_KEY` / `FIT_AI_API_KEY` | — | Key gọi model (không bao giờ truyền vào sandbox) |
 | `WORKER_ID` | `worker-1` | Tên định danh instance trên `service_heartbeats` & logs |
 | `WORKER_CONCURRENCY` | `1` | Số luồng worker song song (tối đa `8`, dùng `FOR UPDATE SKIP LOCKED`) |
+| `SANDBOX_IMAGE` | `leetkob-sandbox:latest` | Image Docker sandbox (`leetkob-sandbox:pa5` khi phát hành PA#5) |
 | `BUILD_SHA` | `dev` | Commit SHA đang chạy (xuất hiện trên `/ops/dashboard` & `/ops/api/slo`) |
 | `MODEL_TIMEOUT_MS` | `20000` | Timeout mỗi lần gọi model (ms) |
 | `ALERT_WEBHOOK_URL` | — | *(tùy chọn)* Webhook nhận thông báo khi SLO `< 95%` |
@@ -25,7 +26,7 @@ npm ci --omit=dev
 sudo docker build -t leetkob-sandbox:pa5 sandbox/
 ```
 
-Cập nhật `BUILD_SHA` trong `/etc/leetkob/worker.env` khớp `git rev-parse --short=12 HEAD`, chạy migration (chỉ thêm bảng/cột — additive-only) và khởi động lại service:
+Cập nhật `BUILD_SHA` (khớp `git rev-parse --short=12 HEAD`) và `SANDBOX_IMAGE=leetkob-sandbox:pa5` trong `/etc/leetkob/worker.env`, chạy migration (chỉ thêm bảng/cột — additive-only) và khởi động lại service:
 
 ```bash
 NODE_ENV=production node db/migrate.mjs
@@ -40,7 +41,7 @@ sudo systemctl status leetkob-worker --no-pager
    sudo journalctl -u leetkob-worker -n 20 --no-pager
    ```
    Phải thấy dòng JSON `worker.started` kèm `"buildSha":"<sha>"`.
-2. Mở `/ops/dashboard` hoặc `GET /ops/api/slo` (bằng tài khoản `observer`): đối chiếu bảng **Service Heartbeats (`web` vs `worker`)** có cùng `buildSha` khớp tag `pa5`.
+2. Mở `/ops/dashboard` hoặc `GET /ops/api/slo` (bằng tài khoản `observer`): đối chiếu bảng **Service Heartbeats (`web` vs `worker`)** có cùng `buildSha` khớp tag `pa5`, và `startedAt` khớp thời điểm restart mới nhất.
 
 ## 4. Rollback Worker (< 60 giây)
 
@@ -49,7 +50,7 @@ Mọi migration `004`–`007` đều là **additive-only** (không xóa/đổi t
 ```bash
 cd ~/leetkob
 git checkout <previous-stable-tag-or-sha>
-# Cập nhật BUILD_SHA tương ứng trong /etc/leetkob/worker.env
+# Cập nhật BUILD_SHA và SANDBOX_IMAGE tương ứng trong /etc/leetkob/worker.env
 sudo systemctl restart leetkob-worker
 sudo journalctl -u leetkob-worker -n 20 --no-pager
 ```

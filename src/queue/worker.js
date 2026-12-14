@@ -39,6 +39,7 @@ import {
  *   maxAttempts?: number,
  *   logger?: ReturnType<typeof import('../obs/logger.js').createLogger> | null,
  *   tracer?: ReturnType<typeof import('../obs/trace.js').createTraceRecorder> | null,
+ *   onJobClaimed?: (job: import('./claim.js').ClaimedJob) => Promise<void> | void,
  * }} WorkerOptions
  */
 
@@ -62,9 +63,17 @@ export async function processNextJob({
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
   logger = null,
   tracer = null,
+  onJobClaimed,
 }) {
   const job = await claimJob(db, workerId, { leaseMs, maxAttempts });
   if (!job) return 'idle';
+  if (onJobClaimed) {
+    try {
+      await onJobClaimed(job);
+    } catch {
+      // Best-effort claim notification must not interrupt judging.
+    }
+  }
 
   // Keep the lease while the judge runs (compile, tests and model calls can
   // outlast one lease).
@@ -155,17 +164,7 @@ export async function processNextJob({
     });
   } catch (error) {
     clearInterval(heartbeat);
-<<<<<<< HEAD
     const message = redactString(error instanceof Error ? error.message : String(error));
-    const status = await releaseJob(db, job, workerId, message, { maxAttempts });
-    logger?.warn(status === 'failed' ? 'job.failed' : 'job.retry_scheduled', {
-      submissionId: job.submissionId,
-      jobId: job.id,
-      attempt: job.attempts,
-      workerId,
-      error: message,
-=======
-    const message = error instanceof Error ? error.message : String(error);
     return await runWithLogContext(ctx, async () => {
       const status = await releaseJob(db, job, workerId, message, { maxAttempts });
       logger?.warn(status === 'failed' ? 'job.failed' : 'job.retry_scheduled', {
@@ -174,7 +173,6 @@ export async function processNextJob({
       });
       if (status === 'failed') return 'failed';
       return status === 'queued' ? 'retry' : 'lost';
->>>>>>> tung/pa5-ops-dashboard
     });
   }
 }

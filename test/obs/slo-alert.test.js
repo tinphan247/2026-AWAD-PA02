@@ -4,8 +4,8 @@ import { createServer } from 'node:http';
 
 import { createApp } from '../../src/app.js';
 import { createLogger } from '../../src/obs/logger.js';
-import { evaluateJudgeSlo } from '../../src/obs/slo.js';
-import { upsertHeartbeat } from '../../src/obs/version.js';
+import { createSloMonitor, evaluateJudgeSlo } from '../../src/obs/slo.js';
+import { listHeartbeats, upsertHeartbeat } from '../../src/obs/version.js';
 import { createPostgresWebStore } from '../../src/web/postgres-store.js';
 import { createTestDb } from '../queue/helpers.js';
 
@@ -186,4 +186,76 @@ test('SLO evaluator handles insufficient_data, 95% boundary, firing deduplicatio
   const sloJson = await sloRes.json();
   assert.equal(sloJson.alerts.length, 1);
   assert.ok(sloJson.heartbeats.some((/** @type {any} */ h) => h.instanceId === 'worker-1'));
+});
+
+test('SLO monitor evaluates when first job is claimed and stuck, and heartbeat updates started_at on restart', async (t) => {
+  const db = await createTestDb();
+  t.after(() => db.close());
+  const webStore = await createPostgresWebStore({ db });
+  const logger = createLogger({
+    service: 'worker',
+    stream: { write: () => true },
+    store: webStore,
+  });
+  const ta = webStore.findUserByToken('ta1-token');
+  const sv = webStore.findUserByToken('sv1-token');
+  assert.ok(ta && sv);
+
+  const lab = await webStore.createLab({
+    classId: ta.classId,
+    title: 'Stuck First Job Lab',
+    statement: 'S',
+    tests: [],
+    constraints: [],
+    createdBy: ta.id,
+    now: new Date(),
+  });
+
+  let nowMs = Date.parse('2026-12-12T14:00:00.000Z');
+  const monitor = createSloMonitor({ db, logger, now: () => new Date(nowMs) });
+
+  // Before any job is claimed, tick() is a no-op (0 DB queries)
+  assert.equal(await monitor.tick(), null);
+
+  // First job is claimed at t=0 and stays stuck in `judging`
+  await seedTimedSubmission(db, {
+    labId: lab.id,
+    studentId: sv.id,
+    createdAt: new Date(nowMs),
+    status: 'judging',
+  });
+  monitor.markActivity();
+
+  // 90s later, job is still stuck -> tick() evaluates and fires SLO alert
+  nowMs += 90_000;
+  const evalOut = await monitor.tick();
+  assert.ok(evalOut);
+  assert.equal(evalOut.status, 'breached');
+
+  const { rows: alerts } = await db.query('SELECT state FROM slo_alerts');
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0]?.state, 'firing');
+
+  // Heartbeat updates started_at when same instanceId restarts
+  const start1 = new Date('2026-12-12T14:00:00.000Z');
+  const start2 = new Date('2026-12-12T14:05:00.000Z');
+  await upsertHeartbeat(db, {
+    instanceId: 'worker-restart',
+    service: 'worker',
+    buildSha: 'sha1',
+    startedAt: start1,
+    seenAt: start1,
+  });
+  await upsertHeartbeat(db, {
+    instanceId: 'worker-restart',
+    service: 'worker',
+    buildSha: 'sha2',
+    startedAt: start2,
+    seenAt: start2,
+  });
+  const hbs = await listHeartbeats(db);
+  const hb = hbs.find((h) => h.instanceId === 'worker-restart');
+  assert.ok(hb);
+  assert.equal(hb.buildSha, 'sha2');
+  assert.equal(hb.startedAt, start2.toISOString());
 });

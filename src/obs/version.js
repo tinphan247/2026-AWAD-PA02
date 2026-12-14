@@ -36,6 +36,7 @@ export async function upsertHeartbeat(
      ON CONFLICT (instance_id) DO UPDATE SET
        service = EXCLUDED.service,
        build_sha = EXCLUDED.build_sha,
+       started_at = EXCLUDED.started_at,
        seen_at = EXCLUDED.seen_at,
        meta_json = EXCLUDED.meta_json`,
     [instanceId, service, buildSha, startIso, seenIso, JSON.stringify(meta)],

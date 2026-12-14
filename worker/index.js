@@ -2,7 +2,7 @@ import { createHardRules } from '../src/checker/hard-rules/index.js';
 import { createJudge } from '../src/judge/pipeline.js';
 import { createCallRecorder } from '../src/judge/recorder.js';
 import { createLogger, createPostgresOpsLogStore } from '../src/obs/logger.js';
-import { evaluateJudgeSlo } from '../src/obs/slo.js';
+import { createSloMonitor } from '../src/obs/slo.js';
 import { createPostgresTraceStore, createTraceRecorder } from '../src/obs/trace.js';
 import { resolveBuildSha, upsertHeartbeat } from '../src/obs/version.js';
 import { resolveModelClient } from '../src/model/provider.js';
@@ -95,14 +95,12 @@ await upsertHeartbeat(db, {
   meta: { concurrency, provider, model },
 }).catch(() => {});
 
-// Evaluate SLO periodically while jobs were recently active (16m window), so
-// stalled submissions still fire alerts even if no new job finishes, while
+// Evaluate SLO periodically while jobs were recently active (16m window),
+// marked at claim time so even a stuck first job triggers SLO evaluation, while
 // allowing Neon to scale to zero when truly idle (0 before first job).
-let lastActivityAtMs = 0;
+const sloMonitor = createSloMonitor({ db, logger });
 const sloTimer = setInterval(() => {
-  if (lastActivityAtMs > 0 && Date.now() - lastActivityAtMs <= 16 * 60_000) {
-    void evaluateJudgeSlo(db, { logger }).catch(() => {});
-  }
+  void sloMonitor.tick().catch(() => {});
 }, 30_000);
 sloTimer.unref();
 
@@ -116,8 +114,11 @@ runWorker({
   pollIntervalMs: Number(process.env.POLL_INTERVAL_MS ?? 1000),
   maxIdleDelayMs: Number(process.env.WORKER_MAX_IDLE_MS ?? 30_000),
   signal: controller.signal,
+  onJobClaimed: () => {
+    sloMonitor.markActivity();
+  },
   onJobProcessed: async () => {
-    lastActivityAtMs = Date.now();
+    sloMonitor.markActivity();
     await upsertHeartbeat(db, {
       instanceId: workerId,
       service: 'worker',
@@ -126,7 +127,7 @@ runWorker({
       seenAt: new Date(),
       meta: { concurrency, provider, model },
     });
-    await evaluateJudgeSlo(db, { logger });
+    await sloMonitor.tick();
   },
 })
   .finally(() => clearInterval(sloTimer))

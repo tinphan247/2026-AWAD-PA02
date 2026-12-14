@@ -240,3 +240,37 @@ export async function listSloAlerts(db, limit = 50) {
     note: row.note ?? null,
   }));
 }
+
+/**
+ * Create an activity-aware SLO monitor for the worker process.
+ * Zero DB queries while idle (`lastActivityAtMs === 0` or >16m since last activity),
+ * and `markActivity()` is called at job claim time so even a stuck first job
+ * triggers SLO evaluation.
+ *
+ * @param {{
+ *   db: import('../repo/db.js').Queryable,
+ *   logger?: ReturnType<typeof import('./logger.js').createLogger> | null,
+ *   activeWindowMs?: number,
+ *   now?: () => Date,
+ * }} options
+ */
+export function createSloMonitor({
+  db,
+  logger = null,
+  activeWindowMs = 16 * 60_000,
+  now = () => new Date(),
+}) {
+  let lastActivityAtMs = 0;
+
+  function markActivity() {
+    lastActivityAtMs = now().getTime();
+  }
+
+  async function tick() {
+    if (lastActivityAtMs === 0) return null;
+    if (now().getTime() - lastActivityAtMs > activeWindowMs) return null;
+    return evaluateJudgeSlo(db, { now, logger });
+  }
+
+  return { markActivity, tick };
+}

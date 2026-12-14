@@ -166,7 +166,7 @@ test('dashboard and lab summary filter by labId and time window accurately acros
       new Date(baseMs + 20_000).toISOString(),
     ],
   );
-  await db.query(`UPDATE jobs SET created_at = $2 WHERE submission_id = $1`, [
+  await db.query(`UPDATE jobs SET created_at = $2, queued_at = $2 WHERE submission_id = $1`, [
     sub2.id,
     new Date(Date.now() - 45_000).toISOString(),
   ]);
@@ -369,4 +369,71 @@ test('dashboard computes cumulative capUsagePct >100% across windows, tracks fai
       { route: '/b', count: 1 },
     ],
   );
+});
+
+test('dashboard oldestQueuedAgeSec uses queued_at on retry and lab summary 404 returns RFC 9457 problem+json', async (t) => {
+  const db = await createTestDb();
+  t.after(() => db.close());
+  const webStore = await createPostgresWebStore({ db });
+  const ta = webStore.findUserByToken('ta1-token');
+  const sv1 = webStore.findUserByToken('sv1-token');
+  assert.ok(ta && sv1);
+
+  const lab = await webStore.createLab({
+    classId: ta.classId,
+    title: 'Retry Age Lab',
+    statement: 'S',
+    tests: [],
+    constraints: [],
+    createdBy: ta.id,
+    now: new Date(),
+  });
+  const sub = await webStore.createSubmission({
+    labId: lab.id,
+    studentId: sv1.id,
+    sourceCode: 'int main(){}',
+    submittedAt: new Date().toISOString(),
+  });
+  // Job created 120s ago, retried (re-queued) 1s ago
+  await db.query(
+    `UPDATE jobs
+     SET created_at = now() - interval '120 seconds',
+         queued_at = now() - interval '1 second'
+     WHERE submission_id = $1`,
+    [sub.id],
+  );
+
+  const dash = await webStore.queryDashboard({
+    from: new Date(Date.now() - 15 * 60_000).toISOString(),
+    to: new Date().toISOString(),
+    labId: lab.id,
+  });
+  assert.equal(dash.queue.queuedCount, 1);
+  assert.ok(
+    dash.queue.oldestQueuedAgeSec < 10,
+    `oldestQueuedAgeSec was ${dash.queue.oldestQueuedAgeSec}s`,
+  );
+
+  const app = createApp({ webStore });
+  const srv = await start(app);
+  t.after(() => srv.close());
+
+  const loginRes = await fetch(`${srv.base}/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token: 'ta1-token' }),
+    redirect: 'manual',
+  });
+  const cookie = loginRes.headers.get('set-cookie')?.split(';')[0] ?? '';
+
+  const notFoundRes = await fetch(`${srv.base}/ops/api/labs/999999/summary`, {
+    headers: { cookie },
+  });
+  assert.equal(notFoundRes.status, 404);
+  assert.match(notFoundRes.headers.get('content-type') ?? '', /application\/problem\+json/);
+  const problem = /** @type {Record<string, any>} */ (await notFoundRes.json());
+  assert.equal(problem.status, 404);
+  assert.ok(typeof problem.type === 'string' && problem.type.length > 0);
+  assert.ok(typeof problem.title === 'string' && problem.title.length > 0);
+  assert.ok(typeof problem.detail === 'string' && problem.detail.includes('999999'));
 });

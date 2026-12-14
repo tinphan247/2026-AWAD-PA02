@@ -121,7 +121,7 @@ export async function queryPostgresDashboard(
     labId !== null ? 'JOIN submissions s ON s.id = j.submission_id WHERE s.lab_id = $1' : '';
   if (labId !== null) qParams.push(labId);
   const { rows: queueRows } = await db.query(
-    `SELECT j.status, j.created_at
+    `SELECT j.status, coalesce(j.queued_at, j.created_at) AS queued_at
        FROM jobs j ${qLabJoin}`,
     qParams,
   );
@@ -132,7 +132,7 @@ export async function queryPostgresDashboard(
   for (const row of queueRows) {
     if (row.status === 'queued') {
       queuedCount += 1;
-      const age = Math.max(0, nowMs - new Date(row.created_at).getTime());
+      const age = Math.max(0, nowMs - new Date(row.queued_at).getTime());
       if (age > oldestQueuedMs) oldestQueuedMs = age;
     } else if (row.status === 'claimed') {
       claimedCount += 1;

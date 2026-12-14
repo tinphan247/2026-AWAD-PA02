@@ -141,7 +141,7 @@ export function createOpsRoutes({ store }) {
       const to = toRaw && !Number.isNaN(Date.parse(toRaw)) ? new Date(toRaw).toISOString() : null;
       const summary = await store.queryLabSummary({ labId: labSummaryId, from, to });
       if (summary === null) {
-        sendJson(res, 404, { error: 'lab_not_found' });
+        sendProblem(res, 'not-found', `Lab ${labSummaryId} was not found.`);
         return true;
       }
       sendJson(res, 200, summary);

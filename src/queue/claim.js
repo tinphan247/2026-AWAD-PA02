@@ -75,6 +75,7 @@ export async function claimJob(
   await db.query(
     `WITH dead AS (
        UPDATE jobs SET status = 'failed', claimed_by = NULL, lease_until = NULL,
+              finished_at = now(),
               last_error = coalesce(last_error, 'lease expired on the last attempt'),
               updated_at = now()
        WHERE status = 'claimed' AND lease_until < now() AND attempts >= $1
@@ -220,6 +221,7 @@ export async function releaseJob(
       `UPDATE jobs SET status = CASE WHEN attempts >= $3 THEN 'failed' ELSE 'queued' END,
               claimed_by = NULL, lease_until = NULL, last_error = $4,
               queued_at = CASE WHEN attempts >= $3 THEN queued_at ELSE now() END,
+              finished_at = CASE WHEN attempts >= $3 THEN now() ELSE finished_at END,
               updated_at = now()
        WHERE id = $1 AND claimed_by = $2 AND status = 'claimed'
        RETURNING status`,

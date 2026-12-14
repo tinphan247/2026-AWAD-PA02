@@ -154,6 +154,7 @@ test('ops logs: observer is read-only and students/guests are blocked', async (t
 
   const guestApi = await fetch(`${srv.base}/ops/api/logs`);
   assert.equal(guestApi.status, 401);
+  assert.match(guestApi.headers.get('content-type') ?? '', /^application\/problem\+json/);
 
   const guestPage = await fetch(`${srv.base}/ops/logs`, { redirect: 'manual' });
   assert.equal(guestPage.status, 303);
@@ -164,10 +165,9 @@ test('ops logs: observer is read-only and students/guests are blocked', async (t
     (await fetch(`${srv.base}/ops/logs`, { headers: { cookie: svCookie } })).status,
     403,
   );
-  assert.equal(
-    (await fetch(`${srv.base}/ops/api/logs`, { headers: { cookie: svCookie } })).status,
-    403,
-  );
+  const svApi = await fetch(`${srv.base}/ops/api/logs`, { headers: { cookie: svCookie } });
+  assert.equal(svApi.status, 403);
+  assert.match(svApi.headers.get('content-type') ?? '', /^application\/problem\+json/);
 
   const observerCookie = await login(srv.base, 'observer-token');
   assert.equal(
@@ -187,4 +187,78 @@ test('ops logs: observer is read-only and students/guests are blocked', async (t
     ).status,
     405,
   );
+  const badApi = await fetch(`${srv.base}/ops/api/unknown`, {
+    headers: { cookie: observerCookie },
+  });
+  assert.equal(badApi.status, 404);
+  assert.match(badApi.headers.get('content-type') ?? '', /^application\/problem\+json/);
+});
+
+test('ops logs: query returns newest logs in ascending order and preserves context on job failure', async (t) => {
+  const db = await createTestDb();
+  t.after(() => db.close());
+  const webStore = await createPostgresWebStore({ db });
+  const logger = createLogger({
+    service: 'worker',
+    stream: { write: () => true },
+    store: webStore,
+  });
+
+  for (let i = 1; i <= 5; i += 1) {
+    await webStore.appendOpsLog({
+      ts: new Date(1_700_000_000_000 + i * 1_000).toISOString(),
+      level: 'info',
+      service: 'web',
+      event: `evt.${i}`,
+      traceId: 'trace-order',
+      submissionId: null,
+      labId: null,
+      jobId: null,
+      attempt: null,
+      fields: {},
+    });
+  }
+  /** @type {Array<{ event: string }>} */
+  const latestThree = await webStore.queryOpsLogs({ traceId: 'trace-order', limit: 3 });
+  assert.deepEqual(
+    latestThree.map((l) => l.event),
+    ['evt.3', 'evt.4', 'evt.5'],
+  );
+
+  const ta = webStore.findUserByToken('ta1-token');
+  const sv = webStore.findUserByToken('sv1-token');
+  assert.ok(ta && sv);
+  const lab = await webStore.createLab({
+    classId: ta.classId,
+    title: 'Retry Context Lab',
+    statement: 'S',
+    tests: [],
+    constraints: [],
+    createdBy: ta.id,
+    now: new Date(),
+  });
+  const sub = await webStore.createSubmission({
+    labId: lab.id,
+    studentId: sv.id,
+    sourceCode: 'int main(){}',
+    submittedAt: new Date().toISOString(),
+    traceId: 'trace-retry-ctx',
+  });
+  const outcome = await processNextJob({
+    db,
+    workerId: 'w-err',
+    logger,
+    judge: async () => {
+      throw new Error('boom');
+    },
+  });
+  assert.equal(outcome, 'retry');
+  await logger.flush();
+
+  /** @type {Array<{ event: string, traceId: string | null, labId: number | null }>} */
+  const subLogs = await webStore.queryOpsLogs({ submissionId: sub.id });
+  const retryLog = subLogs.find((l) => l.event === 'job.retry_scheduled');
+  assert.ok(retryLog);
+  assert.equal(retryLog.traceId, 'trace-retry-ctx');
+  assert.equal(retryLog.labId, lab.id);
 });

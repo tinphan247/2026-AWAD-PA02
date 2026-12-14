@@ -3,6 +3,7 @@
  * (PA5_PLAN.md G1). Never exposes student source code, prompts, or secrets.
  */
 
+import { sendProblem } from '../http/problem.js';
 import { escapeHtml, layout, redirect, sendError, sendHtml } from './html.js';
 
 /** @typedef {ReturnType<typeof import('./store.js').createWebStore>} WebStore */
@@ -98,7 +99,7 @@ export function createOpsRoutes({ store }) {
 
     if (method !== 'GET' && method !== 'HEAD') {
       if (isApi) {
-        sendJson(res, 405, { error: 'method_not_allowed' });
+        sendProblem(res, 'method-not-allowed', 'This endpoint only supports GET.');
       } else {
         sendError(res, 405, 'Khu vực quan sát chỉ hỗ trợ GET.', { user });
       }
@@ -107,7 +108,7 @@ export function createOpsRoutes({ store }) {
 
     if (user === null) {
       if (isApi) {
-        sendJson(res, 401, { error: 'unauthorized' });
+        sendProblem(res, 'unauthorized', 'Authentication required.');
       } else {
         redirect(res, '/');
       }
@@ -116,7 +117,7 @@ export function createOpsRoutes({ store }) {
 
     if (!ALLOWED_ROLES.has(user.role)) {
       if (isApi) {
-        sendJson(res, 403, { error: 'forbidden' });
+        sendProblem(res, 'forbidden', 'Only admin, TA, or observer may access ops endpoints.');
       } else {
         sendError(res, 403, 'Chỉ admin, trợ giảng hoặc observer được xem trang quan sát.', {
           user,
@@ -432,7 +433,7 @@ export function createOpsRoutes({ store }) {
     }
 
     if (isApi) {
-      sendJson(res, 404, { error: 'not_found' });
+      sendProblem(res, 'not-found', 'No such ops endpoint.');
     } else {
       sendError(res, 404, 'Không tìm thấy trang quan sát.', { user });
     }

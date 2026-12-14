@@ -6,7 +6,12 @@ import { createApp } from '../../src/app.js';
 import { createJudge } from '../../src/judge/pipeline.js';
 import { createCallRecorder } from '../../src/judge/recorder.js';
 import { judgeConstraint } from '../../src/model/judge.js';
-import { createFallbackClient, withDailyBudget, withProvider } from '../../src/model/provider.js';
+import {
+  createFallbackClient,
+  resolveModelClient,
+  withDailyBudget,
+  withProvider,
+} from '../../src/model/provider.js';
 import { createLogger } from '../../src/obs/logger.js';
 import { createPostgresTraceStore, createTraceRecorder } from '../../src/obs/trace.js';
 import { claimJob, enqueueJob } from '../../src/queue/claim.js';
@@ -702,4 +707,174 @@ test('local BUDGET rejection is excluded from model_calls and fallback timeout a
   assert.equal(timeoutFailures[1]?.provider, 'gemini');
   assert.equal(timeoutFailures[1]?.model, 'gemini-3.1-flash-lite');
   assert.equal(timeoutFailures[1]?.outcome, 'timeout');
+});
+
+test('slow withDailyBudget lookup past deadline never starts model request and slow onAttempt never duplicates model_calls', async () => {
+  // 1. Slow spentToday() past deadline never starts underlying model call
+  let modelStarted = false;
+  const slowBudgetClient = createFallbackClient([
+    {
+      name: 'gemini',
+      apiKey: 'k1',
+      model: 'gemini-3.1-flash-lite',
+      call: async () => {
+        throw Object.assign(new Error('rate limited'), { status: 429 });
+      },
+    },
+    {
+      name: 'fit-ai',
+      apiKey: 'k2',
+      model: 'Qwen-27B',
+      call: withDailyBudget(
+        async () => {
+          modelStarted = true;
+          return {
+            text: JSON.stringify({ verdict: 'pass', evidence: [] }),
+            requestId: 'r-late',
+            tokensIn: 10,
+            tokensOut: 5,
+            latencyMs: 1,
+          };
+        },
+        {
+          capUsd: 1,
+          spentToday: async () => {
+            await sleep(90);
+            return 0;
+          },
+        },
+      ),
+    },
+  ]);
+
+  const budgetTimeoutRes = await judgeConstraint({
+    submissionId: 10,
+    statement: 'sort',
+    constraint: { id: 1, text: 'no std::sort' },
+    sourceCode: 'int main(){}',
+    apiKey: 'k',
+    model: 'gemini-3.1-flash-lite',
+    timeoutMs: 30,
+    callModel: slowBudgetClient,
+  });
+  await sleep(110);
+  assert.equal(budgetTimeoutRes.unsureReason, 'timeout');
+  assert.equal(modelStarted, false);
+
+  // 2. Slow onAttempt past deadline records only 1 failure for fit-ai, never a duplicate timeout
+  /** @type {Array<{ provider: string, outcome: string, errorCode: string }>} */
+  const singleFailures = [];
+  const slowAttemptClient = createFallbackClient([
+    {
+      name: 'fit-ai',
+      apiKey: 'k1',
+      model: 'Qwen-27B',
+      call: async () => {
+        throw Object.assign(new Error('rate limited'), { status: 429 });
+      },
+    },
+    {
+      name: 'gemini',
+      apiKey: 'k2',
+      model: 'gemini-3.1-flash-lite',
+      call: async () => ({
+        text: JSON.stringify({ verdict: 'pass', evidence: [] }),
+        requestId: 'r-never',
+        tokensIn: 10,
+        tokensOut: 5,
+        latencyMs: 1,
+      }),
+    },
+  ]);
+
+  const attemptTimeoutRes = await judgeConstraint({
+    submissionId: 11,
+    statement: 'sort',
+    constraint: { id: 1, text: 'no std::sort' },
+    sourceCode: 'int main(){}',
+    apiKey: 'k',
+    model: 'Qwen-27B',
+    timeoutMs: 30,
+    callModel: slowAttemptClient,
+    callLog: {
+      record: async () => {},
+      recordFailure: async (f) => {
+        await sleep(60);
+        singleFailures.push(f);
+      },
+    },
+  });
+  await sleep(90);
+  assert.equal(attemptTimeoutRes.unsureReason, 'timeout');
+  assert.equal(singleFailures.length, 1);
+  assert.equal(singleFailures[0]?.provider, 'fit-ai');
+  assert.equal(singleFailures[0]?.outcome, 'error');
+  assert.equal(singleFailures[0]?.errorCode, 'HTTP_429');
+});
+
+test('single-provider gemini attributes provider = gemini on HTTP error and timeout', async (t) => {
+  const { callModel, model } = resolveModelClient({ provider: 'gemini' });
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  /** @type {Array<{ provider: string, model: string, outcome: string, errorCode: string }>} */
+  const failures = [];
+
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ error: { message: 'quota exceeded' } }), {
+      status: 429,
+      headers: { 'content-type': 'application/json' },
+    });
+
+  const httpRes = await judgeConstraint({
+    submissionId: 20,
+    statement: 'sort',
+    constraint: { id: 1, text: 'no std::sort' },
+    sourceCode: 'int main(){}',
+    apiKey: 'fake-key',
+    model,
+    callModel,
+    callLog: {
+      record: async () => {},
+      recordFailure: async (f) => {
+        failures.push(f);
+      },
+    },
+  });
+  assert.equal(httpRes.unsureReason, 'model_error');
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0]?.provider, 'gemini');
+  assert.equal(failures[0]?.errorCode, 'HTTP_429');
+
+  globalThis.fetch = (_url, init) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        const err = new Error('aborted');
+        err.name = 'AbortError';
+        reject(err);
+      });
+    });
+
+  const toRes = await judgeConstraint({
+    submissionId: 21,
+    statement: 'sort',
+    constraint: { id: 1, text: 'no std::sort' },
+    sourceCode: 'int main(){}',
+    apiKey: 'fake-key',
+    model,
+    timeoutMs: 25,
+    callModel,
+    callLog: {
+      record: async () => {},
+      recordFailure: async (f) => {
+        failures.push(f);
+      },
+    },
+  });
+  assert.equal(toRes.unsureReason, 'timeout');
+  assert.equal(failures.length, 2);
+  assert.equal(failures[1]?.provider, 'gemini');
+  assert.equal(failures[1]?.outcome, 'timeout');
 });

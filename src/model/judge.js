@@ -244,9 +244,10 @@ export async function judgeConstraint({
   let reply;
   const startedMs = now().getTime();
   /** @type {string | null} */
-  let activeProvider = null;
+  let activeProvider = callModel === callGemini ? 'gemini' : null;
   /** @type {string | null} */
-  let activeModel = null;
+  let activeModel = callModel === callGemini ? model : null;
+  let handlingAttempt = false;
   try {
     reply = await withDeadline(
       ({ signal, deadlineMs }) =>
@@ -262,8 +263,10 @@ export async function judgeConstraint({
           onProviderStart: (/** @type {{ provider: string, model: string }} */ info) => {
             activeProvider = info.provider;
             activeModel = info.model;
+            handlingAttempt = false;
           },
           onAttempt: async (attempt) => {
+            handlingAttempt = true;
             if (
               attempt.errorCode !== 'BUDGET' &&
               callLog !== null &&
@@ -294,7 +297,13 @@ export async function judgeConstraint({
     const code = /** @type {any} */ (error)?.code;
     const status = /** @type {any} */ (error)?.status;
     const outcome = code === 'TIMEOUT' ? 'timeout' : 'error';
-    if (code !== 'BUDGET' && callLog !== null && typeof callLog.recordFailure === 'function') {
+    const duplicateTimeout = code === 'TIMEOUT' && handlingAttempt;
+    if (
+      !duplicateTimeout &&
+      code !== 'BUDGET' &&
+      callLog !== null &&
+      typeof callLog.recordFailure === 'function'
+    ) {
       try {
         await callLog.recordFailure({
           submissionId,

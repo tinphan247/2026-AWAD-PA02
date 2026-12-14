@@ -89,11 +89,23 @@ export function withProvider(call, name) {
  */
 export function withDailyBudget(call, budget) {
   return async (input) => {
+    if (isDeadlineExceeded(input)) {
+      const timeoutErr = /** @type {any} */ (new Error('model call exceeded its deadline'));
+      timeoutErr.code = 'TIMEOUT';
+      timeoutErr.model = input.model;
+      throw timeoutErr;
+    }
     let spent;
     try {
       spent = await budget.spentToday(input.model);
     } catch {
       spent = Number.POSITIVE_INFINITY;
+    }
+    if (isDeadlineExceeded(input)) {
+      const timeoutErr = /** @type {any} */ (new Error('model call exceeded its deadline'));
+      timeoutErr.code = 'TIMEOUT';
+      timeoutErr.model = input.model;
+      throw timeoutErr;
     }
     if (!(spent < budget.capUsd)) {
       throw Object.assign(new Error('daily budget reached'), { code: 'BUDGET' });

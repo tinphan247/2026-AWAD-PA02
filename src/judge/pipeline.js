@@ -348,7 +348,7 @@ export function createJudge({
         continue;
       }
 
-      const invokeModel = () =>
+      const invokeModel = (/** @type {string | null} */ modelSpanId) =>
         ask({
           submissionId: submission.id,
           statement: lab.statement,
@@ -359,6 +359,30 @@ export function createJudge({
           model,
           timeoutMs,
           callLog: recorder,
+          onProviderAttempt:
+            tracer === null
+              ? null
+              : async (pAttempt) => {
+                  const ended = now();
+                  const started = new Date(ended.getTime() - Math.max(0, pAttempt.latencyMs));
+                  await tracer.recordSpan({
+                    traceId,
+                    parentSpanId: modelSpanId,
+                    submissionId: submission.id,
+                    jobId,
+                    attempt,
+                    stage: 'model.provider_attempt',
+                    startedAt: started,
+                    endedAt: ended,
+                    status: pAttempt.outcome,
+                    attributes: {
+                      constraintId: constraint.id,
+                      provider: pAttempt.provider,
+                      model: pAttempt.model,
+                      errorCode: pAttempt.errorCode,
+                    },
+                  });
+                },
           costCapUsd: lab.costCapUsd,
           spentUsd,
           now,
@@ -367,7 +391,7 @@ export function createJudge({
 
       const result =
         tracer === null
-          ? await invokeModel()
+          ? await invokeModel(null)
           : await tracer.withSpan(
               {
                 traceId,
@@ -379,7 +403,7 @@ export function createJudge({
                 attributes: { constraintId: constraint.id, model },
               },
               async (spanCtx) => {
-                const out = await invokeModel();
+                const out = await invokeModel(spanCtx.spanId);
                 spanCtx.setAttributes({
                   verdict: out.verdict,
                   unsureReason: out.unsureReason,

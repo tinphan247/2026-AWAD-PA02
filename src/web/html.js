@@ -43,7 +43,7 @@ export function renderCppLines(source) {
   );
 }
 
-/** @typedef {{ id: number, name: string, role: 'admin' | 'ta' | 'student' }} SessionUser */
+/** @typedef {{ id: number, name: string, role: import('./store.js').Role }} SessionUser */
 
 const CSS = `
 :root {
@@ -1497,7 +1497,14 @@ export function layout({
   headerInfo = '',
   enhance = true,
 }) {
-  const homeHref = user === null ? '/' : user.role === 'student' ? '/student' : '/ta';
+  const homeHref =
+    user === null
+      ? '/'
+      : user.role === 'observer'
+        ? '/ops/logs'
+        : user.role === 'student'
+          ? '/student'
+          : '/ta';
   const brandLabel = hideBrandText ? '' : '<span>LeeTKOB</span>';
   const initials = user?.name
     .trim()

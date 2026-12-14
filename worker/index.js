@@ -1,6 +1,7 @@
 import { createHardRules } from '../src/checker/hard-rules/index.js';
 import { createJudge } from '../src/judge/pipeline.js';
 import { createCallRecorder } from '../src/judge/recorder.js';
+import { createLogger, createPostgresOpsLogStore } from '../src/obs/logger.js';
 import { resolveModelClient } from '../src/model/provider.js';
 import { parseDailyCapUsd, spentTodayUsd } from '../src/model/budget.js';
 import { runWorker } from '../src/queue/worker.js';
@@ -68,14 +69,23 @@ const judge = createJudge({
   callModel,
 });
 
+const workerId = process.env.WORKER_ID ?? 'worker-1';
+const logger = createLogger({
+  service: 'worker',
+  store: createPostgresOpsLogStore(db),
+});
+logger.info('worker.started', { workerId, provider, model });
+
 runWorker({
   db,
   judge,
-  workerId: process.env.WORKER_ID ?? 'worker-1',
+  workerId,
+  logger,
   pollIntervalMs: Number(process.env.POLL_INTERVAL_MS ?? 1000),
   maxIdleDelayMs: Number(process.env.WORKER_MAX_IDLE_MS ?? 30_000),
   signal: controller.signal,
 })
+  .then(() => logger.flush())
   .then(() => db.close())
   .catch((error) => {
     console.error('worker failed:', error?.message ?? error);

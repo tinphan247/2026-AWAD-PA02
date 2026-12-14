@@ -39,6 +39,7 @@ function sendJson(res, status, body) {
  *   hooks?: import('./domain/submissions.js').Hooks,
  *   clock?: import('./domain/submissions.js').Clock,
  *   webStore?: ReturnType<typeof createWebStore>,
+ *   logger?: ReturnType<typeof import('./obs/logger.js').createLogger> | null,
  * }} [options]
  * @returns {{
  *   handler: import('node:http').RequestListener,
@@ -51,11 +52,11 @@ function sendJson(res, status, body) {
  *   },
  * }}
  */
-export function createApp({ seed, repo, hooks = {}, clock, webStore } = {}) {
+export function createApp({ seed, repo, hooks = {}, clock, webStore, logger = null } = {}) {
   const store = repo ?? createMemoryRepo({ seed });
   const serverClock = clock ?? { now: () => new Date() };
   const pa3Store = webStore ?? createWebStore();
-  const web = createWebRoutes({ store: pa3Store, clock: serverClock });
+  const web = createWebRoutes({ store: pa3Store, clock: serverClock, logger });
 
   /**
    * @param {import('node:http').IncomingMessage} req

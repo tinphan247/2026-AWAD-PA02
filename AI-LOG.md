@@ -1975,3 +1975,15 @@
   A post-mortem still needs evidence of the cause and the fix.
 - Scope: documentation only. Reopening an appeal depends on the current FAQ.
   No endpoint, schema, deployment or production measurement was changed.
+
+## 2026-12-12 — Tùng — Antigravity (Gemini 4 Hydrogen): PA#5 G1 structured logs, redaction, and read-only observer
+
+- Prompt (Tùng's own words): "bắt đầu triển khai theo plan đi" (after reviewing `PA5_PLAN.md` and `PA5_TUNG_PLAN.md`).
+- Changed:
+  - Added [db/migrations/004_observability.sql](db/migrations/004_observability.sql) expanding `users.role` with `'observer'`, adding `submissions.trace_id`, and creating `ops_logs`.
+  - Added [src/obs/redact.js](src/obs/redact.js) and [src/obs/logger.js](src/obs/logger.js) for NDJSON structured logging with `AsyncLocalStorage` correlation (`traceId`, `submissionId`, `labId`, `jobId`, `attempt`) and best-effort persistence to `ops_logs`.
+  - Added read-only routes `/ops/logs` and `/ops/api/logs` in [src/web/ops-routes.js](src/web/ops-routes.js) for `admin`, `ta`, and `observer` (`observer-token` in seed), blocking `student` (`403`) and non-GET requests (`405`).
+  - Wired correlation context and lifecycle events in [src/web/routes.js](src/web/routes.js), [src/queue/worker.js](src/queue/worker.js), [worker/index.js](worker/index.js), [src/app.js](src/app.js), and [src/main.js](src/main.js).
+- Found and fixed during tests-first verification: [test/repo/migration-003.test.js](test/repo/migration-003.test.js) asserted an exact array of `['003_lab_sample_seed.sql']` when migrating from `002`, which failed once `004_observability.sql` existed; updated to check `applied[0] === '003_lab_sample_seed.sql'`.
+- Rejected: adding an external log-shipping dependency or background polling timer; kept zero new npm dependencies and best-effort insert-on-event so Neon Postgres can still scale to zero when idle.
+- Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (445 passed, 0 failed, 12 Docker tests skipped).

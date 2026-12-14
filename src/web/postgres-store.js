@@ -563,22 +563,24 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
       params.push(limit);
       const { rows } = await db.query(
         `SELECT id, ts, level, service, event, trace_id, submission_id, lab_id, job_id, attempt, fields_json
-           FROM ops_logs ${where} ORDER BY ts ASC, id ASC LIMIT $${params.length}`,
+           FROM ops_logs ${where} ORDER BY ts DESC, id DESC LIMIT $${params.length}`,
         params,
       );
-      return rows.map((row) => ({
-        id: Number(row.id),
-        ts: new Date(row.ts).toISOString(),
-        level: row.level,
-        service: row.service,
-        event: String(row.event),
-        traceId: row.trace_id ?? null,
-        submissionId: row.submission_id === null ? null : Number(row.submission_id),
-        labId: row.lab_id === null ? null : Number(row.lab_id),
-        jobId: row.job_id === null ? null : Number(row.job_id),
-        attempt: row.attempt === null ? null : Number(row.attempt),
-        fields: row.fields_json ?? {},
-      }));
+      return rows
+        .map((row) => ({
+          id: Number(row.id),
+          ts: new Date(row.ts).toISOString(),
+          level: row.level,
+          service: row.service,
+          event: String(row.event),
+          traceId: row.trace_id ?? null,
+          submissionId: row.submission_id === null ? null : Number(row.submission_id),
+          labId: row.lab_id === null ? null : Number(row.lab_id),
+          jobId: row.job_id === null ? null : Number(row.job_id),
+          attempt: row.attempt === null ? null : Number(row.attempt),
+          fields: row.fields_json ?? {},
+        }))
+        .reverse();
     },
   };
 }

@@ -71,9 +71,18 @@ export async function processNextJob({
     Math.max(10, Math.floor(leaseMs / 3)),
   );
 
+  /** @type {import('../obs/logger.js').LogContext} */
+  let ctx = {
+    traceId: null,
+    submissionId: job.submissionId,
+    labId: null,
+    jobId: job.id,
+    attempt: job.attempts,
+  };
+
   try {
     const submission = await loadSubmission(db, job.submissionId);
-    const ctx = {
+    ctx = {
       traceId: submission.traceId ?? null,
       submissionId: job.submissionId,
       labId: submission.labId,
@@ -94,16 +103,15 @@ export async function processNextJob({
   } catch (error) {
     clearInterval(heartbeat);
     const message = error instanceof Error ? error.message : String(error);
-    const status = await releaseJob(db, job, workerId, message, { maxAttempts });
-    logger?.warn(status === 'failed' ? 'job.failed' : 'job.retry_scheduled', {
-      submissionId: job.submissionId,
-      jobId: job.id,
-      attempt: job.attempts,
-      workerId,
-      error: message,
+    return await runWithLogContext(ctx, async () => {
+      const status = await releaseJob(db, job, workerId, message, { maxAttempts });
+      logger?.warn(status === 'failed' ? 'job.failed' : 'job.retry_scheduled', {
+        workerId,
+        error: message,
+      });
+      if (status === 'failed') return 'failed';
+      return status === 'queued' ? 'retry' : 'lost';
     });
-    if (status === 'failed') return 'failed';
-    return status === 'queued' ? 'retry' : 'lost';
   }
 }
 

@@ -48,10 +48,13 @@ import { VERDICT_RESPONSE_SCHEMA, validateVerdictOutput } from './schema.js';
  *   user: string,
  *   responseSchema?: unknown,
  *   timeoutMs: number,
+ *   signal?: AbortSignal,
+ *   deadlineMs?: number,
+ *   onProviderStart?: (info: { provider: string, model: string }) => void,
  *   onAttempt?: (attempt: {
  *     provider: string,
  *     model: string,
- *     outcome: 'timeout' | 'error',
+ *     outcome: 'timeout' | 'error' | 'skipped',
  *     errorCode: string,
  *     latencyMs: number,
  *   }) => Promise<void> | void,
@@ -138,16 +141,25 @@ export function verifyEvidence({ evidence, anonymizedLines, originalLines }) {
  * @param {number} ms
  * @returns {Promise<T>}
  */
+/**
+ * @template T
+ * @param {(ctx: { signal: AbortSignal, deadlineMs: number }) => Promise<T>} start
+ * @param {number} ms
+ * @returns {Promise<T>}
+ */
 function withDeadline(start, ms) {
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
-  const call = Promise.resolve().then(start);
+  const controller = new AbortController();
+  const deadlineMs = Date.now() + ms;
+  const call = Promise.resolve().then(() => start({ signal: controller.signal, deadlineMs }));
   call.catch(() => {});
   const deadline = /** @type {Promise<never>} */ (
     new Promise((_, reject) => {
       timer = setTimeout(() => {
         const error = /** @type {any} */ (new Error('model call exceeded its deadline'));
         error.code = 'TIMEOUT';
+        controller.abort(error);
         reject(error);
       }, ms);
     })
@@ -186,7 +198,7 @@ function withDeadline(start, ms) {
  *   onProviderAttempt?: ((attempt: {
  *     provider: string,
  *     model: string,
- *     outcome: 'timeout' | 'error',
+ *     outcome: 'timeout' | 'error' | 'skipped',
  *     errorCode: string,
  *     latencyMs: number,
  *   }) => Promise<void> | void) | null,
@@ -231,9 +243,13 @@ export async function judgeConstraint({
 
   let reply;
   const startedMs = now().getTime();
+  /** @type {string | null} */
+  let activeProvider = null;
+  /** @type {string | null} */
+  let activeModel = null;
   try {
     reply = await withDeadline(
-      () =>
+      ({ signal, deadlineMs }) =>
         callModel({
           apiKey,
           model,
@@ -241,13 +257,27 @@ export async function judgeConstraint({
           user,
           responseSchema: VERDICT_RESPONSE_SCHEMA,
           timeoutMs,
+          signal,
+          deadlineMs,
+          onProviderStart: (/** @type {{ provider: string, model: string }} */ info) => {
+            activeProvider = info.provider;
+            activeModel = info.model;
+          },
           onAttempt: async (attempt) => {
-            if (callLog !== null && typeof callLog.recordFailure === 'function') {
+            if (
+              attempt.errorCode !== 'BUDGET' &&
+              callLog !== null &&
+              typeof callLog.recordFailure === 'function'
+            ) {
               try {
                 await callLog.recordFailure({
                   submissionId,
                   constraintId: constraint.id,
-                  ...attempt,
+                  provider: attempt.provider,
+                  model: attempt.model,
+                  latencyMs: attempt.latencyMs,
+                  outcome: attempt.outcome === 'timeout' ? 'timeout' : 'error',
+                  errorCode: attempt.errorCode,
                 });
               } catch {
                 // Best-effort failure logging.
@@ -264,13 +294,13 @@ export async function judgeConstraint({
     const code = /** @type {any} */ (error)?.code;
     const status = /** @type {any} */ (error)?.status;
     const outcome = code === 'TIMEOUT' ? 'timeout' : 'error';
-    if (callLog !== null && typeof callLog.recordFailure === 'function') {
+    if (code !== 'BUDGET' && callLog !== null && typeof callLog.recordFailure === 'function') {
       try {
         await callLog.recordFailure({
           submissionId,
           constraintId: constraint.id,
-          provider: String(/** @type {any} */ (error)?.provider ?? 'unknown'),
-          model: String(/** @type {any} */ (error)?.model ?? model),
+          provider: String(/** @type {any} */ (error)?.provider ?? activeProvider ?? 'unknown'),
+          model: String(/** @type {any} */ (error)?.model ?? activeModel ?? model),
           latencyMs: Math.max(0, now().getTime() - startedMs),
           outcome,
           errorCode: String(code ?? (status ? `HTTP_${status}` : 'model_error')),

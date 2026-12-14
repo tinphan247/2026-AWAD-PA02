@@ -380,6 +380,7 @@ export function createJudge({
                       provider: pAttempt.provider,
                       model: pAttempt.model,
                       errorCode: pAttempt.errorCode,
+                      ...(pAttempt.errorCode === 'BUDGET' ? { skipReason: 'daily_budget' } : {}),
                     },
                   });
                 },

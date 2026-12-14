@@ -112,6 +112,17 @@ export function withDailyBudget(call, budget) {
  */
 
 /**
+ * @param {any} input
+ * @returns {boolean}
+ */
+function isDeadlineExceeded(input) {
+  return Boolean(
+    input?.signal?.aborted ||
+    (typeof input?.deadlineMs === 'number' && Date.now() >= input.deadlineMs),
+  );
+}
+
+/**
  * Try each client in order. Returns the first successful reply, tagged with
  * the provider and model that actually answered, so the call log records the
  * right model and cost. Only quota or overload errors move on to the next
@@ -128,6 +139,16 @@ export function createFallbackClient(clients) {
     let lastError = null;
     for (let i = 0; i < clients.length; i += 1) {
       const client = /** @type {ProviderClient} */ (clients[i]);
+      if (isDeadlineExceeded(input)) {
+        const timeoutErr = /** @type {any} */ (new Error('model call exceeded its deadline'));
+        timeoutErr.code = 'TIMEOUT';
+        timeoutErr.provider = client.name;
+        timeoutErr.model = client.model;
+        throw timeoutErr;
+      }
+      if (typeof (/** @type {any} */ (input).onProviderStart) === 'function') {
+        /** @type {any} */ (input).onProviderStart({ provider: client.name, model: client.model });
+      }
       const startedMs = Date.now();
       try {
         const reply = await client.call({ ...input, apiKey: client.apiKey, model: client.model });
@@ -147,7 +168,7 @@ export function createFallbackClient(clients) {
           await /** @type {any} */ (input).onAttempt({
             provider: client.name,
             model: client.model,
-            outcome: code === 'TIMEOUT' ? 'timeout' : 'error',
+            outcome: code === 'TIMEOUT' ? 'timeout' : code === 'BUDGET' ? 'skipped' : 'error',
             errorCode: String(code ?? (status ? `HTTP_${status}` : 'model_error')),
             latencyMs: Math.max(0, Date.now() - startedMs),
           });

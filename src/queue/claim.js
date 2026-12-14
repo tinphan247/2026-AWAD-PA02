@@ -86,7 +86,7 @@ export async function claimJob(
 
   const { rows } = await db.query(
     `WITH next AS (
-       SELECT id FROM jobs
+       SELECT id, status, lease_until FROM jobs
        WHERE (status = 'queued' OR (status = 'claimed' AND lease_until < now()))
          AND attempts < $3
        ORDER BY id
@@ -96,6 +96,11 @@ export async function claimJob(
      claimed AS (
        UPDATE jobs SET status = 'claimed', claimed_by = $1,
               lease_until = now() + $2::int * interval '1 millisecond',
+              queued_at = CASE
+                WHEN next.status = 'claimed'
+                  THEN coalesce(next.lease_until, jobs.queued_at, jobs.created_at)
+                ELSE coalesce(jobs.queued_at, jobs.created_at)
+              END,
               claimed_at = now(),
               attempts = jobs.attempts + 1, updated_at = now()
        FROM next WHERE jobs.id = next.id

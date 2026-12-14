@@ -9,7 +9,6 @@ CREATE INDEX submissions_created_at_idx ON submissions (created_at DESC);
 CREATE INDEX submissions_lab_created_idx ON submissions (lab_id, created_at DESC);
 
 ALTER TABLE jobs
-  ADD COLUMN queued_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN claimed_at timestamptz,
   ADD COLUMN finished_at timestamptz;
 

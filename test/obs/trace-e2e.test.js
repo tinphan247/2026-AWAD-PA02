@@ -5,12 +5,16 @@ import { createServer } from 'node:http';
 import { createApp } from '../../src/app.js';
 import { createJudge } from '../../src/judge/pipeline.js';
 import { createCallRecorder } from '../../src/judge/recorder.js';
+import { judgeConstraint } from '../../src/model/judge.js';
+import { createFallbackClient, withDailyBudget, withProvider } from '../../src/model/provider.js';
 import { createLogger } from '../../src/obs/logger.js';
-import { createFallbackClient, withProvider } from '../../src/model/provider.js';
 import { createPostgresTraceStore, createTraceRecorder } from '../../src/obs/trace.js';
+import { claimJob, enqueueJob } from '../../src/queue/claim.js';
 import { processNextJob } from '../../src/queue/worker.js';
+import { PGlite } from '@electric-sql/pglite';
+import { migrate } from '../../src/repo/migrate.js';
 import { createPostgresWebStore } from '../../src/web/postgres-store.js';
-import { createTestDb } from '../queue/helpers.js';
+import { createTestDb, insertSubmission, seedLab, sleep } from '../queue/helpers.js';
 
 /**
  * @param {ReturnType<typeof createApp>} app
@@ -464,4 +468,238 @@ test('trace records failed primary provider attempt + fallback success and reset
   assert.ok(wait1 && wait2);
   assert.ok(wait1.durationMs >= 100_000);
   assert.ok(wait2.durationMs < 10_000, `retry queue.wait was ${wait2.durationMs}ms`);
+});
+
+test('migration 009 backfills queued_at on DBs that already applied legacy 005', async (t) => {
+  const { readFile } = await import('node:fs/promises');
+  const pg = new PGlite();
+  /** @type {import('../../src/repo/db.js').Db & { exec: (sql: string) => Promise<void>, close: () => Promise<void> }} */
+  const db = {
+    query: async (text, params) => pg.query(text, params),
+    exec: async (sql) => {
+      await pg.exec(sql);
+    },
+    transaction: async (fn) => pg.transaction(fn),
+    close: () => pg.close(),
+  };
+  t.after(() => db.close());
+
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      name       text PRIMARY KEY,
+      applied_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
+  for (const name of [
+    '001_init.sql',
+    '002_compile_error_reason.sql',
+    '003_lab_sample_seed.sql',
+    '004_observability.sql',
+    '005_trace_spans.sql',
+  ]) {
+    const sql = await readFile(new URL(`../../db/migrations/${name}`, import.meta.url), 'utf8');
+    await db.exec(sql);
+    await db.query('INSERT INTO schema_migrations (name) VALUES ($1)', [name]);
+  }
+
+  const ids = await seedLab(db);
+  const subId = await insertSubmission(db, ids);
+  await enqueueJob(db, subId);
+
+  const applied = await migrate(db);
+  assert.deepEqual(applied, ['009_jobs_queued_at.sql']);
+
+  const claimed = await claimJob(db, 'w1');
+  assert.ok(claimed);
+  assert.ok(claimed.queuedAt);
+});
+
+test('claimJob resets queuedAt to expired lease_until when reclaiming a dead lease', async (t) => {
+  const db = await createTestDb();
+  t.after(() => db.close());
+  const ids = await seedLab(db);
+  const subId = await insertSubmission(db, ids);
+  await enqueueJob(db, subId);
+  await db.query(
+    `UPDATE jobs SET queued_at = now() - interval '120 seconds' WHERE submission_id = $1`,
+    [subId],
+  );
+
+  const first = await claimJob(db, 'w1', { leaseMs: 30, maxAttempts: 2 });
+  assert.ok(first);
+  await sleep(60);
+
+  const reclaimed = await claimJob(db, 'w2', { leaseMs: 1000, maxAttempts: 2 });
+  assert.ok(reclaimed && reclaimed.queuedAt && reclaimed.claimedAt);
+  assert.equal(reclaimed.attempts, 2);
+  const waitMs = new Date(reclaimed.claimedAt).getTime() - new Date(reclaimed.queuedAt).getTime();
+  assert.ok(waitMs < 5000, `reclaimed queue.wait was ${waitMs}ms`);
+});
+
+test('judgeConstraint never invokes fallback provider after deadline expires in onAttempt', async () => {
+  let fallbackCalled = false;
+  const client = createFallbackClient([
+    {
+      name: 'fit-ai',
+      apiKey: 'k1',
+      model: 'Qwen-27B',
+      call: async () => {
+        throw Object.assign(new Error('rate limited'), { status: 429 });
+      },
+    },
+    {
+      name: 'gemini',
+      apiKey: 'k2',
+      model: 'gemini-3.1-flash-lite',
+      call: async () => {
+        fallbackCalled = true;
+        return {
+          text: JSON.stringify({ verdict: 'pass', evidence: [] }),
+          requestId: 'r-fb',
+          tokensIn: 10,
+          tokensOut: 5,
+          latencyMs: 1,
+        };
+      },
+    },
+  ]);
+
+  const result = await judgeConstraint({
+    submissionId: 1,
+    statement: 'sort',
+    constraint: { id: 1, text: 'no std::sort' },
+    sourceCode: 'int main(){}',
+    apiKey: 'k',
+    model: 'Qwen-27B',
+    timeoutMs: 30,
+    callModel: client,
+    callLog: {
+      record: async () => {},
+      recordFailure: async () => {
+        await sleep(80);
+      },
+    },
+  });
+
+  await sleep(100);
+  assert.equal(result.verdict, 'unsure');
+  assert.equal(result.unsureReason, 'timeout');
+  assert.equal(fallbackCalled, false);
+});
+
+test('local BUDGET rejection is excluded from model_calls and fallback timeout attributes active provider', async () => {
+  /** @type {Array<{ provider: string, model: string, outcome: string, errorCode: string }>} */
+  const failures = [];
+  /** @type {Array<{ provider: string, model: string, outcome: string, errorCode: string }>} */
+  const attempts = [];
+
+  const budgetClient = createFallbackClient([
+    {
+      name: 'fit-ai',
+      apiKey: 'k1',
+      model: 'Qwen-27B',
+      call: withDailyBudget(
+        async () => ({
+          text: JSON.stringify({ verdict: 'pass', evidence: [] }),
+          requestId: 'r-p',
+          tokensIn: 10,
+          tokensOut: 5,
+          latencyMs: 1,
+        }),
+        {
+          capUsd: 1,
+          spentToday: async () => 1,
+        },
+      ),
+    },
+    {
+      name: 'gemini',
+      apiKey: 'k2',
+      model: 'gemini-3.1-flash-lite',
+      call: async () => ({
+        text: JSON.stringify({ verdict: 'pass', evidence: [] }),
+        requestId: 'r-g',
+        tokensIn: 10,
+        tokensOut: 5,
+        latencyMs: 1,
+      }),
+    },
+  ]);
+
+  const okRes = await judgeConstraint({
+    submissionId: 1,
+    statement: 'sort',
+    constraint: { id: 1, text: 'no std::sort' },
+    sourceCode: 'int main(){}',
+    apiKey: 'k',
+    model: 'Qwen-27B',
+    callModel: budgetClient,
+    callLog: {
+      record: async () => {},
+      recordFailure: async (f) => {
+        failures.push(f);
+      },
+    },
+    onProviderAttempt: (a) => {
+      attempts.push(a);
+    },
+  });
+  assert.equal(okRes.verdict, 'pass');
+  assert.equal(failures.length, 0);
+  assert.equal(attempts.length, 1);
+  assert.equal(attempts[0]?.outcome, 'skipped');
+  assert.equal(attempts[0]?.errorCode, 'BUDGET');
+
+  // Case B: fit-ai 429 -> gemini hangs past deadline => timeout attributes gemini
+  /** @type {Array<{ provider: string, model: string, outcome: string, errorCode: string }>} */
+  const timeoutFailures = [];
+  const timeoutClient = createFallbackClient([
+    {
+      name: 'fit-ai',
+      apiKey: 'k1',
+      model: 'Qwen-27B',
+      call: async () => {
+        throw Object.assign(new Error('rate limited'), { status: 429 });
+      },
+    },
+    {
+      name: 'gemini',
+      apiKey: 'k2',
+      model: 'gemini-3.1-flash-lite',
+      call: async () => {
+        await sleep(120);
+        return {
+          text: JSON.stringify({ verdict: 'pass', evidence: [] }),
+          requestId: 'r-to',
+          tokensIn: 10,
+          tokensOut: 5,
+          latencyMs: 120,
+        };
+      },
+    },
+  ]);
+
+  const toRes = await judgeConstraint({
+    submissionId: 2,
+    statement: 'sort',
+    constraint: { id: 1, text: 'no std::sort' },
+    sourceCode: 'int main(){}',
+    apiKey: 'k',
+    model: 'Qwen-27B',
+    timeoutMs: 30,
+    callModel: timeoutClient,
+    callLog: {
+      record: async () => {},
+      recordFailure: async (f) => {
+        timeoutFailures.push(f);
+      },
+    },
+  });
+  assert.equal(toRes.unsureReason, 'timeout');
+  assert.equal(timeoutFailures.length, 2);
+  assert.equal(timeoutFailures[0]?.provider, 'fit-ai');
+  assert.equal(timeoutFailures[0]?.errorCode, 'HTTP_429');
+  assert.equal(timeoutFailures[1]?.provider, 'gemini');
+  assert.equal(timeoutFailures[1]?.model, 'gemini-3.1-flash-lite');
+  assert.equal(timeoutFailures[1]?.outcome, 'timeout');
 });

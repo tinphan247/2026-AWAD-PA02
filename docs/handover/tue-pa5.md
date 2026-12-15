@@ -13,7 +13,7 @@ Cập nhật 15/12/2026 (UTC+7). Hạn nộp 22:00 ngày 16/12, nhóm đặt m�
 
 Theo lịch ở mục 6 của plan, lần chạy 80 bài đầu tiên lẽ ra đã xong lúc 16:00 ngày 14/12. Hiện chậm khoảng một mốc.
 
-Mọi thay đổi nằm trên nhánh `tue/pa5-load` và trong PR vào `main`. Người review là Tùng, riêng commit seed do Tín review. Các quyết định Claude Code đã tự chọn và cần Tuệ xem lại nằm trong [tue-pa5-review.md](tue-pa5-review.md).
+Mọi thay đổi nằm trên nhánh `tue/pa5-load`, [PR #65](https://github.com/tinphan247/2026-AWAD-PA02/pull/65) vào `main`. Người review là Tùng, riêng commit seed do Tín review. Các quyết định Claude Code đã tự chọn và cần Tuệ xem lại nằm trong [tue-pa5-review.md](tue-pa5-review.md).
 
 ## U2 · Script chạy tải
 

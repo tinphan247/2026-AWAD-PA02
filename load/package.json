@@ -1,0 +1,6 @@
+{
+  "name": "leetkob-load",
+  "private": true,
+  "type": "module",
+  "description": "PA5 C4 load runner image manifest; no dependencies"
+}

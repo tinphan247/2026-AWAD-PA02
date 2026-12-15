@@ -1,0 +1,7 @@
+# Only the runner and its fixtures go into the image.
+*
+!package.json
+!lib.js
+!lab.js
+!run.js
+!fixtures/**

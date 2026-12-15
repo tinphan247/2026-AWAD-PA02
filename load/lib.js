@@ -67,6 +67,19 @@ function realSleep(ms) {
 }
 
 /**
+ * Epoch milliseconds that never jump. The wall clock is read once; durations
+ * come from the monotonic clock. A run in Docker Desktop saw Date.now() jump
+ * by seven hours mid-run, which made a 10 s send window read as 25 203 623 ms.
+ * @returns {() => number}
+ */
+export function monotonicNow() {
+  const wallAtStart = Date.now();
+  const monoAtStart = performance.now();
+  // Whole milliseconds: AbortSignal.timeout() rejects fractions.
+  return () => wallAtStart + Math.round(performance.now() - monoAtStart);
+}
+
+/**
  * Retry-After is either delta-seconds or an HTTP date.
  * @param {string | null} header
  * @param {number} now
@@ -105,13 +118,14 @@ export function historyIdsFrom(html) {
 }
 
 /**
- * Accounts file: one per line, `name,token` or just `token`; `#` starts a comment.
+ * Accounts: one per line or separated by `;` (for an env var), each
+ * `name,token` or just `token`. A line starting with `#` is a comment.
  * @param {string} text
  * @returns {Account[]}
  */
 export function parseAccounts(text) {
   return text
-    .split(/\r?\n/)
+    .split(/\r?\n|;/)
     .map((line) => line.trim())
     .filter((line) => line !== '' && !line.startsWith('#'))
     .map((line, index) => {
@@ -137,7 +151,7 @@ export async function runLoad(options) {
     maxSubmitAttempts = 8,
     maxRetryAfterMs = 30_000,
     fetch: doFetch = globalThis.fetch,
-    now = () => Date.now(),
+    now = monotonicNow(),
     sleep = realSleep,
     signal,
     observerToken,
@@ -171,7 +185,7 @@ export async function runLoad(options) {
           ...init.headers,
         },
         signal: AbortSignal.any([
-          AbortSignal.timeout(Math.max(1, Math.min(requestTimeoutMs, remaining))),
+          AbortSignal.timeout(Math.max(1, Math.floor(Math.min(requestTimeoutMs, remaining)))),
           ...(signal && !final ? [signal] : []),
         ]),
       });

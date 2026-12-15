@@ -2,11 +2,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   historyIdsFrom,
+  monotonicNow,
   parseAccounts,
   parseRetryAfter,
   percentile,
   runLoad,
 } from '../../load/lib.js';
+import { makeLoadTokens } from '../../load/make-tokens.js';
+import { markingAccounts } from '../../src/web/marking.js';
+import { LOAD_STUDENT_COUNT } from '../../src/web/store.js';
 
 const BASE = 'https://leetkob.test';
 const LAB = 7;
@@ -356,6 +360,39 @@ describe('load runner helpers', () => {
     assert.equal(parseRetryAfter(null, now), null);
   });
 
+  it('measures time with a clock that does not follow wall-clock jumps', async (t) => {
+    let wall = Date.parse('2026-12-15T11:00:00.000Z');
+    t.mock.method(Date, 'now', () => wall);
+    const now = monotonicNow();
+    const start = now();
+    wall += 7 * 60 * 60_000; // the VM clock jumps seven hours
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const elapsed = now() - start;
+    assert.ok(elapsed >= 15 && elapsed < 1_000, `elapsed ${elapsed} ms`);
+    assert.ok(Number.isInteger(start) && Number.isInteger(now()), 'whole milliseconds');
+    assert.equal(new Date(start).toISOString(), '2026-12-15T11:00:00.000Z');
+  });
+
+  it('generates load tokens that MARKING_ACCOUNTS accepts and that log in as the right alias', () => {
+    const generated = makeLoadTokens();
+    const required = {
+      'admin-token': 'A'.repeat(32),
+      'ta1-token': 'B'.repeat(32),
+      'sv1-token': 'C'.repeat(32),
+      'sv2-token': 'D'.repeat(32),
+    };
+    const accounts = markingAccounts(JSON.stringify({ ...required, ...generated.markingAccounts }));
+    assert.ok(accounts !== null);
+    assert.equal(accounts.size, 4 + 81);
+    assert.equal(accounts.get(generated.loadTaToken), 'load-ta-token');
+
+    const parsed = parseAccounts(generated.loadAccounts);
+    assert.equal(parsed.length, LOAD_STUDENT_COUNT);
+    assert.equal(parsed[0]?.name, 'load01');
+    assert.equal(accounts.get(parsed[0]?.token ?? ''), 'load01-token');
+    assert.equal(accounts.get(parsed[79]?.token ?? ''), 'load80-token');
+  });
+
   it('computes nearest-rank percentiles', () => {
     const values = Array.from({ length: 100 }, (_, i) => i + 1);
     assert.equal(percentile(values, 50), 50);
@@ -376,6 +413,13 @@ describe('load runner helpers', () => {
       { name: 'sv01', token: 'tokA' },
       { name: 'account-02', token: 'tokB' },
       { name: 'sv03', token: 'tokC' },
+    ]);
+  });
+
+  it('parses accounts separated by semicolons, as passed in one env var', () => {
+    assert.deepEqual(parseAccounts('sv01,tokA;sv02,tokB;'), [
+      { name: 'sv01', token: 'tokA' },
+      { name: 'sv02', token: 'tokB' },
     ]);
   });
 });

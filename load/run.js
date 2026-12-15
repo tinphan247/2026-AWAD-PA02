@@ -1,18 +1,29 @@
 #!/usr/bin/env node
 /**
- * PA5 C4 load test CLI.
+ * PA5 C4 load test CLI. See load/README.md for every variable.
  *
- *   LOAD_BASE_URL=https://... LOAD_LAB_ID=12 LOAD_ACCOUNTS_FILE=accounts.txt \
- *   LOAD_SOURCE_FILE=solution.cpp node load/run.js > report.json
+ *   LOAD_BASE_URL=https://... LOAD_TA_TOKEN=... LOAD_ACCOUNTS_FILE=accounts.txt \
+ *   node load/run.js > report.json
  *
- * accounts.txt: one account per line, `name,token` or just `token`. Lines
- * starting with # are ignored. Tokens are never printed.
+ * Accounts come from LOAD_ACCOUNTS (inline, for a container) or
+ * LOAD_ACCOUNTS_FILE. Each entry is `name,token` or `token`. Tokens are never
+ * printed. Without LOAD_LAB_ID, the TA account creates a fresh lab first.
  *
  * The JSON report goes to stdout, a short summary to stderr. Ctrl+C stops the
  * run early and still prints the report.
  */
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createFreshLab, readLabFixture } from './lab.js';
 import { parseAccounts, runLoad } from './lib.js';
+
+const DEFAULT_FIXTURE = join(import.meta.dirname, 'fixtures', 'merge-sort');
+
+/** @param {string} name @returns {string | undefined} */
+function optional(name) {
+  const value = process.env[name]?.trim();
+  return value === undefined || value === '' ? undefined : value;
+}
 
 /** @param {string} name @returns {string} */
 function required(name) {
@@ -38,16 +49,44 @@ function numberEnv(name, fallback) {
 
 async function main() {
   const baseUrl = required('LOAD_BASE_URL');
-  const labId = Number(required('LOAD_LAB_ID'));
-  if (!Number.isSafeInteger(labId) || labId <= 0) {
-    console.error('LOAD_LAB_ID must be a positive integer.');
+  const fixtureDir = optional('LOAD_FIXTURE_DIR') ?? DEFAULT_FIXTURE;
+
+  const inline = optional('LOAD_ACCOUNTS');
+  const accounts = parseAccounts(
+    inline ?? (await readFile(required('LOAD_ACCOUNTS_FILE'), 'utf8')),
+  );
+  if (accounts.length === 0) {
+    console.error('No accounts in LOAD_ACCOUNTS or LOAD_ACCOUNTS_FILE.');
     process.exit(2);
   }
-  const accounts = parseAccounts(await readFile(required('LOAD_ACCOUNTS_FILE'), 'utf8'));
-  const sourceCode = await readFile(required('LOAD_SOURCE_FILE'), 'utf8');
-  if (accounts.length === 0) {
-    console.error('LOAD_ACCOUNTS_FILE has no accounts.');
-    process.exit(2);
+  const sourceCode = await readFile(
+    optional('LOAD_SOURCE_FILE') ?? join(fixtureDir, 'solution.cpp'),
+    'utf8',
+  );
+
+  let labId;
+  const labRaw = optional('LOAD_LAB_ID');
+  if (labRaw !== undefined) {
+    labId = Number(labRaw);
+    if (!Number.isSafeInteger(labId) || labId <= 0) {
+      console.error('LOAD_LAB_ID must be a positive integer.');
+      process.exit(2);
+    }
+  } else {
+    const taToken = optional('LOAD_TA_TOKEN');
+    if (taToken === undefined) {
+      console.error('Set LOAD_LAB_ID, or LOAD_TA_TOKEN to create a fresh lab for this run.');
+      process.exit(2);
+    }
+    const stamp = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    const fixture = await readLabFixture(fixtureDir, `Load run ${stamp}`);
+    labId = await createFreshLab({
+      baseUrl,
+      taToken,
+      fixture,
+      deadline: new Date(Date.now() + 24 * 60 * 60_000),
+    });
+    console.error(`Created fresh lab ${labId} ("${fixture.title}")`);
   }
 
   const controller = new AbortController();

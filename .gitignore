@@ -18,3 +18,7 @@ data/
 # Local checker runs; the committed evidence runs are runs/pa*/ (PA#3, PA#4)
 runs/*
 !runs/pa*/
+
+# PA5 load run secrets (load/make-tokens.js output, accounts lists)
+load-tokens.json
+accounts.txt

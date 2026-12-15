@@ -1,0 +1,2 @@
+Do not call `std::sort`. | 5
+Dùng thuật toán sắp xếp ổn định. | 3

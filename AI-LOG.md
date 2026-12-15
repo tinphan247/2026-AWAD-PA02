@@ -2106,3 +2106,27 @@
   `npm run typecheck`, and `npm test` (478 passed, 0 failed, 12 Docker tests
   skipped). The Postgres C2 walkthrough, queue migrations and observability
   tests passed.
+
+## 2026-12-15 — Tuệ — Claude Code (Claude Opus 5.5) — PA5 U2 load runner
+
+- Prompt (Tuệ's own words): "ok tạo nhánh và làm U2 trước".
+- Changed: added [load/lib.js](load/lib.js), [load/run.js](load/run.js) and
+  [load/README.md](load/README.md). The runner submits through the PA5 web
+  contract only, retries 429 after `Retry-After`, reconciles a 5xx or lost
+  response against the student's lab history before resending, polls status
+  one request at a time and reports C4 metrics with retries apart from real
+  submissions. An optional read-only observer token adds the server's lab
+  summary for model calls and cost. Added offline tests in
+  [test/load/load-runner.test.js](test/load/load-runner.test.js).
+- Found by a local smoke run against `SEED_DEMO=1`: the first version reported
+  sv1 and sv2 as duplicates because lab 1 already held their demo submissions.
+  The same flaw would let a lost response adopt an old submission as the new
+  one. The runner now reads a per-account baseline before submitting, counts
+  only new IDs and lists a reused lab in `labNotFresh`; a test covers it.
+- Found by the first test run: the fake clock added concurrent sleeps together,
+  so the 10 s send window measured far longer. Fixed the fake clock, not the
+  assertion.
+- Rejected: adding an npm script or a dependency for the runner (both need the
+  team's approval under AGENTS.md), and reading model cost from the database.
+- Verified locally with Node 24: `npm run lint`, `npm run typecheck`,
+  `npm test`, and a 3-account run against the local demo server.

@@ -161,7 +161,7 @@ test('the PA#3 flow: TA creates a lab, student submits, TA reviews and decides',
     const labHtml = await labPage.text();
     assert.equal(labPage.status, 200);
     assert.match(labHtml, /Do not call `std::sort`\./);
-    assert.match(labHtml, /FAQ-06/);
+    assert.match(labHtml, /luật cứng[\s\S]*model ngôn ngữ/);
     assert.match(labHtml, /trừ 5|>5</);
 
     // Submit, then the status page hides constraint verdicts (FAQ-08).

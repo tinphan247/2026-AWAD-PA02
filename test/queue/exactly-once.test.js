@@ -227,7 +227,17 @@ test('queue: migrations apply once and are recorded', async () => {
   const { rows } = await db.query('SELECT name FROM schema_migrations ORDER BY name');
   assert.deepEqual(
     rows.map((row) => row.name),
-    ['001_init.sql', '002_compile_error_reason.sql', '003_lab_sample_seed.sql', '008_appeals.sql'],
+    [
+      '001_init.sql',
+      '002_compile_error_reason.sql',
+      '003_lab_sample_seed.sql',
+      '004_observability.sql',
+      '005_trace_spans.sql',
+      '006_http_metrics.sql',
+      '007_slo_and_heartbeats.sql',
+      '008_appeals.sql',
+      '009_jobs_queued_at.sql',
+    ],
   );
   await db.close();
 });

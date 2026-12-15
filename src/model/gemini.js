@@ -20,6 +20,8 @@ const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
  *   user: string,
  *   responseSchema?: unknown,
  *   timeoutMs?: number,
+ *   signal?: AbortSignal,
+ *   deadlineMs?: number,
  * }} input
  * @returns {Promise<{ text: string, requestId: string, tokensIn: number, tokensOut: number, latencyMs: number }>}
  */
@@ -31,9 +33,21 @@ export async function callGemini(input) {
     user,
     responseSchema,
     timeoutMs = DEFAULT_TIMEOUT_MS,
+    signal,
+    deadlineMs,
   } = input;
 
   if (!apiKey) throw new Error('callGemini: missing API key');
+
+  const remainingMs =
+    typeof deadlineMs === 'number' ? Math.min(timeoutMs, deadlineMs - Date.now()) : timeoutMs;
+  if (signal?.aborted || remainingMs <= 0) {
+    const e = /** @type {any} */ (new Error('callGemini: timeout'));
+    e.code = 'TIMEOUT';
+    e.provider = 'gemini';
+    e.model = model;
+    throw e;
+  }
 
   const url = `${BASE_URL}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
@@ -48,7 +62,8 @@ export async function callGemini(input) {
   };
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => controller.abort(), remainingMs);
+  const fetchSignal = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal;
   const start = Date.now();
 
   let response;
@@ -57,15 +72,21 @@ export async function callGemini(input) {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-      signal: controller.signal,
+      signal: fetchSignal,
     });
   } catch (error) {
     clearTimeout(timer);
     const err = /** @type {any} */ (error);
-    if (err && err.name === 'AbortError') {
+    if (err && (err.name === 'AbortError' || signal?.aborted)) {
       const e = /** @type {any} */ (new Error('callGemini: timeout'));
       e.code = 'TIMEOUT';
+      e.provider = 'gemini';
+      e.model = model;
       throw e;
+    }
+    if (err && typeof err === 'object') {
+      err.provider ??= 'gemini';
+      err.model ??= model;
     }
     throw error;
   }
@@ -80,12 +101,19 @@ export async function callGemini(input) {
     clearTimeout(timer);
     // The deadline also covers reading the body: an abort here is a timeout,
     // not a malformed reply.
-    if (/** @type {any} */ (error)?.name === 'AbortError') {
+    if (/** @type {any} */ (error)?.name === 'AbortError' || signal?.aborted) {
       const e = /** @type {any} */ (new Error('callGemini: timeout'));
       e.code = 'TIMEOUT';
+      e.provider = 'gemini';
+      e.model = model;
       throw e;
     }
-    throw new Error(`callGemini: non-JSON response (status ${response.status})`);
+    const nonJson = /** @type {any} */ (
+      new Error(`callGemini: non-JSON response (status ${response.status})`)
+    );
+    nonJson.provider = 'gemini';
+    nonJson.model = model;
+    throw nonJson;
   }
   clearTimeout(timer);
 
@@ -96,6 +124,8 @@ export async function callGemini(input) {
         : `HTTP ${response.status}`;
     const e = /** @type {any} */ (new Error(`callGemini: ${message}`));
     e.status = response.status;
+    e.provider = 'gemini';
+    e.model = model;
     throw e;
   }
 

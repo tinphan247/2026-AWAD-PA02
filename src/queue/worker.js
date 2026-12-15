@@ -5,6 +5,9 @@
  * tested without Docker or a model.
  */
 
+import { runWithLogContext } from '../obs/logger.js';
+import { redactString } from '../obs/redact.js';
+import { newSpanId } from '../obs/trace.js';
 import {
   DEFAULT_LEASE_MS,
   DEFAULT_MAX_ATTEMPTS,
@@ -19,13 +22,14 @@ import {
  *   id: number,
  *   labId: number,
  *   sourceCode: string,
+ *   traceId?: string | null,
  *   constraints: Array<{ id: number, text: string, kind: string, deduction: number }>,
  *   identities?: string[],
  *   studentName?: string,
  *   studentId?: number | string,
  * }} SubmissionToJudge
  *
- * @typedef {(submission: SubmissionToJudge) => Promise<import('./claim.js').JudgeResult>} Judge
+ * @typedef {(submission: SubmissionToJudge, trace?: { tracer: ReturnType<typeof import('../obs/trace.js').createTraceRecorder> | null, parentSpanId: string | null }) => Promise<import('./claim.js').JudgeResult>} Judge
  *
  * @typedef {{
  *   db: import('../repo/db.js').Db,
@@ -33,6 +37,9 @@ import {
  *   judge: Judge,
  *   leaseMs?: number,
  *   maxAttempts?: number,
+ *   logger?: ReturnType<typeof import('../obs/logger.js').createLogger> | null,
+ *   tracer?: ReturnType<typeof import('../obs/trace.js').createTraceRecorder> | null,
+ *   onJobClaimed?: (job: import('./claim.js').ClaimedJob) => Promise<void> | void,
  * }} WorkerOptions
  */
 
@@ -54,9 +61,19 @@ export async function processNextJob({
   judge,
   leaseMs = DEFAULT_LEASE_MS,
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
+  logger = null,
+  tracer = null,
+  onJobClaimed,
 }) {
   const job = await claimJob(db, workerId, { leaseMs, maxAttempts });
   if (!job) return 'idle';
+  if (onJobClaimed) {
+    try {
+      await onJobClaimed(job);
+    } catch {
+      // Best-effort claim notification must not interrupt judging.
+    }
+  }
 
   // Keep the lease while the judge runs (compile, tests and model calls can
   // outlast one lease).
@@ -67,17 +84,96 @@ export async function processNextJob({
     Math.max(10, Math.floor(leaseMs / 3)),
   );
 
+  /** @type {import('../obs/logger.js').LogContext} */
+  let ctx = {
+    traceId: null,
+    submissionId: job.submissionId,
+    labId: null,
+    jobId: job.id,
+    attempt: job.attempts,
+  };
+
   try {
     const submission = await loadSubmission(db, job.submissionId);
-    const result = await judge(submission);
-    clearInterval(heartbeat);
-    return (await completeJob(db, job, workerId, result)) ? 'done' : 'lost';
+    const traceId = submission.traceId ?? `job-${job.id}`;
+    ctx = {
+      traceId,
+      submissionId: job.submissionId,
+      labId: submission.labId,
+      jobId: job.id,
+      attempt: job.attempts,
+    };
+
+    if (tracer !== null && job.queuedAt && job.claimedAt) {
+      await tracer.recordSpan({
+        traceId,
+        submissionId: job.submissionId,
+        jobId: job.id,
+        attempt: job.attempts,
+        stage: 'queue.wait',
+        startedAt: job.queuedAt,
+        endedAt: job.claimedAt,
+        status: 'ok',
+        attributes: { workerId },
+      });
+    }
+
+    return await runWithLogContext(ctx, async () => {
+      logger?.info('job.claimed', { workerId });
+      const runAttempt = async (/** @type {string | null} */ parentSpanId) => {
+        const result = await judge(submission, { tracer, parentSpanId });
+        clearInterval(heartbeat);
+        const save = () => completeJob(db, job, workerId, result);
+        const saved =
+          tracer !== null
+            ? await tracer.withSpan(
+                {
+                  traceId,
+                  parentSpanId,
+                  submissionId: job.submissionId,
+                  jobId: job.id,
+                  attempt: job.attempts,
+                  stage: 'db.save_verdict',
+                },
+                save,
+              )
+            : await save();
+        logger?.info(saved ? 'job.completed' : 'job.lost', {
+          workerId,
+          judgeVerdict: result.judgeVerdict,
+        });
+        return saved ? 'done' : 'lost';
+      };
+
+      if (tracer === null) return runAttempt(null);
+      return tracer.withSpan(
+        {
+          traceId,
+          submissionId: job.submissionId,
+          jobId: job.id,
+          attempt: job.attempts,
+          stage: 'worker.job',
+          attributes: { workerId },
+        },
+        async (spanCtx) => {
+          const outcome = await runAttempt(spanCtx.spanId);
+          spanCtx.setAttributes({ outcome, spanRef: newSpanId() });
+          return outcome;
+        },
+      );
+    });
   } catch (error) {
     clearInterval(heartbeat);
-    const message = error instanceof Error ? error.message : String(error);
-    const status = await releaseJob(db, job, workerId, message, { maxAttempts });
-    if (status === 'failed') return 'failed';
-    return status === 'queued' ? 'retry' : 'lost';
+    const message = redactString(error instanceof Error ? error.message : String(error));
+    return await runWithLogContext(ctx, async () => {
+      const status = await releaseJob(db, job, workerId, message, { maxAttempts });
+      logger?.warn(status === 'failed' ? 'job.failed' : 'job.retry_scheduled', {
+        workerId,
+        error: message,
+      });
+      if (status === 'failed') return 'failed';
+      return status === 'queued' ? 'retry' : 'lost';
+    });
   }
 }
 
@@ -89,35 +185,59 @@ export async function processNextJob({
  * @param {WorkerOptions & {
  *   pollIntervalMs?: number,
  *   maxIdleDelayMs?: number,
+ *   concurrency?: number,
  *   signal?: AbortSignal,
  *   log?: Pick<Console, 'error'>,
+ *   onJobProcessed?: (outcome: 'done' | 'lost' | 'retry' | 'failed') => Promise<void> | void,
  * }} options
  * @returns {Promise<void>}
  */
 export async function runWorker({
   pollIntervalMs = 1000,
   maxIdleDelayMs = 30_000,
+  concurrency = 1,
   signal,
   log = console,
+  onJobProcessed,
   ...options
 }) {
-  let idlePolls = 0;
-  while (!signal?.aborted) {
-    let outcome;
-    try {
-      outcome = await processNextJob(options);
-    } catch (error) {
-      // Database unreachable (e.g. a cold start): back off and try again.
-      log.error(`worker ${options.workerId}: poll failed:`, error);
-      outcome = 'idle';
+  const lanes = Math.max(1, Math.min(8, Math.floor(concurrency)));
+
+  async function runLoop(/** @type {string} */ laneWorkerId) {
+    let idlePolls = 0;
+    while (!signal?.aborted) {
+      /** @type {'idle' | 'done' | 'lost' | 'retry' | 'failed'} */
+      let outcome;
+      try {
+        outcome = await processNextJob({ ...options, workerId: laneWorkerId });
+      } catch (error) {
+        // Database unreachable (e.g. a cold start): back off and try again.
+        log.error(`worker ${laneWorkerId}: poll failed:`, error);
+        outcome = 'idle';
+      }
+      if (outcome !== 'idle') {
+        idlePolls = 0;
+        if (onJobProcessed) {
+          try {
+            await onJobProcessed(outcome);
+          } catch {
+            // Best-effort post-job hook (heartbeat/SLO) must not stop the worker loop.
+          }
+        }
+        continue;
+      }
+      await wait(idleDelay(idlePolls, { pollIntervalMs, maxIdleDelayMs }), signal);
+      idlePolls += 1;
     }
-    if (outcome !== 'idle') {
-      idlePolls = 0;
-      continue;
-    }
-    await wait(idleDelay(idlePolls, { pollIntervalMs, maxIdleDelayMs }), signal);
-    idlePolls += 1;
   }
+
+  if (lanes === 1) {
+    await runLoop(options.workerId);
+    return;
+  }
+  await Promise.all(
+    Array.from({ length: lanes }, (_, idx) => runLoop(`${options.workerId}#${idx + 1}`)),
+  );
 }
 
 /**
@@ -135,9 +255,10 @@ export function idleDelay(idlePolls, { pollIntervalMs, maxIdleDelayMs }) {
  * @returns {Promise<SubmissionToJudge>}
  */
 async function loadSubmission(db, submissionId) {
-  const { rows } = await db.query('SELECT id, lab_id, source_code FROM submissions WHERE id = $1', [
-    submissionId,
-  ]);
+  const { rows } = await db.query(
+    'SELECT id, lab_id, source_code, trace_id FROM submissions WHERE id = $1',
+    [submissionId],
+  );
   const row = rows[0];
   if (!row) throw new Error(`submission ${submissionId} not found`);
   const constraints = await db.query(
@@ -148,6 +269,7 @@ async function loadSubmission(db, submissionId) {
     id: Number(row.id),
     labId: Number(row.lab_id),
     sourceCode: row.source_code,
+    traceId: row.trace_id ?? null,
     constraints: constraints.rows.map((c) => ({
       id: Number(c.id),
       text: c.text,

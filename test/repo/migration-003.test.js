@@ -73,7 +73,15 @@ test('migration 003: existing labs created before 003 receive a sample_seed on m
   );
 
   const applied = await migrate(db);
-  assert.deepEqual(applied, ['003_lab_sample_seed.sql', '008_appeals.sql']);
+  assert.deepEqual(applied, [
+    '003_lab_sample_seed.sql',
+    '004_observability.sql',
+    '005_trace_spans.sql',
+    '006_http_metrics.sql',
+    '007_slo_and_heartbeats.sql',
+    '008_appeals.sql',
+    '009_jobs_queued_at.sql',
+  ]);
 
   const { rows } = await db.query(`SELECT sample_seed FROM labs WHERE title = 'Pre-003 Lab'`);
   const seed = Number(rows[0]?.sample_seed);

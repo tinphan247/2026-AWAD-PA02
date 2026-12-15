@@ -62,8 +62,20 @@ const FALLBACK_STATUSES = new Set([429, 503]);
  */
 export function withProvider(call, name) {
   return async (input) => {
-    const reply = await call(input);
-    return { ...reply, provider: name, model: input.model };
+    if (typeof (/** @type {any} */ (input).onProviderStart) === 'function') {
+      /** @type {any} */ (input).onProviderStart({ provider: name, model: input.model });
+    }
+    try {
+      const reply = await call(input);
+      return { ...reply, provider: name, model: input.model };
+    } catch (error) {
+      if (error && typeof error === 'object') {
+        const err = /** @type {any} */ (error);
+        err.provider ??= name;
+        err.model ??= input.model;
+      }
+      throw error;
+    }
   };
 }
 
@@ -80,14 +92,32 @@ export function withProvider(call, name) {
  */
 export function withDailyBudget(call, budget) {
   return async (input) => {
+    if (typeof (/** @type {any} */ (input).onBudgetCheckStart) === 'function') {
+      /** @type {any} */ (input).onBudgetCheckStart();
+    }
+    if (isDeadlineExceeded(input)) {
+      const timeoutErr = /** @type {any} */ (new Error('model call exceeded its deadline'));
+      timeoutErr.code = 'TIMEOUT';
+      timeoutErr.model = input.model;
+      throw timeoutErr;
+    }
     let spent;
     try {
       spent = await budget.spentToday(input.model);
     } catch {
       spent = Number.POSITIVE_INFINITY;
     }
+    if (isDeadlineExceeded(input)) {
+      const timeoutErr = /** @type {any} */ (new Error('model call exceeded its deadline'));
+      timeoutErr.code = 'TIMEOUT';
+      timeoutErr.model = input.model;
+      throw timeoutErr;
+    }
     if (!(spent < budget.capUsd)) {
       throw Object.assign(new Error('daily budget reached'), { code: 'BUDGET' });
+    }
+    if (typeof (/** @type {any} */ (input).onExternalStart) === 'function') {
+      /** @type {any} */ (input).onExternalStart();
     }
     return call(input);
   };
@@ -101,6 +131,17 @@ export function withDailyBudget(call, budget) {
  *   call: import('./judge.js').CallModel,
  * }} ProviderClient
  */
+
+/**
+ * @param {any} input
+ * @returns {boolean}
+ */
+function isDeadlineExceeded(input) {
+  return Boolean(
+    input?.signal?.aborted ||
+    (typeof input?.deadlineMs === 'number' && Date.now() >= input.deadlineMs),
+  );
+}
 
 /**
  * Try each client in order. Returns the first successful reply, tagged with
@@ -117,14 +158,42 @@ export function createFallbackClient(clients) {
   return async function callWithFallback(input) {
     /** @type {unknown} */
     let lastError = null;
-    for (const client of clients) {
+    for (let i = 0; i < clients.length; i += 1) {
+      const client = /** @type {ProviderClient} */ (clients[i]);
+      if (isDeadlineExceeded(input)) {
+        const timeoutErr = /** @type {any} */ (new Error('model call exceeded its deadline'));
+        timeoutErr.code = 'TIMEOUT';
+        timeoutErr.provider = client.name;
+        timeoutErr.model = client.model;
+        throw timeoutErr;
+      }
+      if (typeof (/** @type {any} */ (input).onProviderStart) === 'function') {
+        /** @type {any} */ (input).onProviderStart({ provider: client.name, model: client.model });
+      }
+      const startedMs = Date.now();
       try {
         const reply = await client.call({ ...input, apiKey: client.apiKey, model: client.model });
         return { ...reply, provider: client.name, model: client.model };
       } catch (error) {
         lastError = error;
+        if (error && typeof error === 'object') {
+          const err = /** @type {any} */ (error);
+          err.provider ??= client.name;
+          err.model ??= client.model;
+        }
         const status = /** @type {any} */ (error)?.status;
         const code = /** @type {any} */ (error)?.code;
+        const willFallback =
+          i + 1 < clients.length && (FALLBACK_STATUSES.has(status) || code === 'BUDGET');
+        if (willFallback && typeof (/** @type {any} */ (input).onAttempt) === 'function') {
+          await /** @type {any} */ (input).onAttempt({
+            provider: client.name,
+            model: client.model,
+            outcome: code === 'TIMEOUT' ? 'timeout' : code === 'BUDGET' ? 'skipped' : 'error',
+            errorCode: String(code ?? (status ? `HTTP_${status}` : 'model_error')),
+            latencyMs: Math.max(0, Date.now() - startedMs),
+          });
+        }
         if (!FALLBACK_STATUSES.has(status) && code !== 'BUDGET') throw error;
       }
     }

@@ -2023,3 +2023,86 @@
   and the report links. Public release, rollback drill, actual model cost,
   alert history and the tagged recording still require deployment evidence.
   No real model, deployment credentials or production database were used locally.
+
+## 2026-12-12 — Tùng — Antigravity (Gemini 4 Hydrogen): PA#5 G1 structured logs, redaction, and read-only observer
+
+- Prompt (Tùng's own words): "bắt đầu triển khai theo plan đi" (after reviewing `PA5_PLAN.md` and `PA5_TUNG_PLAN.md`).
+- Changed:
+  - Added [db/migrations/004_observability.sql](db/migrations/004_observability.sql) expanding `users.role` with `'observer'`, adding `submissions.trace_id`, and creating `ops_logs`.
+  - Added [src/obs/redact.js](src/obs/redact.js) and [src/obs/logger.js](src/obs/logger.js) for NDJSON structured logging with `AsyncLocalStorage` correlation (`traceId`, `submissionId`, `labId`, `jobId`, `attempt`) and best-effort persistence to `ops_logs`.
+  - Added read-only routes `/ops/logs` and `/ops/api/logs` in [src/web/ops-routes.js](src/web/ops-routes.js) for `admin`, `ta`, and `observer` (`observer-token` in seed), blocking `student` (`403`) and non-GET requests (`405`).
+  - Wired correlation context and lifecycle events in [src/web/routes.js](src/web/routes.js), [src/queue/worker.js](src/queue/worker.js), [worker/index.js](worker/index.js), [src/app.js](src/app.js), and [src/main.js](src/main.js).
+- Found and fixed during tests-first verification: [test/repo/migration-003.test.js](test/repo/migration-003.test.js) asserted an exact array of `['003_lab_sample_seed.sql']` when migrating from `002`, which failed once `004_observability.sql` existed; updated to check `applied[0] === '003_lab_sample_seed.sql'`.
+- Rejected: adding an external log-shipping dependency or background polling timer; kept zero new npm dependencies and best-effort insert-on-event so Neon Postgres can still scale to zero when idle.
+- Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (445 passed, 0 failed, 12 Docker tests skipped).
+
+## 2026-12-12 — Tùng — Antigravity (Gemini 4 Hydrogen): PA#5 G2 distributed trace and failed model call tracking
+
+- Prompt (Tùng's own words): "bắt đầu PR-G2".
+- Changed:
+  - Added [db/migrations/005_trace_spans.sql](db/migrations/005_trace_spans.sql) adding latency timestamps (`judging_started_at`, `judged_at`, `claimed_at`, `finished_at`), `model_calls.attempt` / `error_code`, and `trace_spans`.
+  - Added [src/obs/trace.js](src/obs/trace.js) (`createTraceRecorder`, `withSpan`, `createPostgresTraceStore`) and instrumented `http.submit` -> `queue.wait` -> `worker.job` -> `sandbox.run` -> `hard_rules.check` -> `model.call` -> `db.save_verdict` across [src/web/routes.js](src/web/routes.js), [src/queue/claim.js](src/queue/claim.js), [src/queue/worker.js](src/queue/worker.js), [src/judge/pipeline.js](src/judge/pipeline.js), and [worker/index.js](worker/index.js).
+  - Updated [src/judge/recorder.js](src/judge/recorder.js) and [src/model/judge.js](src/model/judge.js) to persist failed/timed-out model calls in `model_calls` (`cost_usd = 0`) while keeping `result.call === null` for guardrails.
+  - Added `/ops/traces/:submissionId` (HTML waterfall) and `/ops/api/traces/:submissionId` (JSON) in [src/web/ops-routes.js](src/web/ops-routes.js).
+- Found and fixed during tests-first verification: [src/obs/redact.js](src/obs/redact.js) matched `/token/i`, which masked `tokensIn` and `tokensOut` in trace span attributes as `'[REDACTED]'`; tightened the key regex to match auth/session tokens without masking token counts.
+- Rejected: logging failed model calls into `calls.jsonl`; kept `calls.jsonl` for answered eval calls while recording failures/timeouts in `model_calls` in Postgres.
+- Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (448 passed, 0 failed, 12 Docker tests skipped).
+
+## 2026-12-12 — Tùng — Antigravity (Gemini 4 Hydrogen): PA#5 G3 dashboard, HTTP metrics, and C4 lab summary
+
+- Prompt (Tùng's own words): "làm tiếp PR-G3".
+- Changed:
+  - Added [db/migrations/006_http_metrics.sql](db/migrations/006_http_metrics.sql) creating `http_metrics_1m` for 1-minute HTTP request/error/latency buckets.
+  - Added [src/obs/http-metrics.js](src/obs/http-metrics.js) (`normalizeRouteGroup`, `createHttpMetricsCollector`) which skips DB writes when idle so Neon can scale to zero, and wired it into [src/app.js](src/app.js), [src/server.js](src/server.js), and [src/main.js](src/main.js).
+  - Added [src/obs/dashboard-queries.js](src/obs/dashboard-queries.js) computing all 5 required metric groups (HTTP traffic/errors, queue depth & oldest queued age, judge/E2E p50/p95, model calls including errors/timeouts, unsure rate & lab spend vs cap) plus `queryPostgresLabSummary` for C4 reconciliation without DB access.
+  - Added `/ops/dashboard`, `/ops/api/dashboard`, and `/ops/api/labs/:labId/summary` in [src/web/ops-routes.js](src/web/ops-routes.js).
+- Rejected: running a periodic DB scrape or adding an external metrics server; kept zero new dependencies and on-demand SQL aggregation over Postgres.
+- Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (451 passed, 0 failed, 12 Docker tests skipped).
+
+## 2026-12-12 — Tùng — Antigravity (Gemini 4 Hydrogen): PA#5 G4 SLO alerts, heartbeats, worker concurrency, and runbook
+
+- Prompt (Tùng's own words): "làm tiếp luôn".
+- Changed:
+  - Added [db/migrations/007_slo_and_heartbeats.sql](db/migrations/007_slo_and_heartbeats.sql) creating `slo_alerts` and `service_heartbeats`.
+  - Added [src/obs/slo.js](src/obs/slo.js) (`evaluateJudgeSlo`, `listSloAlerts`) implementing the 15-minute sliding window SLO (>= 95% of >= 60s-observed submissions judged within 60s), `insufficient_data` guard, deduplicated `firing` -> `resolved` transitions, matching `slo.alert.fired` log timestamps, and optional webhook notification.
+  - Added [src/obs/version.js](src/obs/version.js) (`resolveBuildSha`, `upsertHeartbeat`, `listHeartbeats`) and exposed `GET /ops/api/slo` plus SLO/SHA panels on `/ops/dashboard` in [src/web/ops-routes.js](src/web/ops-routes.js).
+  - Added bounded `WORKER_CONCURRENCY` (1..8) and post-job heartbeat/SLO evaluation in [src/queue/worker.js](src/queue/worker.js) and [worker/index.js](worker/index.js) (keeping 0 DB queries when idle), plus startup web heartbeat in [src/main.js](src/main.js).
+  - Added worker release, SHA verification, and < 60s rollback runbook in [docs/worker-ops.md](docs/worker-ops.md).
+- Found and fixed during tests-first verification:
+  - [test/queue/worker-concurrency.test.js](test/queue/worker-concurrency.test.js) initially called `insertSubmission` without `enqueueJob`, leaving 0 queued jobs so `runWorker` never aborted; added `enqueueJob` per submission.
+  - [test/unit/smoke.test.js](test/unit/smoke.test.js) and [test/web/flow.test.js](test/web/flow.test.js) assert exact `{ status: 'ok' }` on `/health` and `/healthz`, so `buildSha` was exposed via `service_heartbeats` and `/ops/api/slo` instead of altering `/health`/`/healthz`.
+- Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (453 passed, 0 failed, 12 Docker tests skipped).
+
+### Fix independent QA review findings (P1/P2) on PR #63
+
+- Caught by independent review: `GET /ops/api/slo` and `GET /ops/dashboard` called `evaluateJudgeSlo()` directly, which mutated `slo_alerts`, wrote logs, and could fire `ALERT_WEBHOOK_URL` on a read-only `observer` `GET` (and caused a second alert in `test/obs/slo-alert.test.js:187` when wall-clock time differed from test timestamps).
+- Fixed:
+  - Split pure read-only `computeJudgeSlo()` from mutating `evaluateJudgeSlo()` in [src/obs/slo.js](src/obs/slo.js); `querySloStatus()` in [src/web/postgres-store.js](src/web/postgres-store.js) now calls `computeJudgeSlo()` only.
+  - Added partial unique index `slo_alerts_one_open_idx` (`WHERE state = 'firing'`) in [db/migrations/007_slo_and_heartbeats.sql](db/migrations/007_slo_and_heartbeats.sql) and `ON CONFLICT ... DO NOTHING RETURNING id` in `evaluateJudgeSlo()` for atomic deduplication across concurrent workers, verified with `Promise.all` in [test/obs/slo-alert.test.js](test/obs/slo-alert.test.js).
+  - Raised scoped log/trace query limits to `2000` in [src/web/postgres-store.js](src/web/postgres-store.js).
+  - Added bounded buffer restoration on DB flush failure in [src/obs/http-metrics.js](src/obs/http-metrics.js), `redactString` on `releaseJob` error messages in [src/queue/worker.js](src/queue/worker.js), and a 30s active-window SLO timer (`16m` after last job activity, still zero queries when idle) in [worker/index.js](worker/index.js).
+- Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (453 passed, 0 failed, 12 Docker tests skipped).
+
+### Address Tín's PR #60–#63 review comments
+
+- Fixed across stacked branches (`68ab122` on PR #60, `3992c6f` on PR #61, `471f02c` on PR #62, and this commit on PR #63):
+  - **PR #60:** changed `queryOpsLogs` in [src/web/postgres-store.js](src/web/postgres-store.js) to `ORDER BY ts DESC, id DESC LIMIT ...` + `.reverse()`; moved `runWithLogContext` around the `catch` block of `processNextJob` in [src/queue/worker.js](src/queue/worker.js); switched `/ops/api/*` errors to RFC 9457 `sendProblem` in [src/web/ops-routes.js](src/web/ops-routes.js).
+  - **PR #61:** recorded per-provider fallback attempts (`model.provider_attempt` span + `model_calls` row) in [src/model/provider.js](src/model/provider.js), [src/model/judge.js](src/model/judge.js), and [src/judge/pipeline.js](src/judge/pipeline.js); added `jobs.queued_at` in [db/migrations/005_trace_spans.sql](db/migrations/005_trace_spans.sql) and [src/queue/claim.js](src/queue/claim.js) so retry `queue.wait` is not accumulated; tagged provider/model on exceptions in `withProvider`.
+  - **PR #62:** separated cumulative `spentUsd` (`capUsagePct` unclipped >100%) from `windowSpentUsd` and computed `queueDrainedAt` from terminal `finished_at` (including `failed`/dead-lease) in [src/obs/dashboard-queries.js](src/obs/dashboard-queries.js) and [src/queue/claim.js](src/queue/claim.js); wrapped `upsertHttpMetricBuckets` in `db.transaction`; implemented graceful `SIGINT`/`SIGTERM` shutdown in [src/main.js](src/main.js).
+  - **PR #63:** added per-lab `withLabBudgetLock` in [src/judge/pipeline.js](src/judge/pipeline.js); added `onJobClaimed` + `createSloMonitor` in [src/queue/worker.js](src/queue/worker.js), [src/obs/slo.js](src/obs/slo.js), and [worker/index.js](worker/index.js) so even a stuck first job triggers SLO evaluation; updated `upsertHeartbeat` in [src/obs/version.js](src/obs/version.js) to refresh `started_at`; aligned `SANDBOX_IMAGE=leetkob-sandbox:pa5` in [docs/worker-ops.md](docs/worker-ops.md).
+- Found and fixed during verification: re-reading `labSpentUsd(db)` inside `withLabBudgetLock` initially overwrote in-run `spentUsd` when `recorder === null` (failing `test/judge/pipeline.test.js` and `test/unit/guardrail-cost-cap.test.js`); fixed with `Math.max(spentUsd, await labSpentUsd(...))`.
+- Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (459 passed, 0 failed, 12 Docker tests skipped).
+
+## 2026-12-15 — Tín — Codex (GPT-6.2 Sol) — Resolve PR #64 merge conflicts
+
+- Prompt (Tín's own words): “tất cả pr đều đã đc hoàn thành còn pr64 của tôi đang bị conflict giúp tôi fix”.
+- Changed: merged `main` at `b932b2a` into the PA5 web branch. Retained sandbox
+  tracing with the worker's FAQ-04 gate, both submission fields in Postgres,
+  the results and ops routes, and the in-memory state used by both features.
+  The migration tests check the combined sequence, including `008_appeals.sql`.
+- Rejected: taking one side wholesale in the overlapping web and judge code.
+  That would drop either live results and appeals or ops and tracing behavior.
+- Verified locally with Node 24: `npm run lint`, `npm run format:check`,
+  `npm run typecheck`, and `npm test` (478 passed, 0 failed, 12 Docker tests
+  skipped). The Postgres C2 walkthrough, queue migrations and observability
+  tests passed.

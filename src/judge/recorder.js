@@ -9,13 +9,25 @@
  */
 
 import { createCallLog } from '../model/calllog.js';
+import { currentLogContext } from '../obs/logger.js';
 
 /**
  * @param {{
  *   db: import('../repo/db.js').Db,
  *   filePath?: string | null,
  * }} options
- * @returns {{ record: (entry: import('../model/calllog.js').CallLogEntry) => Promise<void> }}
+ * @returns {{
+ *   record: (entry: import('../model/calllog.js').CallLogEntry) => Promise<void>,
+ *   recordFailure: (failure: {
+ *     submissionId: number,
+ *     constraintId: number,
+ *     provider: string,
+ *     model: string,
+ *     latencyMs: number,
+ *     outcome: 'timeout' | 'error',
+ *     errorCode: string,
+ *   }) => Promise<void>,
+ * }}
  */
 export function createCallRecorder({ db, filePath = null }) {
   const file = filePath === null ? null : createCallLog({ filePath });
@@ -32,11 +44,12 @@ export function createCallRecorder({ db, filePath = null }) {
         }
       }
 
+      const attempt = currentLogContext().attempt ?? 1;
       await db.query(
         `INSERT INTO model_calls
            (submission_id, constraint_id, provider, model, provider_request_id,
-            prompt, tokens_in, tokens_out, latency_ms, cost_usd, outcome)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'answered')`,
+            prompt, tokens_in, tokens_out, latency_ms, cost_usd, outcome, attempt, error_code)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'answered', $11, NULL)`,
         [
           entry.submissionId,
           entry.constraintId,
@@ -48,6 +61,27 @@ export function createCallRecorder({ db, filePath = null }) {
           entry.tokensOut,
           entry.latencyMs,
           entry.costUsd,
+          attempt,
+        ],
+      );
+    },
+
+    async recordFailure(failure) {
+      const attempt = currentLogContext().attempt ?? 1;
+      await db.query(
+        `INSERT INTO model_calls
+           (submission_id, constraint_id, provider, model, provider_request_id,
+            prompt, tokens_in, tokens_out, latency_ms, cost_usd, outcome, attempt, error_code)
+         VALUES ($1, $2, $3, $4, NULL, NULL, 0, 0, $5, 0, $6, $7, $8)`,
+        [
+          failure.submissionId,
+          failure.constraintId,
+          failure.provider,
+          failure.model,
+          Math.max(0, Math.round(failure.latencyMs)),
+          failure.outcome,
+          attempt,
+          failure.errorCode,
         ],
       );
     },

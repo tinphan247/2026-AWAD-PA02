@@ -39,6 +39,10 @@ function sendJson(res, status, body) {
  *   hooks?: import('./domain/submissions.js').Hooks,
  *   clock?: import('./domain/submissions.js').Clock,
  *   webStore?: ReturnType<typeof createWebStore>,
+ *   logger?: ReturnType<typeof import('./obs/logger.js').createLogger> | null,
+ *   tracer?: ReturnType<typeof import('./obs/trace.js').createTraceRecorder> | null,
+ *   metrics?: ReturnType<typeof import('./obs/http-metrics.js').createHttpMetricsCollector> | null,
+ *   db?: import('./repo/db.js').Db | null,
  * }} [options]
  * @returns {{
  *   handler: import('node:http').RequestListener,
@@ -51,11 +55,20 @@ function sendJson(res, status, body) {
  *   },
  * }}
  */
-export function createApp({ seed, repo, hooks = {}, clock, webStore } = {}) {
+export function createApp({
+  seed,
+  repo,
+  hooks = {},
+  clock,
+  webStore,
+  logger = null,
+  tracer = null,
+  metrics = null,
+} = {}) {
   const store = repo ?? createMemoryRepo({ seed });
   const serverClock = clock ?? { now: () => new Date() };
   const pa3Store = webStore ?? createWebStore();
-  const web = createWebRoutes({ store: pa3Store, clock: serverClock });
+  const web = createWebRoutes({ store: pa3Store, clock: serverClock, logger, tracer });
 
   /**
    * @param {import('node:http').IncomingMessage} req
@@ -102,6 +115,18 @@ export function createApp({ seed, repo, hooks = {}, clock, webStore } = {}) {
 
   /** @type {import('node:http').RequestListener} */
   const handler = (req, res) => {
+    const startedAtMs = metrics !== null ? Date.now() : 0;
+    if (metrics !== null) {
+      res.once('finish', () => {
+        const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+        metrics.record({
+          method: req.method ?? 'GET',
+          pathname,
+          statusCode: res.statusCode,
+          durationMs: Date.now() - startedAtMs,
+        });
+      });
+    }
     route(req, res).catch(() => {
       if (res.headersSent) {
         res.destroy();

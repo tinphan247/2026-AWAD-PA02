@@ -375,6 +375,19 @@ test('a submitted lab is judged by the worker through the postgres store', async
   assert.equal(submit.status, 303);
   const submissionUrl = submit.headers.get('location') ?? '';
   const submissionId = Number(submissionUrl.split('/').pop());
+  const readStatus = async () => {
+    const res = await fetch(base + submissionUrl + '/status', { headers: { cookie } });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  assert.deepEqual(await readStatus(), {
+    id: submissionId,
+    status: 'queued',
+    judgeVerdict: null,
+    tests: [],
+    counted: true,
+    publishedAt: null,
+  });
 
   const judge = createJudge({
     db,
@@ -409,13 +422,132 @@ test('a submitted lab is judged by the worker through the postgres store', async
   });
 
   assert.equal(await processNextJob({ db, workerId: 'w1', judge }), 'done');
+  assert.equal((await store.findSubmission(submissionId)).judgeVerdict, 'WA');
+  assert.deepEqual(await readStatus(), {
+    id: submissionId,
+    status: 'judged',
+    judgeVerdict: 'WA',
+    tests: [{ name: '01', verdict: 'WA' }],
+    counted: true,
+    publishedAt: null,
+  });
+  assert.equal((await store.listSubmissions({ labId: lab.id }))[0].judgeVerdict, 'WA');
 
   const page = await fetch(`${base}/student/submissions/${submissionId}`, { headers: { cookie } });
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /judged/);
   assert.match(html, /WA/);
+  await store.publishLab(lab.id, new Date().toISOString());
+  const published = await fetch(base + submissionUrl, { headers: { cookie } });
+  assert.match(await published.text(), /Điểm constraint: <strong>0 \/ 10<\/strong>/);
+  assert.deepEqual(await store.listVerdictsForLab(lab.id), []);
 
   await close();
   await db.close();
+});
+
+test('C2 walkthrough: two students, queued jobs, Publish, separate appeals and a foreign submission', async (t) => {
+  const db = await createTestDb();
+  t.after(() => db.close());
+  const store = await createPostgresWebStore({ db });
+  let time = Date.parse('2026-12-12T08:00Z');
+  const srv = await start(createApp({ webStore: store, clock: { now: () => new Date(time) } }));
+  t.after(() => srv.close());
+  const { base } = srv;
+  const ta = await login(base, 'ta1-token');
+  const first = await login(base, 'sv1-token');
+  const second = await login(base, 'sv2-token');
+  /** @param {string} path @param {string} cookie @param {Record<string,string>|FormData} fields @param {number} [status] */
+  async function form(path, cookie, fields, status = 303) {
+    const response = await fetch(base + path, {
+      method: 'POST',
+      headers: { cookie, accept: 'text/html' },
+      redirect: 'manual',
+      body: fields instanceof FormData ? fields : new URLSearchParams(fields),
+    });
+    assert.equal(response.status, status, path);
+    return response.headers.get('location') ?? (await response.text());
+  }
+  /** @param {string} path @param {string} cookie */
+  async function read(path, cookie) {
+    const response = await fetch(base + path, { headers: { cookie } });
+    assert.equal(response.status, 200);
+    return response.text();
+  }
+  const labForm = new FormData();
+  labForm.set('title', 'C2');
+  labForm.set('statement', 'Sort the numbers.');
+  labForm.set('constraints', 'Do not call `std::sort`. | 3\nUse a stable algorithm. | 4');
+  labForm.set('deadline', '2026-12-12T08:03:00Z');
+  labForm.append('tests', new Blob(['2 1']), '01.in');
+  labForm.append('tests', new Blob(['1 2']), '01.out');
+  const review = await form('/ta/labs', ta, labForm);
+  const labId = Number(review.split('/')[3]);
+  const submit = '/student/labs/' + labId + '/submit';
+  const good = await form(submit, first, { sourceCode: 'example A' });
+  const bad = await form(submit, second, { sourceCode: 'example B' });
+  for (const [path, cookie] of [
+    [good, first],
+    [bad, second],
+  ]) {
+    assert.ok(path && cookie);
+    assert.match(await read(path + '/status', cookie), /"status":"queued"/);
+    assert.equal(
+      await processNextJob({
+        db,
+        workerId: 'c2',
+        judge: async (submission) => ({
+          judgeVerdict: 'AC',
+          testResults: [{ name: '01', verdict: 'AC' }],
+          verdicts: submission.constraints.map((c, i) => ({
+            constraintId: c.id,
+            verdict: path === good ? 'pass' : 'violation',
+            decidedBy: i === 0 ? 'hard_rule' : 'model',
+            unsureReason: null,
+            evidence: [],
+          })),
+        }),
+      }),
+      'done',
+    );
+    assert.match(await read(path + '/status', cookie), /"judgeVerdict":"AC"/);
+  }
+  const id = Number(bad.split('/').pop());
+  const [a, b] = await store.listVerdictsForSubmission(id);
+  assert.ok(a && b);
+  const appeal = bad + '/appeals';
+  const body = { constraintId: String(a.constraintId), explanation: 'I wrote this myself.' };
+  assert.match(await form(appeal, second, body, 409), /lab-not-published/);
+  for (const v of await store.listVerdictsForLab(labId)) {
+    await form(
+      '/ta/verdicts/' + v.id,
+      ta,
+      v.submissionId === id
+        ? { decision: 'violation', evidence: '1|example B', reason: 'Line 1 violates this rule.' }
+        : { decision: 'pass' },
+    );
+  }
+  time += 4 * 60000;
+  await form('/ta/labs/' + labId + '/publish', ta, {});
+  assert.match(await read(good, first), /10 \/ 10/);
+  assert.match(await read(bad, second), /3 \/ 10/);
+  for (const [v, decision] of /** @type {const} */ ([
+    [a, 'rejected'],
+    [b, 'accepted'],
+  ])) {
+    assert.equal(
+      await form(appeal, second, { ...body, constraintId: String(v.constraintId) }),
+      bad,
+    );
+    const current = (await store.listAppeals(id)).at(-1);
+    await form('/ta/appeals/' + current.id + '/decision', ta, {
+      decision,
+      reason: 'Review was ' + decision,
+    });
+    assert.ok((await read(bad, second)).includes('Review was ' + decision));
+  }
+  assert.match(await read(bad, second), /7 \/ 10/);
+  assert.match(await form(appeal, first, body, 403), /forbidden/);
+  assert.equal((await store.listAppeals(id)).length, 2);
 });

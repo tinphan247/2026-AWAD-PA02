@@ -46,8 +46,8 @@ Mỗi người dự kiến **20 giờ**, gồm 17 giờ cho các gói việc đ�
 
 ## 2. Việc cần thống nhất trước khi code
 
-- [ ] **Tín** đối chiếu [quy tắc PA4 đã ghi ở mục 8.1](PA4_PLAN.md) với FAQ hiện hành. Ghi số mục và link cho quyền xem trước Publish, điều kiện khiếu nại, hạn, số lần, người được mở lại và cách tính lại điểm. Chưa xác minh quy tắc mở lại, không mặc định cho phép.
-- [ ] **Tín** thêm `ACCESS.md` vào `.gitignore` trước khi tạo file, đưa thay đổi ignore vào PR đầu tiên trước khi gắn tag. Chỉ dùng tài khoản dành cho chấm bài.
+- [x] **Tín** đã [đối chiếu FAQ ngày 12/12](PA5_TIN_SPEC.md#faq). Theo [FAQ-13](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-13) và [FAQ-14](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-14), sinh viên có 7 ngày từ Publish, mỗi khoản trừ được khiếu nại một lần. Sau khi bác, TA có thể sửa điểm riêng kèm lý do.
+- [x] **Tín** đã thêm `ACCESS.md` vào `.gitignore` ở commit `45a351e` và kiểm tra lịch sử Git. Cấu hình tài khoản chấm riêng nằm trong [checklist phát hành](PA5_TIN_SPEC.md#t4).
 - [ ] **Tín + Tuệ** thống nhất đường nộp bài trên bản public, cách nhận ID, đọc trạng thái và nhận biết bài trùng. Kiểm tra bằng một bài thực sự vào queue và được worker xử lý. Không giả định endpoint PA2 và luồng web có cùng hành vi.
 - [ ] **Tín + Tùng** thống nhất cách nối HTTP với worker qua queue. Dùng ID của bài nộp để tra cứu, phân biệt với ID sinh viên. Thống nhất đơn vị thời gian, vị trí tạo trace và cách liên kết các lần thử lại.
 - [ ] **Tùng + Tuệ** thống nhất cách đọc số bài có gọi model, chi phí, số bản ghi và thời điểm queue hết việc của riêng lần chạy. Dùng lab riêng mỗi lần, không cần quyền DB trong container của giảng viên.
@@ -55,13 +55,15 @@ Mỗi người dự kiến **20 giờ**, gồm 17 giờ cho các gói việc đ�
 
 ## 3. Tín — Web, khiếu nại và phát hành
 
+Theo dõi từng đầu việc, các quyết định cần duyệt và bằng chứng nghiệm thu trong [spec T1–T4 của Tín](PA5_TIN_SPEC.md).
+
 Phạm vi chính gồm `src/web/`, `src/domain/scoring.js`, `test/web/` và phần web của tài liệu phát hành. Nếu cần migration, thống nhất trước với Tùng để không trùng số.
 
 | Mã | Giờ | Việc cần hoàn thành | Cách nghiệm thu |
 |---|---:|---|---|
 | T1 | 4 | Chốt FAQ, contract và luồng cập nhật trạng thái. Đề xuất polling có khoảng nghỉ, dừng khi có kết quả cuối hoặc rời trang. | Trang tự chuyển từ `queued` qua quá trình chấm đến kết quả, không reload. Lỗi xử lý được hiển thị rõ. Không lộ verdict trước Publish. Tuệ có cách lấy ID và đọc kết quả để viết script. |
 | T2 | 5 | Tạo khiếu nại gắn với khoản trừ đã công bố. Lưu quyết định TA và lịch sử trong cả store bộ nhớ và Postgres. | Kiểm thử đúng chủ bài, đúng lớp, đã Publish, có khoản trừ. Quyết định lưu người xử lý, thời gian, lý do. Accept cập nhật điểm và lịch sử nhất quán, gửi lặp không hoàn điểm hai lần. |
-| T3 | 4 | Làm màn hình sinh viên gửi và xem phản hồi, TA xem danh sách, chấp nhận hoặc từ chối kèm lý do. Chỉ mở lại nếu FAQ cho phép. | Hai màn hình xem kết quả hiển thị cùng điểm. TA từ chối thì sinh viên đọc được lý do. Kiểm thử hợp đồng cho khiếu nại sớm và sai chủ bài. Chạy đủ 6 bước ở mục 7. |
+| T3 | 4 | Làm màn hình sinh viên gửi và xem phản hồi, TA xem danh sách, chấp nhận hoặc từ chối kèm lý do. Tách thao tác sửa điểm của TA khỏi khiếu nại đã đóng. | Hai màn hình xem kết quả hiển thị cùng điểm. TA từ chối thì sinh viên đọc được lý do. Kiểm thử hợp đồng cho khiếu nại sớm và sai chủ bài. Chạy đủ 6 bước ở mục 7. |
 | T4 | 4 | Hiển thị SHA bản build ở endpoint hoặc footer. Chuẩn bị tài khoản Admin, TA, SV1, SV2. Ghi URL HTTPS, cách deploy, nơi đặt cấu hình và rollback web. Phát hành và đóng gói ZIP. | Commit đang chạy khớp tag. Tài khoản hoạt động qua phiên đăng nhập mới. ZIP đúng tên, chứa `.git`, `ACCESS.md` và tài liệu có link video do Tuệ gửi. |
 
 **Bàn giao** cho Tuệ URL và hướng dẫn đăng nhập để tập quay. Khi triển khai xong, Tín xác nhận SHA với Tuệ để bắt đầu quay chính thức. Tín gửi Tùng vị trí nhận request và tạo submission, tổng hợp `PA5.md` và kiểm tra link Tuệ gửi trước khi đóng gói.
@@ -138,7 +140,7 @@ Nếu dashboard chưa sẵn sàng, lần chạy sớm chỉ dùng để chẩn �
 2. [ ] SV1 nộp bài đúng, SV2 nộp bài vi phạm. Cả hai thấy kết quả tự cập nhật. SV2 khiếu nại sớm bị từ chối đúng contract.
 3. [ ] TA xử lý hết queue, đợi đủ điều kiện rồi Publish. Giữ nguyên human gate của PA4.
 4. [ ] Hai sinh viên đối chiếu điểm và khoản trừ của mình.
-5. [ ] SV2 khiếu nại, TA từ chối kèm lý do. Nếu FAQ cho phép, mở lại rồi chấp nhận. Nếu không, dùng một trường hợp hợp lệ riêng để kiểm tra Accept. Xác minh điểm mới và lịch sử quyết định.
+5. [ ] SV2 khiếu nại khoản A, TA bác kèm lý do. SV2 đọc phản hồi và không thể gửi lại khoản A theo [FAQ-14](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-14). Dùng khoản B riêng để kiểm tra Accept, điểm mới và lịch sử quyết định.
 6. [ ] SV1 thử khiếu nại bài SV2, hệ thống từ chối đúng contract.
 
 **Mỗi PR và C6**

@@ -265,6 +265,60 @@ test('the PA#3 flow: TA creates a lab, student submits, TA reviews and decides',
   }
 });
 
+test('marking logins use private configuration for all roles and omit demo buttons', async (t) => {
+  const values = ['admin-token', 'ta1-token', 'sv1-token', 'sv2-token'].map((alias, i) => [
+    alias,
+    'synthetic-for-testing-only-' + i,
+  ]);
+  const prev = process.env.MARKING_ACCOUNTS;
+  t.after(() => {
+    if (prev === undefined) delete process.env.MARKING_ACCOUNTS;
+    else process.env.MARKING_ACCOUNTS = prev;
+  });
+  process.env.MARKING_ACCOUNTS = '{}';
+  assert.throws(() => createApp(), /Invalid MARKING_ACCOUNTS/);
+  process.env.MARKING_ACCOUNTS = JSON.stringify(Object.fromEntries(values));
+  const app = await start();
+  t.after(() => app.close());
+  const html = await (await fetch(app.base + '/')).text();
+  assert.doesNotMatch(html, /synthetic-for-testing-only|ta1-token|sv1-token/);
+  assert.match(html, /type="password"/);
+  for (const [, token] of values) {
+    assert.ok(token);
+    const cookie = await login(app.base, token);
+    const res = await fetch(app.base + '/', { headers: { cookie }, redirect: 'manual' });
+    assert.equal(res.status, 303);
+  }
+  const demo = await fetch(app.base + '/login', {
+    method: 'POST',
+    body: new URLSearchParams({ token: 'ta1-token' }),
+    redirect: 'manual',
+  });
+  assert.equal(demo.status, 401);
+});
+
+test('the public login footer shows the deployed SHA without caching or arbitrary metadata', async (t) => {
+  const previous = process.env.RENDER_GIT_COMMIT;
+  const fallback = process.env.BUILD_SHA;
+  t.after(() => {
+    if (previous === undefined) delete process.env.RENDER_GIT_COMMIT;
+    else process.env.RENDER_GIT_COMMIT = previous;
+    if (fallback === undefined) delete process.env.BUILD_SHA;
+    else process.env.BUILD_SHA = fallback;
+  });
+  const app = await start(createApp());
+  t.after(() => app.close());
+  process.env.BUILD_SHA = 'a'.repeat(40);
+  process.env.RENDER_GIT_COMMIT = 'b'.repeat(40);
+  const result = await fetch(app.base + '/');
+  assert.equal(result.headers.get('cache-control'), 'no-store');
+  assert.match(await result.text(), /data-build-sha>b{40}<\/code>/);
+  delete process.env.RENDER_GIT_COMMIT;
+  assert.match(await (await fetch(app.base + '/')).text(), /data-build-sha>a{40}<\/code>/);
+  process.env.BUILD_SHA = 'invalid-metadata';
+  assert.match(await (await fetch(app.base + '/')).text(), /data-build-sha>dev<\/code>/);
+});
+
 test('only the last submission of a student is counted (FAQ-02)', async () => {
   const app = await start();
   try {

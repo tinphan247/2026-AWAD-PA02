@@ -1976,6 +1976,54 @@
 - Scope: documentation only. Reopening an appeal depends on the current FAQ.
   No endpoint, schema, deployment or production measurement was changed.
 
+## 2026-12-12 — Tín — Codex (GPT-6) — PA#5 web and release specification
+
+- Changed: wrote [Tín's T1–T4 checklist](PA5_TIN_SPEC.md) and updated the
+  team walkthrough in [PA5_PLAN.md](PA5_PLAN.md). The proposed routes,
+  error names and exact seven-day boundary are pending review.
+- Rejected: reusing a rejected appeal to demonstrate acceptance.
+  [FAQ-13](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90ca3696fa81c68464f8a51ceb86406fef6/FAQ.md#faq-13)
+  defines the seven-day window per deduction.
+  [FAQ-14](https://github.com/tkob-team/LeeTKOB-FAQ/blob/2b82b90ca3696fa81c68464f8a51ceb86406fef6/FAQ.md#faq-14)
+  bars a second student appeal on that deduction. Use a separate deduction
+  for acceptance and preserve the rejection in history.
+- Verified on `7068ae3`, Node 24.24.0, with
+  `node --test test/web/flow.test.js test/web/human-gate.test.js test/web/postgres-store.test.js test/unit/guardrail-no-model-marks.test.js`.
+  All 23 baseline tests passed. These cover the existing flow and scoring
+  safeguards. Appeals, live updates and production deployment remain open.
+
+## 2026-12-12 — Tín — Codex (GPT-6) — PA5 T1–T4 implementation
+
+- Changed: implemented the [web contract](docs/contract/pa5-web.md), owner-only
+  status polling and form handling, [migration 008](db/migrations/008_appeals.sql),
+  TA review history, appeal decisions and separate corrections. The PA5
+  worker skips rule/model checks on non-AC results (FAQ-04). The older
+  diagnostic path keeps its existing CE tests.
+- Rejected: adding the deduction to a score already floored at zero. With
+  deductions of 8 and 4, accepting the 4-point appeal restores 2 points.
+  The [two-store test](test/web/appeals.test.js) also exercises duplicate
+  decisions, rollback on an invalid actor and reading the history after restart.
+- Found and fixed: my first late-response test used `Promise.withResolvers()`.
+  It ran on Node 24 but `tsc --noEmit` reported TS2550 at
+  `test/web/status-client.test.js:60` with the project's ES2023 library.
+  The test now aborts before the async response resumes, keeping the compiler
+  settings unchanged. The regression asserts no stale render or extra timer.
+- Release preparation: added [PA5.md](PA5.md), an uncached Build footer and
+  optional private marking logins. Verified the footer and four roles with
+  synthetic values in `test/web/flow.test.js`. Git ignores `ACCESS.md`, and
+  neither the tracked files nor local history contained it.
+- Verified locally: `npm run lint`, `npm run format:check`, `npm run typecheck`
+  and `npm test` passed on Node 24.24.0 (450 passed, 12 Docker tests skipped,
+  0 failed). The [C2 HTTP walkthrough](test/web/postgres-store.test.js)
+  uses PGlite, a real queue and a fake judge. In a local browser with
+  simulated status changes, the student page showed queued → judging →
+  judged · AC with no reload. Switching previews #4 → #1 → #4 kept the
+  unpublished score hidden.
+- Pending: integrate the worker and observability branches, the load accounts
+  and the report links. Public release, rollback drill, actual model cost,
+  alert history and the tagged recording still require deployment evidence.
+  No real model, deployment credentials or production database were used locally.
+
 ## 2026-12-12 — Tùng — Antigravity (Gemini 4 Hydrogen): PA#5 G1 structured logs, redaction, and read-only observer
 
 - Prompt (Tùng's own words): "bắt đầu triển khai theo plan đi" (after reviewing `PA5_PLAN.md` and `PA5_TUNG_PLAN.md`).
@@ -2044,3 +2092,17 @@
   - **PR #63:** added per-lab `withLabBudgetLock` in [src/judge/pipeline.js](src/judge/pipeline.js); added `onJobClaimed` + `createSloMonitor` in [src/queue/worker.js](src/queue/worker.js), [src/obs/slo.js](src/obs/slo.js), and [worker/index.js](worker/index.js) so even a stuck first job triggers SLO evaluation; updated `upsertHeartbeat` in [src/obs/version.js](src/obs/version.js) to refresh `started_at`; aligned `SANDBOX_IMAGE=leetkob-sandbox:pa5` in [docs/worker-ops.md](docs/worker-ops.md).
 - Found and fixed during verification: re-reading `labSpentUsd(db)` inside `withLabBudgetLock` initially overwrote in-run `spentUsd` when `recorder === null` (failing `test/judge/pipeline.test.js` and `test/unit/guardrail-cost-cap.test.js`); fixed with `Math.max(spentUsd, await labSpentUsd(...))`.
 - Verified offline: `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm test` (459 passed, 0 failed, 12 Docker tests skipped).
+
+## 2026-12-15 — Tín — Codex (GPT-6.2 Sol) — Resolve PR #64 merge conflicts
+
+- Prompt (Tín's own words): “tất cả pr đều đã đc hoàn thành còn pr64 của tôi đang bị conflict giúp tôi fix”.
+- Changed: merged `main` at `b932b2a` into the PA5 web branch. Retained sandbox
+  tracing with the worker's FAQ-04 gate, both submission fields in Postgres,
+  the results and ops routes, and the in-memory state used by both features.
+  The migration tests check the combined sequence, including `008_appeals.sql`.
+- Rejected: taking one side wholesale in the overlapping web and judge code.
+  That would drop either live results and appeals or ops and tracing behavior.
+- Verified locally with Node 24: `npm run lint`, `npm run format:check`,
+  `npm run typecheck`, and `npm test` (478 passed, 0 failed, 12 Docker tests
+  skipped). The Postgres C2 walkthrough, queue migrations and observability
+  tests passed.

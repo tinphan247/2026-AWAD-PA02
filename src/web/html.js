@@ -7,6 +7,7 @@
 
 import { cppTokenLines, tokenizeCpp } from './cpp-highlight.js';
 import { workspaceScript } from './workspace-client.js';
+import { statusScript } from './status-client.js';
 
 /** @type {Readonly<Record<string, string>>} */
 const ESCAPES = Object.freeze({
@@ -918,7 +919,7 @@ label {
   font-size: 0.92rem;
   color: var(--color-text);
 }
-input[type=text], input[type=datetime-local], input[type=file], select, textarea {
+input[type=text], input[type=password], input[type=datetime-local], input[type=file], select, textarea {
   width: 100%;
   padding: 0.55rem 0.75rem;
   font: inherit;
@@ -1396,6 +1397,12 @@ const ENHANCE_SCRIPT = `
   const subDetailTitle = document.getElementById('right-tab-submission-label');
   const subPreview = document.querySelector('[data-sub-preview]');
   const subLink = document.querySelector('[data-sub-link]');
+  const appealForm = document.querySelector('[data-appeal-by-id]');
+  appealForm?.addEventListener('submit', (event) => {
+    const id = appealForm.elements.namedItem('submissionId').value;
+    if (!/^[1-9][0-9]*$/.test(id)) return event.preventDefault();
+    appealForm.action = '/student/submissions/' + id + '/appeals';
+  });
   const latestDetail = subPreview?.querySelector('[data-sub-detail]');
   let previewRequest;
 
@@ -1565,6 +1572,8 @@ export function layout({
          </div>`;
 
   const mainClass = full ? ' class="lc-main"' : wide ? ' class="wide"' : '';
+  const revision = (process.env.RENDER_GIT_COMMIT || process.env.BUILD_SHA || '').trim();
+  const build = /^(?:[a-f0-9]{12}|[a-f0-9]{40})$/i.test(revision) ? revision : 'dev';
 
   return `<!doctype html>
 <html lang="vi">
@@ -1578,7 +1587,9 @@ export function layout({
 <body>
 <header class="topbar">${nav}</header>
 <main${mainClass}>${body}</main>
+${user === null ? `<footer class="muted" style="text-align:center">LeeTKOB · Build <code data-build-sha>${build}</code></footer>` : ''}
 ${enhance ? ENHANCE_SCRIPT : ''}
+${enhance && user?.role === 'student' && body.includes('data-sub-detail=') ? `<script>${statusScript}</script>` : ''}
 </body>
 </html>`;
 }

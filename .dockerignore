@@ -13,4 +13,5 @@ leetkob-eval
 *.log
 .env
 .env.*
+marking.env
 !.env.example

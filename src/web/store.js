@@ -7,6 +7,7 @@
  */
 
 import { isBanList, newSampleSeed } from '../domain/labs.js';
+import { nextDecision } from '../domain/appeals.js';
 import { summarizeLatencies } from '../obs/dashboard-queries.js';
 import { SLO_NAME } from '../obs/slo.js';
 
@@ -29,6 +30,7 @@ import { SLO_NAME } from '../obs/slo.js';
  *   studentId: number,
  *   sourceCode: string,
  *   status: 'queued' | 'judging' | 'judged' | 'error',
+ *   judgeVerdict: TestResult['verdict'] | null,
  *   counted: boolean,
  *   submittedAt: string,
  *   tests: TestResult[],
@@ -96,6 +98,10 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
   const verdicts = [];
   /** @type {ModelCall[]} */
   const modelCalls = [];
+  /** @type {import('../domain/appeals.js').Appeal[]} */
+  const appeals = [];
+  /** @type {Array<{verdictId:number,actorId:number,decidedAt:string,reason:string,previousDecision:Verdict['taDecision'],decision:string}>} */
+  const reviews = [];
   /** @type {Array<import('../obs/logger.js').OpsLogEntry & { id: number }>} */
   const opsLogs = [];
   /** @type {Array<import('../obs/trace.js').TraceSpan & { id: number }>} */
@@ -111,6 +117,49 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
   let nextSpanId = 1;
 
   return {
+    /** @param {number} submissionId */
+    listAppeals(submissionId) {
+      return appeals.filter((a) => a.submissionId === submissionId);
+    },
+    /** @param {number} labId */
+    listLabAppeals(labId) {
+      const ids = new Set(submissions.filter((s) => s.labId === labId).map((s) => s.id));
+      return appeals.filter((a) => ids.has(a.submissionId));
+    },
+    /** @param {number} id */
+    findAppeal(id) {
+      return appeals.find((a) => a.id === id) ?? null;
+    },
+    /** @param {import('../domain/appeals.js').Request} input
+     * @returns {import('../domain/appeals.js').Appeal|null} */
+    createAppeal(input) {
+      if (
+        appeals.some(
+          (a) => a.submissionId === input.submissionId && a.constraintId === input.constraintId,
+        )
+      )
+        return null;
+      const appeal = { ...input, id: appeals.length + 1, events: [] };
+      appeals.push(appeal);
+      return appeal;
+    },
+    /** @param {number} id @param {import('../domain/appeals.js').Decision} decision */
+    decideAppeal(id, decision) {
+      const appeal = this.findAppeal(id);
+      if (!appeal) return null;
+      const sub = this.findSubmission(appeal.submissionId);
+      const lab = sub && labs.get(sub.labId);
+      if (!lab) return null;
+      const event = nextDecision(
+        appeal,
+        decision,
+        this.listAppeals(sub.id),
+        this.listVerdictsForSubmission(sub.id),
+        lab.constraints,
+      );
+      if (event) appeal.events.push(event);
+      return event;
+    },
     /**
      * @param {string} token
      * @returns {User | null}
@@ -251,6 +300,23 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
       return submissions.find((submission) => submission.id === id) ?? null;
     },
 
+    /** @param {number} id */
+    readJudgeStatus(id) {
+      const sub = this.findSubmission(id);
+      const lab = sub && labs.get(sub.labId);
+      if (!sub || !lab) return null;
+      const { studentId, status, judgeVerdict, tests, counted } = sub;
+      return {
+        studentId,
+        status,
+        judgeVerdict,
+        tests,
+        counted,
+        classId: lab.classId,
+        publishedAt: lab.publishedAt,
+      };
+    },
+
     /**
      * Only the last submission of a student in a lab is counted (FAQ-02).
      *
@@ -271,6 +337,7 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
         studentId,
         sourceCode,
         status: 'queued',
+        judgeVerdict: null,
         counted: true,
         submittedAt,
         tests: [],
@@ -349,7 +416,12 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
     listVerdictsForLab(labId) {
       const ids = new Set(
         submissions
-          .filter((submission) => submission.labId === labId)
+          .filter(
+            (submission) =>
+              submission.labId === labId &&
+              submission.counted &&
+              (!submission.judgeVerdict || submission.judgeVerdict === 'AC'),
+          )
           .map((submission) => submission.id),
       );
       return verdicts.filter((verdict) => ids.has(verdict.submissionId));
@@ -363,15 +435,28 @@ export function createWebStore({ seed = defaultSeed() } = {}) {
       return verdicts.find((verdict) => verdict.id === id) ?? null;
     },
 
+    /** @param {number} submissionId */
+    reviewReasons(submissionId) {
+      const ids = new Set(verdicts.filter((v) => v.submissionId === submissionId).map((v) => v.id));
+      return new Map(
+        reviews.filter((r) => ids.has(r.verdictId)).map((r) => [r.verdictId, r.reason]),
+      );
+    },
+
     /**
      * @param {number} id
      * @param {'pass' | 'violation'} decision
      * @param {EvidenceLine[]} evidence
+     * @param {{actorId:number,decidedAt:string,reason:string}} [review]
      * @returns {Verdict | null}
      */
-    decideVerdict(id, decision, evidence) {
+    decideVerdict(id, decision, evidence, review) {
       const verdict = verdicts.find((entry) => entry.id === id);
       if (verdict === undefined) return null;
+      const sub = this.findSubmission(verdict.submissionId);
+      if (!sub || labs.get(sub.labId)?.publishedAt !== null) return null;
+      if (review)
+        reviews.push({ ...review, verdictId: id, previousDecision: verdict.taDecision, decision });
 
       verdict.taDecision = decision;
       if (decision === 'violation') verdict.evidence = evidence;

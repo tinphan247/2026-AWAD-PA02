@@ -20,6 +20,7 @@
  */
 
 import { defaultSeed } from './store.js';
+import { postgresAppeals } from './postgres-appeals.js';
 import { isBanList, newSampleSeed } from '../domain/labs.js';
 import {
   queryPostgresDashboard,
@@ -85,6 +86,7 @@ function toSubmission(row) {
     studentId: Number(row.student_id),
     sourceCode: String(row.source_code),
     status: row.status,
+    judgeVerdict: row.judge_verdict,
     counted: Boolean(row.is_counted),
     submittedAt: new Date(row.created_at).toISOString(),
     tests:
@@ -161,6 +163,7 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
   }
 
   return {
+    ...postgresAppeals(db),
     /**
      * @param {string} token
      * @returns {User | null}
@@ -306,7 +309,7 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
       }
       const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
       const { rows } = await db.query(
-        `SELECT id, lab_id, student_id, source_code, status, is_counted, created_at, test_results_json
+        `SELECT id, lab_id, student_id, source_code, status, judge_verdict, is_counted, created_at, test_results_json
            FROM submissions ${where} ORDER BY id`,
         params,
       );
@@ -345,10 +348,32 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      */
     async findSubmission(id) {
       const { rows } = await db.query(
-        'SELECT id, lab_id, student_id, source_code, status, is_counted, created_at, test_results_json FROM submissions WHERE id = $1',
+        'SELECT id, lab_id, student_id, source_code, status, judge_verdict, is_counted, created_at, test_results_json FROM submissions WHERE id = $1',
         [id],
       );
       return rows[0] ? toSubmission(rows[0]) : null;
+    },
+
+    /** Read only the fields needed by a poll, without loading source or lab tests.
+     * @param {number} id */
+    async readJudgeStatus(id) {
+      const { rows } = await db.query(
+        `SELECT s.student_id, s.status, s.judge_verdict, s.is_counted, s.test_results_json,
+                l.class_id, l.published_at
+           FROM submissions s JOIN labs l ON l.id = s.lab_id WHERE s.id = $1`,
+        [id],
+      );
+      const row = rows[0];
+      if (!row) return null;
+      return {
+        studentId: Number(row.student_id),
+        classId: Number(row.class_id),
+        status: row.status,
+        judgeVerdict: row.judge_verdict,
+        tests: row.test_results_json ?? [],
+        counted: row.is_counted,
+        publishedAt: row.published_at ? new Date(row.published_at).toISOString() : null,
+      };
     },
 
     /**
@@ -367,7 +392,8 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
         const { rows } = await tx.query(
           `INSERT INTO submissions (lab_id, student_id, source_code, is_counted, trace_id)
            VALUES ($1, $2, $3, true, $4)
-           RETURNING id, lab_id, student_id, source_code, status, is_counted, created_at, test_results_json, trace_id`,
+           RETURNING id, lab_id, student_id, source_code, status, judge_verdict,
+                     is_counted, created_at, test_results_json, trace_id`,
           [labId, studentId, sourceCode, traceId],
         );
         const submission = toSubmission(rows[0]);
@@ -431,7 +457,8 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
         `SELECT v.id, v.submission_id, v.constraint_id, v.verdict, v.evidence_json,
                 v.decided_by, v.unsure_reason, v.ta_decision
            FROM verdicts v JOIN submissions s ON s.id = v.submission_id
-          WHERE s.lab_id = $1 ORDER BY v.submission_id, v.constraint_id`,
+          WHERE s.lab_id = $1 AND s.is_counted AND (s.judge_verdict IS NULL OR s.judge_verdict = 'AC')
+          ORDER BY v.submission_id, v.constraint_id`,
         [labId],
       );
       return rows.map(toVerdict);
@@ -449,6 +476,16 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
       return rows[0] ? toVerdict(rows[0]) : null;
     },
 
+    /** @param {number} submissionId */
+    async reviewReasons(submissionId) {
+      const { rows } = await db.query(
+        `SELECT DISTINCT ON (h.verdict_id) h.verdict_id,h.reason FROM review_history h
+        JOIN verdicts v ON v.id=h.verdict_id WHERE v.submission_id=$1 ORDER BY h.verdict_id,h.id DESC`,
+        [submissionId],
+      );
+      return new Map(rows.map((r) => [Number(r.verdict_id), String(r.reason)]));
+    },
+
     /**
      * The TA's decision replaces the model's evidence on a violation; a `pass` keeps
      * the evidence the TA saw while reviewing.
@@ -456,19 +493,35 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      * @param {number} id
      * @param {'pass' | 'violation'} decision
      * @param {Array<{ line: number, text: string }>} evidence
+     * @param {{actorId:number,decidedAt:string,reason:string}} [review]
      * @returns {Promise<Verdict | null>}
      */
-    async decideVerdict(id, decision, evidence) {
-      const { rows } = await db.query(
-        `UPDATE verdicts
+    async decideVerdict(id, decision, evidence, review) {
+      return db.transaction(async (tx) => {
+        const { rows: current } = await tx.query(
+          `SELECT v.ta_decision,l.published_at FROM verdicts v
+        JOIN submissions s ON s.id=v.submission_id JOIN labs l ON l.id=s.lab_id
+        WHERE v.id=$1 FOR UPDATE OF l,v`,
+          [id],
+        );
+        if (!current[0] || current[0].published_at !== null) return null;
+        if (review)
+          await tx.query(
+            `INSERT INTO review_history(verdict_id,actor_id,decided_at,previous_decision,decision,reason)
+        VALUES ($1,$2,$3,$4,$5,$6)`,
+            [id, review.actorId, review.decidedAt, current[0].ta_decision, decision, review.reason],
+          );
+        const { rows } = await tx.query(
+          `UPDATE verdicts
             SET ta_decision = $2,
                 reviewed = true,
                 evidence_json = CASE WHEN $2 = 'violation' THEN $3::jsonb ELSE evidence_json END
           WHERE id = $1
           RETURNING id, submission_id, constraint_id, verdict, evidence_json, decided_by, unsure_reason, ta_decision`,
-        [id, decision, JSON.stringify(evidence)],
-      );
-      return rows[0] ? toVerdict(rows[0]) : null;
+          [id, decision, JSON.stringify(evidence)],
+        );
+        return rows[0] ? toVerdict(rows[0]) : null;
+      });
     },
 
     /**

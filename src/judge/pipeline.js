@@ -171,6 +171,7 @@ async function labSpentUsd(db, labId) {
  *   model: string,
  *   timeoutMs?: number,
  *   sandbox?: typeof runInSandbox,
+ *   acceptedOnly?: boolean,
  *   modelJudge?: typeof judgeConstraint,
  *   callModel?: import('../model/judge.js').CallModel,
  *   recorder?: {
@@ -189,6 +190,7 @@ export function createJudge({
   model,
   timeoutMs = 20_000,
   sandbox = runInSandbox,
+  acceptedOnly = false,
   modelJudge = judgeConstraint,
   callModel = callGemini,
   recorder = null,
@@ -237,6 +239,12 @@ export function createJudge({
               return out;
             },
           );
+    // FAQ-04: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-04
+    // The PA5 worker only reviews accepted solutions. Earlier checker clients
+    // still use the full diagnostic output even when compilation fails.
+    if (acceptedOnly && run.verdict !== 'AC') {
+      return { judgeVerdict: run.verdict, testResults: run.tests, verdicts: [] };
+    }
     let spentUsd = await labSpentUsd(db, submission.labId);
 
     // Collect every identity the caller knows about for this submission, so

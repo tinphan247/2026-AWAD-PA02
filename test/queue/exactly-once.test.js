@@ -235,6 +235,7 @@ test('queue: migrations apply once and are recorded', async () => {
       '005_trace_spans.sql',
       '006_http_metrics.sql',
       '007_slo_and_heartbeats.sql',
+      '008_appeals.sql',
       '009_jobs_queued_at.sql',
     ],
   );

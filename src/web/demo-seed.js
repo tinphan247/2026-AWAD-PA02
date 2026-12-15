@@ -58,6 +58,7 @@ export async function seedDemoData(store) {
     submittedAt: new Date(now.getTime() - 25 * 60 * 1000).toISOString(),
   });
   sub1.status = 'judged';
+  sub1.judgeVerdict = 'AC';
   sub1.tests = [
     { name: '01', verdict: 'AC' },
     { name: '02', verdict: 'AC' },
@@ -81,6 +82,7 @@ export async function seedDemoData(store) {
     submittedAt: new Date(now.getTime() - 18 * 60 * 1000).toISOString(),
   });
   sub2.status = 'judged';
+  sub2.judgeVerdict = 'WA';
   sub2.tests = [
     { name: '01', verdict: 'WA' },
     { name: '02', verdict: 'AC' },
@@ -158,6 +160,7 @@ export async function seedDemoData(store) {
     submittedAt: new Date(pastDeadline.getTime() - 15 * 60 * 1000).toISOString(),
   });
   sub3.status = 'judged';
+  sub3.judgeVerdict = 'AC';
   sub3.tests = [{ name: '01', verdict: 'AC' }];
 
   const [c3] = lab2.constraints;

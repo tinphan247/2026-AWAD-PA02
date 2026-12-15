@@ -21,13 +21,16 @@
 
 import { pairTestFiles, parseConstraintLines } from '../domain/labs.js';
 import { parseEvidenceLines, selectReviewQueue, validateDecision } from '../domain/review.js';
-import { totalDeduction } from '../domain/scoring.js';
+import { publishedScore, removed } from '../domain/appeals.js';
+import { studentAppeals, appealList, taAppeals } from './appeal-views.js';
 import { summarizeLabCost } from '../model/cost.js';
 import { newTraceId, runWithLogContext } from '../obs/logger.js';
 import { clearCookie, parseCookies, readForm, serializeCookie, SESSION_COOKIE } from './form.js';
 import { escapeHtml, layout, redirect, renderCppLines, sendError, sendHtml } from './html.js';
 import { createOpsRoutes } from './ops-routes.js';
 import { workspaceScriptHash } from './workspace-client.js';
+import { handleResults } from './results-api.js';
+import { markingAccounts } from './marking.js';
 
 /** @typedef {ReturnType<typeof import('./store.js').createWebStore>} WebStore */
 /** @typedef {import('./store.js').Submission} Submission */
@@ -122,6 +125,14 @@ export function createWebRoutes({
   tracer = null,
 }) {
   const ops = createOpsRoutes({ store });
+  const accounts = markingAccounts(process.env.MARKING_ACCOUNTS);
+
+  /** @param {string} token */
+  function signedInUser(token) {
+    const key = accounts === null ? token : accounts.get(token);
+    return key ? store.findUserByToken(key) : null;
+  }
+
   /**
    * @param {import('node:http').IncomingMessage} req
    * @returns {Promise<import('./store.js').User | null>}
@@ -129,7 +140,7 @@ export function createWebRoutes({
   async function currentUser(req) {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
     if (token === undefined || token.length === 0) return null;
-    return store.findUserByToken(token);
+    return signedInUser(token);
   }
 
   /**
@@ -170,18 +181,24 @@ export function createWebRoutes({
         ${error === null ? '' : `<div class="error" role="alert">${escapeHtml(error)}</div>`}
         <form method="post" action="/login">
           <label for="token">Token đăng nhập</label>
-          <input id="token" type="text" name="token" autocomplete="off" placeholder="Nhập hoặc chọn token bên dưới..." required>
+          <input id="token" type="${accounts ? 'password' : 'text'}" name="token" autocomplete="off" placeholder="Nhập token đăng nhập" required>
           <div style="margin-top: 1rem;">
             <button type="submit" style="width: 100%;">Đăng nhập</button>
           </div>
         </form>
-        <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--color-border);">
+        ${
+          accounts
+            ? ''
+            : `<div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--color-border);">
           <p class="muted" style="margin: 0 0 0.4rem;">Tài khoản demo (PA3.md) — bấm để điền nhanh:</p>
           <div class="token-chips">${chips}</div>
-        </div>
+        </div>`
+        }
       </div>
     </div>`;
-    sendHtml(res, error === null ? 200 : 401, layout({ title: 'Đăng nhập', body }));
+    sendHtml(res, error === null ? 200 : 401, layout({ title: 'Đăng nhập', body }), {
+      'cache-control': 'no-store',
+    });
   }
 
   /**
@@ -314,6 +331,7 @@ export function createWebRoutes({
         <option value="violation">violation</option>
       </select>
       <textarea name="evidence" aria-label="Bằng chứng theo mẫu số dòng và đoạn mã" placeholder="12|sort(a);"></textarea>
+      <input name="reason" aria-label="Lý do xác nhận" placeholder="Lý do xác nhận vi phạm">
       <button type="submit" class="btn-sm">Lưu</button>
     </form>`;
   }
@@ -363,7 +381,7 @@ export function createWebRoutes({
               ? ''
               : `<div class="muted" style="margin-top:0.25rem;">unsure: ${escapeHtml(verdict.unsureReason)}</div>`
           }</td>
-          <td>${verdict === null ? '—' : decisionCell(verdict)}</td>
+          <td>${verdict === null ? '—' : lab.publishedAt ? (verdict.taDecision ?? '—') : decisionCell(verdict)}</td>
         </tr>`);
       }
     }
@@ -411,6 +429,7 @@ export function createWebRoutes({
         </div>
       </div>
       ${kpis}
+      ${lab.publishedAt && user.role === 'ta' ? appealList(await store.listLabAppeals(lab.id)) : ''}
       <ul class="tabs">
         <li><a href="?tab=queue" ${tab === 'queue' ? 'aria-current="page"' : ''}>Review queue</a></li>
         <li><a href="?tab=all" ${tab === 'all' ? 'aria-current="page"' : ''}>Tất cả verdict</a></li>
@@ -555,6 +574,21 @@ export function createWebRoutes({
           </div>
           <div class="lc-card-body lc-hidden" data-left-pane="submissions">
             ${submissionListRows}
+            ${
+              latest
+                ? `<details class="card">
+              <summary>Khiếu nại theo mã bài nộp</summary>
+              <p class="muted">Chỉ áp dụng cho khoản trừ đã công bố của bài được tính. Mỗi khoản được gửi một lần trong 7 ngày.</p>
+              <form data-appeal-by-id method="post" action="/student/submissions/${latest.id}/appeals">
+                <label>Mã bài nộp của bạn <input type="text" inputmode="numeric" pattern="[1-9][0-9]*" required name="submissionId" value="${latest.id}"></label>
+                <label>Ràng buộc <select name="constraintId" required>
+                ${lab.constraints.map((c) => `<option value="${c.id}">${escapeHtml(c.text)}</option>`).join('')}
+                </select></label>
+                <label>Giải thích <textarea required rows="2" name="explanation" placeholder="Vì sao bạn không vi phạm?"></textarea></label>
+                <button type="submit" class="btn btn-primary">Gửi khiếu nại</button>
+              </form></details>`
+                : ''
+            }
           </div>
         </section>
 
@@ -708,7 +742,7 @@ export function createWebRoutes({
           <td>${escapeHtml(constraint.text)}<div class="muted">trừ ${constraint.deduction}</div></td>
           <td>${verdictBadge(verdict)}${source}</td>
           <td>${evidence}</td>
-          <td>${verdict === null ? '<span class="muted">Chờ kết quả</span>' : decisionCell(verdict, returnTo)}</td>
+          <td>${verdict === null ? '<span class="muted">Chờ kết quả</span>' : lab.publishedAt ? (verdict.taDecision ?? '—') : decisionCell(verdict, returnTo)}</td>
         </tr>`;
       })
       .join('');
@@ -765,6 +799,7 @@ export function createWebRoutes({
               <summary>Đề bài</summary>
               <div class="statement-body">${escapeHtml(lab.statement)}</div>
             </details>
+            ${lab.publishedAt && user.role === 'ta' ? taAppeals(lab, verdicts, await store.listAppeals(submission.id)) : ''}
             ${reviewPanel}
           </div>
         </section>
@@ -852,10 +887,21 @@ export function createWebRoutes({
             .join('')}
           </tbody></table></div>`;
 
+    const nonAccepted = submission.judgeVerdict !== null && submission.judgeVerdict !== 'AC';
     const submissionVerdicts =
-      lab.publishedAt === null ? [] : await store.listVerdictsForSubmission(submission.id);
-    const totalDeducted = totalDeduction(submissionVerdicts, lab.constraints);
-    const constraintScore = Math.max(0, 10 - totalDeducted);
+      lab.publishedAt === null || nonAccepted || !submission.counted
+        ? []
+        : await store.listVerdictsForSubmission(submission.id);
+    const appeals = submissionVerdicts.length ? await store.listAppeals(submission.id) : [];
+    const reasons = submissionVerdicts.length
+      ? await store.reviewReasons(submission.id)
+      : new Map();
+    const { total: totalDeducted, score } = publishedScore(
+      submissionVerdicts,
+      lab.constraints,
+      appeals,
+    );
+    const constraintScore = nonAccepted ? 0 : score;
     const sourceBytes = Buffer.byteLength(submission.sourceCode, 'utf8');
 
     const verdicts =
@@ -864,16 +910,27 @@ export function createWebRoutes({
              <svg class="alert-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
              <div>Verdict constraint chưa được công bố. Trợ giảng xem lại trước.</div>
            </div>`
-        : `<p>Tổng trừ: <strong>${totalDeducted}</strong> · Điểm constraint: <strong>${constraintScore} / 10</strong></p>
+        : !submission.counted
+          ? '<p>Bài cũ, không tính điểm.</p>'
+          : nonAccepted
+            ? '<p>Điểm constraint: <strong>0 / 10</strong> · Bài không AC.</p>'
+            : `<p>Tổng trừ: <strong>${totalDeducted}</strong> · Điểm constraint: <strong>${constraintScore} / 10</strong></p>
           <div class="table-wrap"><table><thead><tr><th>Constraint</th><th>Kết quả</th><th>Evidence</th><th>Trừ</th></tr></thead><tbody>
           ${submissionVerdicts
             .map((verdict) => {
               const constraint = lab.constraints.find((entry) => entry.id === verdict.constraintId);
-              const isViolation = verdict.taDecision === 'violation';
+              const isViolation =
+                verdict.taDecision === 'violation' &&
+                !appeals.some((a) => a.constraintId === verdict.constraintId && removed(a));
               const decisionLabel = isViolation ? 'violation' : 'pass';
               const deducted = isViolation ? (constraint?.deduction ?? 0) : 0;
               const evidenceHtml = isViolation
-                ? evidenceList(verdict)
+                ? evidenceList(verdict) +
+                  '<p>' +
+                  escapeHtml(
+                    reasons.get(verdict.id) ?? 'TA xác nhận vi phạm tại các dòng bằng chứng.',
+                  ) +
+                  '</p>'
                 : '<span class="muted">—</span>';
               return `<tr><td>${escapeHtml(constraint?.text ?? '')}</td>
                 <td><span class="badge ${decisionLabel}">${decisionLabel}</span></td>
@@ -884,8 +941,8 @@ export function createWebRoutes({
           </tbody></table></div>`;
 
     const kpis = `<div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">Trạng thái</div><div class="kpi-value"><span class="badge ${submission.status === 'judged' ? 'pass' : 'pending'}">${submission.status}</span></div></div>
-      <div class="kpi-card"><div class="kpi-label">Điểm constraint</div><div class="kpi-value">${lab.publishedAt === null ? 'Chờ công bố' : `${constraintScore} / 10`}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Trạng thái</div><div class="kpi-value" aria-live="polite"><span data-status="${submission.status}" class="badge ${submission.status === 'judged' ? 'pass' : submission.status === 'error' ? 'violation' : 'pending'}">${submission.status}${submission.judgeVerdict ? ' · ' + escapeHtml(submission.judgeVerdict) : ''}</span></div></div>
+      <div class="kpi-card" data-mark><div class="kpi-label">Điểm constraint</div><div class="kpi-value">${!submission.counted ? 'Bài cũ' : lab.publishedAt === null ? 'Chờ công bố' : `${constraintScore} / 10`}</div></div>
       <div class="kpi-card"><div class="kpi-label">Dung lượng code</div><div class="kpi-value">${sourceBytes} byte</div></div>
     </div>`;
 
@@ -894,15 +951,17 @@ export function createWebRoutes({
       .join('');
     return `<div data-sub-detail="${submission.id}">
       ${kpis}
+      <p data-notice role="status">${submission.status === 'error' ? 'Chấm bài gặp lỗi. Hãy báo trợ giảng kèm mã bài nộp.' : ''}</p>
       <div class="split-workspace">
         <div>
           <h2>Kết quả test</h2>
-          ${tests}
+          <div data-tests>${tests}</div>
           <p class="muted">Không hiển thị input/output của test.</p>
         </div>
         <div>
           <h2>Verdict constraint</h2>
-          ${verdicts}
+          <button type="button" class="btn btn-secondary btn-sm" data-refresh>Cập nhật điểm và phản hồi</button>
+          <div data-review aria-live="polite">${verdicts}${studentAppeals(submission, lab, submissionVerdicts, appeals, clock.now())}</div>
         </div>
       </div>
       <h2>Code | C++</h2>
@@ -958,7 +1017,7 @@ export function createWebRoutes({
 
       const form = await readForm(req, 64 * 1024);
       const token = (form.fields.token ?? '').trim();
-      const user = token.length === 0 ? null : await store.findUserByToken(token);
+      const user = token.length === 0 ? null : await signedInUser(token);
       if (user === null) {
         renderLogin(res, 'Token không hợp lệ.');
         return true;
@@ -980,6 +1039,7 @@ export function createWebRoutes({
     const user = await currentUser(req);
 
     if (await ops.handle(req, res, user, url)) return true;
+    if (await handleResults(req, res, path, user, store, clock)) return true;
 
     if (path === '/ta' || path.startsWith('/ta/')) {
       if (user === null) {
@@ -1171,6 +1231,38 @@ export function createWebRoutes({
         }
 
         const form = await readForm(req, 64 * 1024);
+        if (lab.publishedAt !== null) {
+          const backTo = `/ta/submissions/${submission.id}?tab=all`;
+          if (user.role !== 'ta' || form.fields.correction !== 'remove') {
+            sendError(res, 409, 'Không thể sửa verdict đã công bố.', { user, backTo });
+            return true;
+          }
+          const reason = form.fields.reason?.trim();
+          if (!reason) {
+            sendError(res, 422, 'Cần ghi lý do sửa điểm.', { user, backTo });
+            return true;
+          }
+          const appeal = (await store.listAppeals(submission.id)).find(
+            (a) => a.constraintId === verdict.constraintId,
+          );
+          if (
+            !appeal ||
+            !(await store.decideAppeal(appeal.id, {
+              action: 'corrected',
+              actorId: user.id,
+              reason,
+              decidedAt: clock.now().toISOString(),
+            }))
+          ) {
+            sendError(res, 409, 'Chỉ sửa một lần cho khoản trừ đã bác khiếu nại.', {
+              user,
+              backTo,
+            });
+            return true;
+          }
+          redirect(res, backTo);
+          return true;
+        }
         // Only a fixed in-site path is accepted, so the form cannot redirect
         // elsewhere. Resolved before validation too, so a rejected decision
         // (invalid value, missing evidence, out-of-range line) still sends the
@@ -1198,7 +1290,21 @@ export function createWebRoutes({
           return true;
         }
 
-        await store.decideVerdict(verdictId, decision, evidence);
+        const reason =
+          form.fields.reason?.trim() ||
+          (decision === 'violation'
+            ? 'TA xác nhận vi phạm tại các dòng bằng chứng.'
+            : 'TA xác nhận đạt.');
+        if (
+          !(await store.decideVerdict(verdictId, decision, evidence, {
+            actorId: user.id,
+            decidedAt: clock.now().toISOString(),
+            reason,
+          }))
+        ) {
+          sendError(res, 409, 'Đã công bố điểm. Hãy xử lý trong phần khiếu nại.', { user, backTo });
+          return true;
+        }
         redirect(res, onPage ? `${next}#verdicts` : `/ta/labs/${lab.id}/review`);
         return true;
       }

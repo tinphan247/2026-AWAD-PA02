@@ -21,6 +21,13 @@
 
 import { defaultSeed } from './store.js';
 import { isBanList, newSampleSeed } from '../domain/labs.js';
+import {
+  queryPostgresDashboard,
+  queryPostgresLabSummary,
+  upsertHttpMetricBuckets,
+} from '../obs/dashboard-queries.js';
+import { SLO_NAME, computeJudgeSlo, listSloAlerts } from '../obs/slo.js';
+import { listHeartbeats } from '../obs/version.js';
 import { enqueueJob } from '../queue/claim.js';
 
 /** @param {string} token @returns {string} */
@@ -542,7 +549,10 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
      * @returns {Promise<Array<import('../obs/logger.js').OpsLogEntry & { id: number }>>}
      */
     async queryOpsLogs(filter = {}) {
-      const limit = Math.min(200, Math.max(1, filter.limit ?? 100));
+      const scoped =
+        filter.submissionId != null || (filter.traceId != null && filter.traceId !== '');
+      const defaultLimit = scoped ? 2000 : 200;
+      const limit = Math.min(5000, Math.max(1, filter.limit ?? defaultLimit));
       /** @type {string[]} */
       const conditions = [];
       /** @type {any[]} */
@@ -581,6 +591,109 @@ export async function createPostgresWebStore({ db, seed = defaultSeed() }) {
           fields: row.fields_json ?? {},
         }))
         .reverse();
+    },
+
+    /**
+     * @param {import('../obs/trace.js').TraceSpan} span
+     * @returns {Promise<void>}
+     */
+    async appendTraceSpan(span) {
+      await db.query(
+        `INSERT INTO trace_spans
+           (trace_id, span_id, parent_span_id, submission_id, job_id, attempt,
+            service, stage, started_at, ended_at, duration_ms, status, attributes_json)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        [
+          span.traceId,
+          span.spanId,
+          span.parentSpanId,
+          span.submissionId,
+          span.jobId,
+          span.attempt,
+          span.service,
+          span.stage,
+          span.startedAt,
+          span.endedAt,
+          span.durationMs,
+          span.status,
+          JSON.stringify(span.attributes),
+        ],
+      );
+    },
+
+    /**
+     * @param {{ submissionId?: number | null, traceId?: string | null }} [filter]
+     * @returns {Promise<Array<import('../obs/trace.js').TraceSpan & { id: number }>>}
+     */
+    async queryTraceSpans(filter = {}) {
+      /** @type {string[]} */
+      const conditions = [];
+      /** @type {any[]} */
+      const params = [];
+      if (filter.submissionId != null) {
+        params.push(filter.submissionId);
+        conditions.push(`submission_id = $${params.length}`);
+      }
+      if (filter.traceId != null && filter.traceId !== '') {
+        params.push(filter.traceId);
+        conditions.push(`trace_id = $${params.length}`);
+      }
+      const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+      const { rows } = await db.query(
+        `SELECT id, trace_id, span_id, parent_span_id, submission_id, job_id, attempt,
+                service, stage, started_at, ended_at, duration_ms, status, attributes_json
+           FROM trace_spans ${where} ORDER BY started_at ASC, id ASC LIMIT 2000`,
+        params,
+      );
+      return rows.map((row) => ({
+        id: Number(row.id),
+        traceId: String(row.trace_id),
+        spanId: String(row.span_id),
+        parentSpanId: row.parent_span_id ?? null,
+        submissionId: row.submission_id === null ? null : Number(row.submission_id),
+        jobId: row.job_id === null ? null : Number(row.job_id),
+        attempt: Number(row.attempt ?? 1),
+        service: row.service,
+        stage: String(row.stage),
+        startedAt: new Date(row.started_at).toISOString(),
+        endedAt: new Date(row.ended_at).toISOString(),
+        durationMs: Number(row.duration_ms),
+        status: row.status,
+        attributes: row.attributes_json ?? {},
+      }));
+    },
+
+    /**
+     * @param {import('../obs/http-metrics.js').HttpMetricBucket[]} buckets
+     * @returns {Promise<void>}
+     */
+    async recordHttpMetrics(buckets) {
+      await upsertHttpMetricBuckets(db, buckets);
+    },
+
+    /**
+     * @param {{ from: string, to: string, labId?: number | null, now?: () => Date }} filter
+     */
+    async queryDashboard(filter) {
+      return queryPostgresDashboard(db, filter);
+    },
+
+    /**
+     * @param {{ labId: number, from?: string | null, to?: string | null }} filter
+     */
+    async queryLabSummary(filter) {
+      return queryPostgresLabSummary(db, filter);
+    },
+
+    /**
+     * Pure read-only SLO status for GET /ops/api/slo & GET /ops/dashboard.
+     * @param {{ now?: () => Date }} [options]
+     */
+    async querySloStatus({ now = () => new Date() } = {}) {
+      const current = await computeJudgeSlo(db, { now });
+      const alerts = await listSloAlerts(db, 50);
+      const heartbeats = await listHeartbeats(db);
+      return { sloName: SLO_NAME, current, alerts, heartbeats };
     },
   };
 }

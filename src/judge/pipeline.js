@@ -19,7 +19,40 @@
 import { parseBanList } from '../checker/hard-rules/ban-list.js';
 import { callGemini } from '../model/gemini.js';
 import { judgeConstraint } from '../model/judge.js';
+import { currentLogContext } from '../obs/logger.js';
 import { runInSandbox } from '../sandbox/run.js';
+
+/** @type {Map<number, Promise<void>>} */
+const labBudgetLocks = new Map();
+
+/**
+ * Serialize cost-cap check + model call + call recording per labId so
+ * concurrent worker lanes cannot both read a stale `spentUsd` and overspend.
+ *
+ * @template T
+ * @param {number} labId
+ * @param {() => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+async function withLabBudgetLock(labId, fn) {
+  const previous = labBudgetLocks.get(labId) ?? Promise.resolve();
+  /** @type {() => void} */
+  let release = () => {};
+  const current = new Promise((resolve) => {
+    release = () => resolve(undefined);
+  });
+  const tail = previous.then(() => current);
+  labBudgetLocks.set(labId, tail);
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (labBudgetLocks.get(labId) === tail) {
+      labBudgetLocks.delete(labId);
+    }
+  }
+}
 
 /**
  * @typedef {import('../queue/worker.js').SubmissionToJudge} SubmissionToJudge
@@ -140,11 +173,14 @@ async function labSpentUsd(db, labId) {
  *   sandbox?: typeof runInSandbox,
  *   modelJudge?: typeof judgeConstraint,
  *   callModel?: import('../model/judge.js').CallModel,
- *   recorder?: { record: (entry: import('../model/calllog.js').CallLogEntry) => Promise<void> } | null,
+ *   recorder?: {
+ *     record: (entry: import('../model/calllog.js').CallLogEntry) => Promise<void>,
+ *     recordFailure?: (failure: any) => Promise<void>,
+ *   } | null,
  *   now?: () => Date,
  *   identities?: string[] | ((submission: SubmissionToJudge) => string[]) | undefined,
  * }} options
- * @returns {(submission: SubmissionToJudge) => Promise<JudgeResult>}
+ * @returns {(submission: SubmissionToJudge, trace?: { tracer?: ReturnType<typeof import('../obs/trace.js').createTraceRecorder> | null, parentSpanId?: string | null }) => Promise<JudgeResult>}
  */
 export function createJudge({
   db,
@@ -170,9 +206,37 @@ export function createJudge({
     call: null,
   };
 
-  return async function judge(submission) {
+  return async function judge(submission, trace = {}) {
+    const tracer = trace.tracer ?? null;
+    const parentSpanId = trace.parentSpanId ?? null;
+    const logCtx = currentLogContext();
+    const traceId = submission.traceId ?? logCtx.traceId ?? `sub-${submission.id}`;
+    const jobId = logCtx.jobId ?? null;
+    const attempt = logCtx.attempt ?? 1;
+
     const lab = await loadLab(db, submission.labId);
-    const run = await sandbox({ sourceCode: submission.sourceCode, tests: lab.tests });
+    const run =
+      tracer === null
+        ? await sandbox({ sourceCode: submission.sourceCode, tests: lab.tests })
+        : await tracer.withSpan(
+            {
+              traceId,
+              parentSpanId,
+              submissionId: submission.id,
+              jobId,
+              attempt,
+              stage: 'sandbox.run',
+            },
+            async (spanCtx) => {
+              const out = await sandbox({ sourceCode: submission.sourceCode, tests: lab.tests });
+              spanCtx.setAttributes({
+                verdict: out.verdict,
+                testCount: out.tests.length,
+                passedCount: out.tests.filter((t) => t.verdict === 'AC').length,
+              });
+              return out;
+            },
+          );
     let spentUsd = await labSpentUsd(db, submission.labId);
 
     // Collect every identity the caller knows about for this submission, so
@@ -217,13 +281,47 @@ export function createJudge({
     for (const constraint of submission.constraints) {
       const banList = parseBanList(constraint.text);
       if (banList !== null) {
-        verdicts.push(toRow(constraint.id, rules.check(submission.sourceCode, banList)));
+        const hardOut =
+          tracer === null
+            ? rules.check(submission.sourceCode, banList)
+            : await tracer.withSpan(
+                {
+                  traceId,
+                  parentSpanId,
+                  submissionId: submission.id,
+                  jobId,
+                  attempt,
+                  stage: 'hard_rules.check',
+                  attributes: { constraintId: constraint.id },
+                },
+                async (spanCtx) => {
+                  const res = rules.check(submission.sourceCode, banList);
+                  spanCtx.setAttributes({ verdict: res.verdict });
+                  return res;
+                },
+              );
+        verdicts.push(toRow(constraint.id, hardOut));
         continue;
       }
 
       // Code that does not compile is not worth a model call (cost): a TA
       // settles the semantic pair. The ban list above still ran.
       if (run.verdict === 'CE') {
+        if (tracer !== null) {
+          const tNow = now();
+          await tracer.recordSpan({
+            traceId,
+            parentSpanId,
+            submissionId: submission.id,
+            jobId,
+            attempt,
+            stage: 'model.call',
+            startedAt: tNow,
+            endedAt: tNow,
+            status: 'skipped',
+            attributes: { constraintId: constraint.id, skipReason: 'compile_error' },
+          });
+        }
         verdicts.push(
           toRow(constraint.id, {
             verdict: 'unsure',
@@ -235,10 +333,55 @@ export function createJudge({
         continue;
       }
 
-      const result =
-        ask === null
-          ? modelOff
-          : await ask({
+      if (ask === null) {
+        if (tracer !== null) {
+          const tNow = now();
+          await tracer.recordSpan({
+            traceId,
+            parentSpanId,
+            submissionId: submission.id,
+            jobId,
+            attempt,
+            stage: 'model.call',
+            startedAt: tNow,
+            endedAt: tNow,
+            status: 'skipped',
+            attributes: { constraintId: constraint.id, skipReason: 'model_off' },
+          });
+        }
+        verdicts.push(toRow(constraint.id, modelOff));
+        continue;
+      }
+
+      const runWithBudget = async () =>
+        withLabBudgetLock(submission.labId, async () => {
+          spentUsd = Math.max(spentUsd, await labSpentUsd(db, submission.labId));
+          if (!(spentUsd < lab.costCapUsd)) {
+            if (tracer !== null) {
+              const tNow = now();
+              await tracer.recordSpan({
+                traceId,
+                parentSpanId,
+                submissionId: submission.id,
+                jobId,
+                attempt,
+                stage: 'model.call',
+                startedAt: tNow,
+                endedAt: tNow,
+                status: 'skipped',
+                attributes: { constraintId: constraint.id, skipReason: 'cost_cap' },
+              });
+            }
+            return toRow(constraint.id, {
+              verdict: 'unsure',
+              evidence: [],
+              decidedBy: 'fallback',
+              unsureReason: 'cost_cap',
+            });
+          }
+
+          const invokeModel = (/** @type {string | null} */ modelSpanId) =>
+            ask({
               submissionId: submission.id,
               statement: lab.statement,
               constraint,
@@ -248,15 +391,74 @@ export function createJudge({
               model,
               timeoutMs,
               callLog: recorder,
+              onProviderAttempt:
+                tracer === null
+                  ? null
+                  : async (pAttempt) => {
+                      const ended = now();
+                      const started = new Date(ended.getTime() - Math.max(0, pAttempt.latencyMs));
+                      await tracer.recordSpan({
+                        traceId,
+                        parentSpanId: modelSpanId,
+                        submissionId: submission.id,
+                        jobId,
+                        attempt,
+                        stage: 'model.provider_attempt',
+                        startedAt: started,
+                        endedAt: ended,
+                        status: pAttempt.outcome,
+                        attributes: {
+                          constraintId: constraint.id,
+                          provider: pAttempt.provider,
+                          model: pAttempt.model,
+                          errorCode: pAttempt.errorCode,
+                          ...(pAttempt.errorCode === 'BUDGET'
+                            ? { skipReason: 'daily_budget' }
+                            : {}),
+                        },
+                      });
+                    },
               costCapUsd: lab.costCapUsd,
               spentUsd,
               now,
               callModel,
             });
 
-      // Later pairs in the same submission see the money the earlier ones spent.
-      if (result.call !== null) spentUsd += result.call.costUsd;
-      verdicts.push(toRow(constraint.id, result));
+          const result =
+            tracer === null
+              ? await invokeModel(null)
+              : await tracer.withSpan(
+                  {
+                    traceId,
+                    parentSpanId,
+                    submissionId: submission.id,
+                    jobId,
+                    attempt,
+                    stage: 'model.call',
+                    attributes: { constraintId: constraint.id, model },
+                  },
+                  async (spanCtx) => {
+                    const out = await invokeModel(spanCtx.spanId);
+                    spanCtx.setAttributes({
+                      verdict: out.verdict,
+                      unsureReason: out.unsureReason,
+                      model: out.call?.model ?? model,
+                      provider: out.call?.provider ?? null,
+                      tokensIn: out.call?.tokensIn ?? 0,
+                      tokensOut: out.call?.tokensOut ?? 0,
+                      costUsd: out.call?.costUsd ?? 0,
+                    });
+                    if (out.unsureReason === 'timeout') spanCtx.setStatus('timeout');
+                    else if (out.unsureReason === 'model_error') spanCtx.setStatus('error');
+                    return out;
+                  },
+                );
+
+          if (result.call !== null) spentUsd += result.call.costUsd;
+          return toRow(constraint.id, result);
+        });
+
+      verdicts.push(await runWithBudget());
     }
 
     return { judgeVerdict: run.verdict, testResults: run.tests, verdicts };

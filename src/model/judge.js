@@ -48,6 +48,18 @@ import { VERDICT_RESPONSE_SCHEMA, validateVerdictOutput } from './schema.js';
  *   user: string,
  *   responseSchema?: unknown,
  *   timeoutMs: number,
+ *   signal?: AbortSignal,
+ *   deadlineMs?: number,
+ *   onProviderStart?: (info: { provider: string, model: string }) => void,
+ *   onBudgetCheckStart?: () => void,
+ *   onExternalStart?: () => void,
+ *   onAttempt?: (attempt: {
+ *     provider: string,
+ *     model: string,
+ *     outcome: 'timeout' | 'error' | 'skipped',
+ *     errorCode: string,
+ *     latencyMs: number,
+ *   }) => Promise<void> | void,
  * }) => Promise<ModelReply>} CallModel
  */
 
@@ -131,16 +143,25 @@ export function verifyEvidence({ evidence, anonymizedLines, originalLines }) {
  * @param {number} ms
  * @returns {Promise<T>}
  */
+/**
+ * @template T
+ * @param {(ctx: { signal: AbortSignal, deadlineMs: number }) => Promise<T>} start
+ * @param {number} ms
+ * @returns {Promise<T>}
+ */
 function withDeadline(start, ms) {
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
-  const call = Promise.resolve().then(start);
+  const controller = new AbortController();
+  const deadlineMs = Date.now() + ms;
+  const call = Promise.resolve().then(() => start({ signal: controller.signal, deadlineMs }));
   call.catch(() => {});
   const deadline = /** @type {Promise<never>} */ (
     new Promise((_, reject) => {
       timer = setTimeout(() => {
         const error = /** @type {any} */ (new Error('model call exceeded its deadline'));
         error.code = 'TIMEOUT';
+        controller.abort(error);
         reject(error);
       }, ms);
     })
@@ -164,7 +185,25 @@ function withDeadline(start, ms) {
  *   apiKey: string,
  *   model: string,
  *   timeoutMs?: number,
- *   callLog?: { record: (entry: import('./calllog.js').CallLogEntry) => Promise<void> } | null,
+ *   callLog?: {
+ *     record: (entry: import('./calllog.js').CallLogEntry) => Promise<void>,
+ *     recordFailure?: (failure: {
+ *       submissionId: number,
+ *       constraintId: number,
+ *       provider: string,
+ *       model: string,
+ *       latencyMs: number,
+ *       outcome: 'timeout' | 'error',
+ *       errorCode: string,
+ *     }) => Promise<void>,
+ *   } | null,
+ *   onProviderAttempt?: ((attempt: {
+ *     provider: string,
+ *     model: string,
+ *     outcome: 'timeout' | 'error' | 'skipped',
+ *     errorCode: string,
+ *     latencyMs: number,
+ *   }) => Promise<void> | void) | null,
  *   costCapUsd?: number,
  *   spentUsd?: number,
  *   now?: () => Date,
@@ -182,6 +221,7 @@ export async function judgeConstraint({
   model,
   timeoutMs = 20_000,
   callLog = null,
+  onProviderAttempt = null,
   costCapUsd = Number.POSITIVE_INFINITY,
   spentUsd = 0,
   now = () => new Date(),
@@ -204,9 +244,16 @@ export async function judgeConstraint({
   const { system, user } = buildPrompt({ statement, constraint, code: anonymized });
 
   let reply;
+  const startedMs = now().getTime();
+  /** @type {string | null} */
+  let activeProvider = callModel === callGemini ? 'gemini' : null;
+  /** @type {string | null} */
+  let activeModel = callModel === callGemini ? model : null;
+  /** @type {'pending_external' | 'budget' | 'external' | 'attempt_logged'} */
+  let requestState = 'pending_external';
   try {
     reply = await withDeadline(
-      () =>
+      ({ signal, deadlineMs }) =>
         callModel({
           apiKey,
           model,
@@ -214,11 +261,71 @@ export async function judgeConstraint({
           user,
           responseSchema: VERDICT_RESPONSE_SCHEMA,
           timeoutMs,
+          signal,
+          deadlineMs,
+          onProviderStart: (/** @type {{ provider: string, model: string }} */ info) => {
+            activeProvider = info.provider;
+            activeModel = info.model;
+            requestState = 'external';
+          },
+          onBudgetCheckStart: () => {
+            requestState = 'budget';
+          },
+          onExternalStart: () => {
+            requestState = 'external';
+          },
+          onAttempt: async (attempt) => {
+            requestState = 'attempt_logged';
+            if (
+              attempt.errorCode !== 'BUDGET' &&
+              callLog !== null &&
+              typeof callLog.recordFailure === 'function'
+            ) {
+              try {
+                await callLog.recordFailure({
+                  submissionId,
+                  constraintId: constraint.id,
+                  provider: attempt.provider,
+                  model: attempt.model,
+                  latencyMs: attempt.latencyMs,
+                  outcome: attempt.outcome === 'timeout' ? 'timeout' : 'error',
+                  errorCode: attempt.errorCode,
+                });
+              } catch {
+                // Best-effort failure logging.
+              }
+            }
+            if (onProviderAttempt !== null) {
+              await onProviderAttempt(attempt);
+            }
+          },
         }),
       timeoutMs,
     );
   } catch (error) {
     const code = /** @type {any} */ (error)?.code;
+    const status = /** @type {any} */ (error)?.status;
+    const outcome = code === 'TIMEOUT' ? 'timeout' : 'error';
+    const state = /** @type {'pending_external' | 'budget' | 'external' | 'attempt_logged'} */ (
+      requestState
+    );
+    const skipFailureRecord =
+      code === 'BUDGET' || state === 'budget' || (code === 'TIMEOUT' && state === 'attempt_logged');
+    if (!skipFailureRecord && callLog !== null && typeof callLog.recordFailure === 'function') {
+      try {
+        await callLog.recordFailure({
+          submissionId,
+          constraintId: constraint.id,
+          provider: String(/** @type {any} */ (error)?.provider ?? activeProvider ?? 'unknown'),
+          model: String(/** @type {any} */ (error)?.model ?? activeModel ?? model),
+          latencyMs: Math.max(0, now().getTime() - startedMs),
+          outcome,
+          errorCode: String(code ?? (status ? `HTTP_${status}` : 'model_error')),
+        });
+      } catch {
+        // Best-effort failure logging; never block returning unsure.
+      }
+    }
     return unsure(code === 'TIMEOUT' ? 'timeout' : 'model_error');
   }
 

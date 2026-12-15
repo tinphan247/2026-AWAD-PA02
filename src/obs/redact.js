@@ -5,7 +5,7 @@
  */
 
 const SENSITIVE_KEY =
-  /key|token|secret|password|cookie|authorization|source|code|prompt|email|name|mssv|identity|identities|statement/i;
+  /key|secret|password|cookie|authorization|source|code|prompt|email|name|mssv|identity|identities|statement|(?:^|_)tokens?$|auth.?token|session.?token|bearer.?token|access.?token/i;
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const BEARER_RE = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;

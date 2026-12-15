@@ -38,13 +38,31 @@ export function createOpenAiCompatClient({ baseUrl }) {
    *   user: string,
    *   responseSchema?: unknown,
    *   timeoutMs?: number,
+   *   signal?: AbortSignal,
+   *   deadlineMs?: number,
    * }} input
    * @returns {Promise<{ text: string, requestId: string, tokensIn: number, tokensOut: number, latencyMs: number }>}
    */
   return async function callOpenAiCompat(input) {
-    const { apiKey, model, system, user, timeoutMs = DEFAULT_TIMEOUT_MS } = input;
+    const {
+      apiKey,
+      model,
+      system,
+      user,
+      timeoutMs = DEFAULT_TIMEOUT_MS,
+      signal,
+      deadlineMs,
+    } = input;
 
     if (!apiKey) throw new Error('callOpenAiCompat: missing API key');
+
+    const remainingMs =
+      typeof deadlineMs === 'number' ? Math.min(timeoutMs, deadlineMs - Date.now()) : timeoutMs;
+    if (signal?.aborted || remainingMs <= 0) {
+      const e = /** @type {any} */ (new Error('callOpenAiCompat: timeout'));
+      e.code = 'TIMEOUT';
+      throw e;
+    }
 
     const body = {
       model,
@@ -62,7 +80,8 @@ export function createOpenAiCompatClient({ baseUrl }) {
     };
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), remainingMs);
+    const fetchSignal = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal;
     const start = Date.now();
 
     let response;
@@ -74,12 +93,12 @@ export function createOpenAiCompatClient({ baseUrl }) {
           authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify(body),
-        signal: controller.signal,
+        signal: fetchSignal,
       });
     } catch (error) {
       clearTimeout(timer);
       const err = /** @type {any} */ (error);
-      if (err && err.name === 'AbortError') {
+      if (err && (err.name === 'AbortError' || signal?.aborted)) {
         const e = /** @type {any} */ (new Error('callOpenAiCompat: timeout'));
         e.code = 'TIMEOUT';
         throw e;

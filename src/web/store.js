@@ -55,9 +55,44 @@ import { SLO_NAME } from '../obs/slo.js';
 
 /** @typedef {{ users: User[], classes: ClassRoom[] }} WebSeed */
 
+/** Students in the PA5 C4 load class: `load01-token` … `load80-token`. */
+export const LOAD_STUDENT_COUNT = 80;
+const LOAD_CLASS_ID = 3;
+
+/**
+ * PA5 C4 accounts: a separate class with its own TA, so the load run never
+ * mixes into class 1 used for the C2 walkthrough. On a deployment they log in
+ * only when `MARKING_ACCOUNTS` maps a private token to each alias.
+ *
+ * @returns {User[]}
+ */
+function loadTestUsers() {
+  /** @type {User[]} */
+  const users = [
+    {
+      id: 9,
+      name: 'Trợ giảng lớp kiểm thử tải',
+      role: 'ta',
+      classId: LOAD_CLASS_ID,
+      token: 'load-ta-token',
+    },
+  ];
+  for (let i = 1; i <= LOAD_STUDENT_COUNT; i += 1) {
+    const n = String(i).padStart(2, '0');
+    users.push({
+      id: 9 + i,
+      name: `Sinh viên tải ${n}`,
+      role: 'student',
+      classId: LOAD_CLASS_ID,
+      token: `load${n}-token`,
+    });
+  }
+  return users;
+}
+
 /**
  * The demo accounts required by `PA3.md`: one admin, two TAs in different
- * classes, and three students in the first TA's class.
+ * classes, and three students in the first TA's class. Then the PA5 load class.
  *
  * @returns {WebSeed}
  */
@@ -72,10 +107,12 @@ export function defaultSeed() {
       { id: 6, name: 'Sinh viên 3', role: 'student', classId: 1, token: 'sv3-token' },
       { id: 7, name: 'Sinh viên lớp 2', role: 'student', classId: 2, token: 'sv4-token' },
       { id: 8, name: 'Quan sát viên', role: 'observer', classId: null, token: 'observer-token' },
+      ...loadTestUsers(),
     ],
     classes: [
       { id: 1, name: 'Lớp 1' },
       { id: 2, name: 'Lớp 2' },
+      { id: LOAD_CLASS_ID, name: 'Lớp kiểm thử tải' },
     ],
   };
 }

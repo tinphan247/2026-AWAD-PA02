@@ -2106,3 +2106,69 @@
   `npm run typecheck`, and `npm test` (478 passed, 0 failed, 12 Docker tests
   skipped). The Postgres C2 walkthrough, queue migrations and observability
   tests passed.
+
+## 2026-12-15 — Tuệ — Claude Code (Claude Opus 5.5) — PA5 U2 load runner
+
+- Prompt (Tuệ's own words): "ok tạo nhánh và làm U2 trước".
+- Changed: added [load/lib.js](load/lib.js), [load/run.js](load/run.js) and
+  [load/README.md](load/README.md). The runner submits through the PA5 web
+  contract only, retries 429 after `Retry-After`, reconciles a 5xx or lost
+  response against the student's lab history before resending, polls status
+  one request at a time and reports C4 metrics with retries apart from real
+  submissions. An optional read-only observer token adds the server's lab
+  summary for model calls and cost. Added offline tests in
+  [test/load/load-runner.test.js](test/load/load-runner.test.js).
+- Found by a local smoke run against `SEED_DEMO=1`: the first version reported
+  sv1 and sv2 as duplicates because lab 1 already held their demo submissions.
+  The same flaw would let a lost response adopt an old submission as the new
+  one. The runner now reads a per-account baseline before submitting, counts
+  only new IDs and lists a reused lab in `labNotFresh`; a test covers it.
+- Found by the first test run: the fake clock added concurrent sleeps together,
+  so the 10 s send window measured far longer. Fixed the fake clock, not the
+  assertion.
+- Rejected: adding an npm script or a dependency for the runner (both need the
+  team's approval under AGENTS.md), and reading model cost from the database.
+- Verified locally with Node 24: `npm run lint`, `npm run typecheck`,
+  `npm test`, and a 3-account run against the local demo server.
+## 2026-12-15 — Tuệ — Claude Code (Claude Opus 5.5) — PA5 U1 load container and fresh lab
+
+- Prompt (Tuệ's own words): "tiếp tục làm", then "chạy thử trên docker đi".
+- Changed: added [load/lab.js](load/lab.js), which creates a fresh lab per run
+  through the TA form (`POST /ta/labs`, multipart), and the
+  [merge-sort fixture](load/fixtures/merge-sort) with an AC solution. Added
+  [load/Dockerfile](load/Dockerfile), [load/.dockerignore](load/.dockerignore)
+  and a dependency-free [load/package.json](load/package.json). The image holds
+  only the runner and fixture, runs as `node` and takes every value from
+  `-e NAME`, so no token appears on the command line. Accounts can now come
+  inline in `LOAD_ACCOUNTS`. Added
+  [test/load/load-against-app.test.js](test/load/load-against-app.test.js)
+  against the in-memory web app.
+- Found by an isolated run of the image's files: Node warned that the ES module
+  type was unknown outside the repository; the image package.json fixes it.
+  PowerShell `Set-Content -Encoding utf8` added a BOM to the Dockerfile; removed.
+- Not done: the 80 student accounts. No web route creates users; they come from
+  the seed in `src/web/store.js` and the deployment's `MARKING_ACCOUNTS`, which
+  belong to Tín's scope and the deployment configuration.
+- Verified: the four checks (499 passed, 0 failed, 12 Docker tests skipped),
+  the fixture solution compiled with g++ and matched all four tests, and
+  `docker run` of the built image against the local demo server created lab 3
+  and accepted 3/3 with no loss, duplicate, 5xx or token in the report.
+### 80 load accounts and a clock fix
+
+- Prompt (Tuệ's choice): a separate load class rather than class 1.
+- Changed: [src/web/store.js](src/web/store.js) seeds class 3
+  `Lớp kiểm thử tải` with `load-ta-token` and `load01-token` … `load80-token`.
+  [load/make-tokens.js](load/make-tokens.js) generates private tokens in the
+  format `markingAccounts()` accepts, plus matching `LOAD_TA_TOKEN` and
+  `LOAD_ACCOUNTS`; `load-tokens.json` and `accounts.txt` are now ignored.
+- Found by the 80-account `docker run`: `sendWindowMs` read 25 203 623 ms for
+  a 10 s window. Date.now() inside Docker Desktop jumped seven hours mid-run.
+  The runner now measures with `performance.now()` anchored to the wall clock
+  once. The first version of that fix broke every request, because
+  `AbortSignal.timeout()` rejects fractional milliseconds; the in-memory app
+  tests caught it (0/3 accepted) and the clock now returns whole milliseconds.
+  Tests cover both.
+- Verified: the four checks (503 passed, 0 failed, 12 Docker tests skipped),
+  and `docker run` with 80 load accounts against the local server: lab created
+  by the load TA, 80/80 accepted, send window 9 997 ms, server
+  `receivedCount` 80, no loss, duplicate, 5xx or token in the report.

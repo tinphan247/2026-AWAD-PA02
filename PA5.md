@@ -1,6 +1,10 @@
 # LeeTKOB · PA5
 
-**Bản hướng dẫn tích hợp ngày 12/12/2026.** Web dùng [địa chỉ Render của nhóm](https://two026-awad-pa02.onrender.com/). Chưa xác nhận URL này đang chạy PA5. Chỉ chốt phát hành sau khi kiểm các bước dưới đây trên bản tích hợp.
+**Tình trạng ngày 16/12/2026.** Mã PA5 và công cụ chạy tải đã tích hợp vào
+`main` qua [PR #64](https://github.com/tinphan247/2026-AWAD-PA02/pull/64) và
+[PR #65](https://github.com/tinphan247/2026-AWAD-PA02/pull/65). Xác nhận
+SHA phát hành và quyền truy cập trên [URL HTTPS của nhóm](https://two026-awad-pa02.onrender.com/)
+theo các bước bên dưới trước khi quay và đóng gói.
 
 ## C1 · Xem phiên bản và triển khai
 
@@ -13,7 +17,7 @@ Mở trang đăng nhập trong cửa sổ riêng tư. Dòng **LeeTKOB · Build**
 | Database | Neon Postgres. Web áp dụng [migrations](db/migrations/) khi khởi động. Kiểm danh sách trong `schema_migrations` trước khi bật worker mới. 008 thêm bảng khiếu nại, quyết định và lịch sử duyệt. |
 | Worker | VM Azure, Node 24, Docker, [systemd unit](deploy/leetkob-worker.service). Cấu hình trong `/etc/leetkob/worker.env` gồm DB cùng môi trường, model, hạn mức, `SANDBOX_IMAGE` và `BUILD_SHA`. Chỉ worker giữ key model. Xem [hướng dẫn VM](docs/azure-vm.md). |
 
-**Tài khoản chấm.** Đặt `MARKING_ACCOUNTS` tại Render dưới dạng JSON object ánh xạ bí danh của web store sang giá trị đăng nhập riêng. Các khóa tối thiểu là `admin-token`, `ta1-token`, `sv1-token` và `sv2-token`. Mỗi giá trị riêng biệt dài 24–128 ký tự, dùng chữ, số, dấu gạch ngang hoặc gạch dưới. Bổ sung `observer-token` sau khi tích hợp vai trò chỉ đọc và các bí danh chạy tải theo seed của nhóm. Kiểm tra tài khoản đã tồn tại trong store vì ánh xạ không tạo người dùng. Nếu bỏ biến này, web dùng tài khoản demo. Không dùng chế độ demo cho bản chấm. Đặt thông tin truy cập riêng trong `ACCESS.md` của ZIP, không đưa vào Git, ảnh hoặc video.
+**Tài khoản chấm.** Đặt `MARKING_ACCOUNTS` tại Render dưới dạng JSON object ánh xạ bí danh của web store sang giá trị đăng nhập riêng. Cấu hình `admin-token`, `ta1-token`, `sv1-token`, `sv2-token`, `observer-token`, TA lớp tải và 80 sinh viên tải. Mỗi giá trị dài 24–128 ký tự, dùng chữ, số, dấu gạch ngang hoặc gạch dưới và khác mọi giá trị còn lại. Lớp tải và quy ước bí danh có trong [hướng dẫn runner](load/README.md#accounts). Nếu bỏ biến này, web dùng tài khoản demo. Đặt thông tin truy cập riêng trong `ACCESS.md` của ZIP, không đưa vào Git, ảnh hoặc video.
 
 ### Triển khai một bản
 
@@ -45,8 +49,44 @@ Dừng worker mới. Kiểm khả năng đọc dữ liệu và giữ nguyên hi�
 - [FAQ-09](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-09), [FAQ-10](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-10), [FAQ-12](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-12) quy định TA duyệt, lấy mẫu, Publish và lịch sử đổi điểm.
 - [FAQ-13](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-13), [FAQ-14](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-14) cho phép gửi một lần mỗi khoản trong 7 ngày tính từ Publish. SV không được mở lại đơn đã bác.
 
-## C3–C6 · Bàn giao còn chờ tích hợp
+**Video nghiệm thu.** Tuệ quay sáu bước trên URL HTTPS sau khi xác nhận tag
+`pa5`. Link video sẽ được bổ sung khi có bản quay.
 
-- **Tùng** kiểm tra [logs](https://two026-awad-pa02.onrender.com/ops/logs), trace `/ops/traces/<submissionId>`, [dashboard](https://two026-awad-pa02.onrender.com/ops/dashboard) và [SLO](https://two026-awad-pa02.onrender.com/ops/api/slo) sau khi gộp #60–#63. Mục tiêu trong 15 phút là ít nhất 95% bài đã quan sát đủ 60 giây đạt `judged` trong 60 giây. Cảnh báo khi dưới 95%, thiếu mẫu không báo lỗi. Cần bổ sung bằng chứng cảnh báo đã kích hoạt và lịch sử tương ứng.
-- **Tuệ** bàn giao lệnh chạy container đã thử, `load/RESULT.md`, ảnh dashboard, commit cải thiện và post-mortem. Thử lại với 80 tài khoản cùng lab trong 10 giây, thời hạn xử lý 15 phút. Bổ sung link video liên tục tối đa 10 phút sau khi quay đúng tag trên URL public.
-- **Cả nhóm** đối chiếu [AI-LOG.md](AI-LOG.md), model và chi phí đo trên một lab. Hoàn tất tự chấm PA5 trước khi đóng gói theo [checklist](PA5_TIN_SPEC.md#t4).
+## C3 · Quan sát hệ thống
+
+Dùng tài khoản observer trong `ACCESS.md` để mở
+[logs](https://two026-awad-pa02.onrender.com/ops/logs),
+[dashboard](https://two026-awad-pa02.onrender.com/ops/dashboard) và
+[SLO](https://two026-awad-pa02.onrender.com/ops/api/slo). Tra theo ID bài nộp
+và mở trace tại `/ops/traces/<submissionId>`. Đối chiếu SHA worker trong
+dashboard với footer web.
+
+Trong cửa sổ 15 phút, SLO yêu cầu ít nhất 95% bài đã quan sát đủ 60 giây
+đạt `judged` trong 60 giây. Khi tỷ lệ thấp hơn 95%, worker ghi sự kiện
+cảnh báo và dashboard hiển thị thời điểm cảnh báo. Cần đối chiếu một lần
+cảnh báo thực tế với log trên deployment để hoàn tất bằng chứng C3.
+
+## C4 · Chạy tải
+
+Từ root repo, đặt bốn biến dưới đây trong phiên shell theo thông tin cấp
+riêng trong `ACCESS.md`. Runner tạo lab mới bằng TA lớp tải và ghi báo cáo
+JSON vào `report.json`.
+
+```sh
+docker build -t leetkob-load load
+docker run --rm -e LOAD_BASE_URL -e LOAD_TA_TOKEN -e LOAD_ACCOUNTS \
+  -e LOAD_OBSERVER_TOKEN leetkob-load > report.json
+```
+
+Xem [hướng dẫn và trường dữ liệu](load/README.md). PR #65 ghi nhận lần chạy
+container local nhận 80/80 bài trong 9 997 ms, không trùng và không có 5xx.
+Server local chạy trong bộ nhớ, vì vậy số bài đã chấm, p95, thời gian hàng
+đợi và chi phí cần được đo trên deployment có worker. Tuệ bàn giao
+`load/RESULT.md`, ảnh dashboard và commit cải thiện sau lần chạy.
+
+## C5–C6 · Báo cáo và bằng chứng
+
+Tuệ bàn giao post-mortem trong `docs/postmortem/`. Cả nhóm đối chiếu
+[AI-LOG.md](AI-LOG.md), model thực chạy và chi phí đo trên một lab.
+Dùng [báo cáo tự chấm PA5](SELF_ASSESSMENT_REPORT.md) để tổng hợp bằng chứng
+và chốt điểm trước khi làm ZIP theo [checklist](PA5_TIN_SPEC.md#t4).

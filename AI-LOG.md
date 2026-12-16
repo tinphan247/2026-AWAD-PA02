@@ -2172,3 +2172,16 @@
   and `docker run` with 80 load accounts against the local server: lab created
   by the load TA, 80/80 accepted, send window 9 997 ms, server
   `receivedCount` 80, no loss, duplicate, 5xx or token in the report.
+
+## 2026-12-16 — Tín — Codex (GPT-6) — PA5 release preparation
+
+- Prompt (Tín's own words): “làm việc của Tín giúp tôi”.
+- Changed: reviewed the seed in PR #65 and merged the approved PR with four
+  passing checks. Updated the release instructions, container command and
+  PA5 self-assessment draft with links to the existing evidence.
+- Rejected: crediting the local run as 80 judged submissions. Its server ran
+  in memory without a worker, so it measured receipt of 80 submissions.
+- Verified with Node 24 and PGlite: seeded the earlier PA5 classes, applied
+  the new seed and repeated the startup. The earlier TA kept the same ID,
+  the load class had 80 students and one TA, and student IDs stayed stable
+  across both startups. See [PR #65 CI](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/49615709419).

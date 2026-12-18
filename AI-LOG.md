@@ -2185,3 +2185,16 @@
   the new seed and repeated the startup. The earlier TA kept the same ID,
   the load class had 80 students and one TA, and student IDs stayed stable
   across both startups. See [PR #65 CI](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/49615709419).
+
+## 2026-12-18 — Tùng — Antigravity — PA5 worker deployment, live trace, model cost & SLO alert drill
+
+- Task: align the Azure worker (`azure-1`) with the live Render web commit (`22a1775`), verify live traces and `fit-ai` (`Qwen-27B`) model calls, record measured lab spend, and run an SLO alert drill on the public deployment (`https://two026-awad-pa02.onrender.com/`).
+- Changed: updated `/home/azureuser/leetkob` on `leetkob-worker` to `22a1775078dcdb8fc438dfe3edc9d7639467b4c0`, rebuilt `leetkob-sandbox:22a1775`, set `BUILD_SHA` and `SANDBOX_IMAGE` in `/etc/leetkob/worker.env`, ran `db/migrate.mjs`, and configured `MODEL_PROVIDER=fit-ai,gemini` with `FIT_AI_API_KEY`.
+- Measured model & lab cost (source: `/ops/dashboard` & `/ops/api/traces/*` on Lab `#7`):
+  - Submission `#21` (`2026-12-18T08:39Z`, before `FIT_AI_API_KEY` was added): `google` / `gemini-3.1-flash-lite`, `889` tokens in / `37` out, `$0.000278`.
+  - Submission `#22` (`2026-12-18T08:48:33Z`, after `MODEL_PROVIDER=fit-ai,gemini`): `fit-ai` / `Qwen-27B`, `876` tokens in / `98` out, `$0.000448`, `5186 ms`, `AC`.
+- SLO alert drill (`2026-12-18T09:19:28Z` → `09:21:11Z`):
+  - Context: deliberate drill — stopped `leetkob-worker`, submitted `#23` to Lab `#7` at `2026-12-18T09:19:28.708Z`, restarted worker after 78s (`09:20:46Z`).
+  - Result: `/ops/api/slo` recorded `status: "breached"`, `sliRatio: 0`, `eligibleCount: 1`, `badIds: [23]`, and fired alert `id: 1` (`state: "firing"`, `firedAt: "2026-12-18T09:21:11.848Z"`), matching `ops_logs` entry `id: 21` (`ts: "2026-12-18T09:21:11.991Z"`, `event: "slo.alert.fired"`).
+- Rejected: setting `MODEL_PROVIDER=fit-ai,gemini` in `/etc/leetkob/worker.env` before `FIT_AI_API_KEY` was filled in, because `resolveModelClient` fails closed when a listed provider has no key.
+- Verified: `/ops/api/slo` shows both `web-1` and `azure-1` on `buildSha: "22a1775078dc"`, `observer-token` read-only access works on `/ops/dashboard`, `/ops/traces/22`, `/ops/api/slo`, and `/ops/api/logs`.

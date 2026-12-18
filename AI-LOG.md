@@ -2185,3 +2185,35 @@
   the new seed and repeated the startup. The earlier TA kept the same ID,
   the load class had 80 students and one TA, and student IDs stayed stable
   across both startups. See [PR #65 CI](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/49615709419).
+
+## 2026-12-18 — Tùng — Antigravity — PA5 worker deployment, live trace, model cost & SLO alert drill
+
+- Task: align the Azure worker (`azure-1`) with the live Render web commit (`22a1775`), verify live traces and `fit-ai` (`Qwen-27B`) model calls, record measured lab spend, and run an SLO alert drill on the public deployment (`https://two026-awad-pa02.onrender.com/`).
+- Prompt (Input) & Output (in order):
+  1.
+     - Input: `"đã mở sẵn máy ảo, bạn kiểm tra nếu cần"`
+     - Output: Checked Azure VM (`40.115.205.187`) and Render web; reported Render was on `22a1775078dc` while the VM worker was still on PA#4 (`c56c3f1`), missing `BUILD_SHA` and `FIT_AI_API_KEY`.
+  2.
+     - Input: `"cập nhật Worker trên Azure VM cho chuẩn đi"`
+     - Output: Pulled `main` (`22a1775`), ran `npm ci --omit=dev`, rebuilt `leetkob-sandbox:22a1775`, updated `BUILD_SHA` and `SANDBOX_IMAGE` in `/etc/leetkob/worker.env`, ran `db/migrate.mjs`, restarted `leetkob-worker`, and confirmed `worker.started` with `buildSha: "22a1775078dc"`.
+  3.
+     - Input: `"bạn thử nộp 1 bài lên và kiểm tra đi"` / `"cho tôi thấy kết quả trên giao diện hệ thống luôn"`
+     - Output: Created Lab `#7`, submitted `#21` (`judged · AC`, `4/4 AC`), and opened `/ops/traces/21` (`11695 ms`, `gemini-3.1-flash-lite`, `$0.000278`) and `/ops/dashboard` (`web-1` and `azure-1` both on `22a1775078dc`) in the browser.
+  4.
+     - Input: `"tại sao model đang dùng lại là gemini, tôi nhớ chuyển qua ưu tiên dùng model dc trường cấp cho r mà"` / `"mở sẵn cho cần thêm để tôi tự làm"`
+     - Output: Explained `/etc/leetkob/worker.env` had no `MODEL_PROVIDER` or `FIT_AI_API_KEY` (defaulting to `gemini`), appended commented placeholders for `MODEL_PROVIDER=fit-ai,gemini` and `FIT_AI_API_KEY=` without breaking the running worker, and provided exact edit/restart commands.
+  5.
+     - Input: `"giờ thử gửi bài lại xem có nhận key mới chưa"`
+     - Output: Submitted `#22` to Lab `#7` (`judged · AC`) and verified `/ops/api/traces/22` recorded `provider: "fit-ai"`, `model: "Qwen-27B"`, `876` tokens in / `98` out, `$0.000448`, `5186 ms`.
+  6.
+     - Input: `"vậy giờ phần tùng cần làm gì thêm"` → `"làm đi"`
+     - Output: Listed remaining C3/C6 items, ran the live SLO alert drill on `#23` (stopped worker 78s → `/ops/api/slo` `breached`, `sliRatio: 0`, alert `id: 1` at `09:21:11.848Z` matching `ops_logs` `id: 21`), and opened PR #67 with `AI-LOG.md` and `SELF_ASSESSMENT_REPORT.md` updates.
+- Changed: updated `/home/azureuser/leetkob` on `leetkob-worker` to `22a1775078dcdb8fc438dfe3edc9d7639467b4c0`, rebuilt `leetkob-sandbox:22a1775`, set `BUILD_SHA` and `SANDBOX_IMAGE` in `/etc/leetkob/worker.env`, ran `db/migrate.mjs`, and configured `MODEL_PROVIDER=fit-ai,gemini` with `FIT_AI_API_KEY`.
+- Measured model & lab cost (source: `/ops/dashboard` & `/ops/api/traces/*` on Lab `#7`):
+  - Submission `#21` (`2026-12-18T08:39Z`, before `FIT_AI_API_KEY` was added): `google` / `gemini-3.1-flash-lite`, `889` tokens in / `37` out, `$0.000278`.
+  - Submission `#22` (`2026-12-18T08:48:33Z`, after `MODEL_PROVIDER=fit-ai,gemini`): `fit-ai` / `Qwen-27B`, `876` tokens in / `98` out, `$0.000448`, `5186 ms`, `AC`.
+- SLO alert drill (`2026-12-18T09:19:28Z` → `09:21:11Z`):
+  - Context: deliberate drill — stopped `leetkob-worker`, submitted `#23` to Lab `#7` at `2026-12-18T09:19:28.708Z`, restarted worker after 78s (`09:20:46Z`).
+  - Result: `/ops/api/slo` recorded `status: "breached"`, `sliRatio: 0`, `eligibleCount: 1`, `badIds: [23]`, and fired alert `id: 1` (`state: "firing"`, `firedAt: "2026-12-18T09:21:11.848Z"`), matching `ops_logs` entry `id: 21` (`ts: "2026-12-18T09:21:11.991Z"`, `event: "slo.alert.fired"`).
+- Rejected: setting `MODEL_PROVIDER=fit-ai,gemini` in `/etc/leetkob/worker.env` before `FIT_AI_API_KEY` was filled in, because `resolveModelClient` fails closed when a listed provider has no key.
+- Verified: `/ops/api/slo` shows both `web-1` and `azure-1` on `buildSha: "22a1775078dc"`, `observer-token` read-only access works on `/ops/dashboard`, `/ops/traces/22`, `/ops/api/slo`, and `/ops/api/logs`.

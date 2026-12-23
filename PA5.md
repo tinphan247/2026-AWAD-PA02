@@ -13,8 +13,8 @@ Mở trang đăng nhập trong cửa sổ riêng tư. Dòng **LeeTKOB · Build**
 | Môi trường | Nơi cấu hình và cách khởi động |
 |---|---|
 | Local | Node 24, `npm ci` rồi `npm run dev`. `.env` ở máy cá nhân. Chỉ dùng `SEED_DEMO=1` khi không cấu hình DB. Bộ nhớ phục vụ thử UI, không chạy hàng đợi Postgres. |
-| Web | Render Web Service từ [Dockerfile](Dockerfile) ở root. Trong Environment đặt `NODE_ENV=production`, `DATABASE_URL` của Neon và `MARKING_ACCOUNTS`. Render cấp `PORT` và `RENDER_GIT_COMMIT`. Nếu host thiếu metadata, đặt `BUILD_SHA` đúng SHA của bản đang deploy. |
-| Database | Neon Postgres. Web áp dụng [migrations](db/migrations/) khi khởi động. Kiểm danh sách trong `schema_migrations` trước khi bật worker mới. 008 thêm bảng khiếu nại, quyết định và lịch sử duyệt. |
+| Web | Render Web Service từ [Dockerfile](Dockerfile) ở root. Trong Environment đặt `NODE_ENV=production`, `DATABASE_URL` (Supabase Postgres) và `MARKING_ACCOUNTS`. Render cấp `PORT` và `RENDER_GIT_COMMIT`. Nếu host thiếu metadata, đặt `BUILD_SHA` đúng SHA của bản đang deploy. |
+| Database | Supabase Postgres. Web áp dụng [migrations](db/migrations/) khi khởi động. Kiểm danh sách trong `schema_migrations` trước khi bật worker mới. 008 thêm bảng khiếu nại, quyết định và lịch sử duyệt. |
 | Worker | VM Azure, Node 24, Docker, [systemd unit](deploy/leetkob-worker.service). Cấu hình trong `/etc/leetkob/worker.env` gồm DB cùng môi trường, model, hạn mức, `SANDBOX_IMAGE` và `BUILD_SHA`. Chỉ worker giữ key model. Xem [hướng dẫn VM](docs/azure-vm.md). |
 
 **Tài khoản chấm.** Đặt `MARKING_ACCOUNTS` tại Render dưới dạng JSON object ánh xạ bí danh của web store sang giá trị đăng nhập riêng. Cấu hình `admin-token`, `ta1-token`, `sv1-token`, `sv2-token`, `observer-token`, TA lớp tải và 80 sinh viên tải. Mỗi giá trị dài 24–128 ký tự, dùng chữ, số, dấu gạch ngang hoặc gạch dưới và khác mọi giá trị còn lại. Lớp tải và quy ước bí danh có trong [hướng dẫn runner](load/README.md#accounts). Nếu bỏ biến này, web dùng tài khoản demo. Đặt thông tin truy cập riêng trong `ACCESS.md` của ZIP, không đưa vào Git, ảnh hoặc video.
@@ -49,8 +49,11 @@ Dừng worker mới. Kiểm khả năng đọc dữ liệu và giữ nguyên hi�
 - [FAQ-09](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-09), [FAQ-10](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-10), [FAQ-12](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-12) quy định TA duyệt, lấy mẫu, Publish và lịch sử đổi điểm.
 - [FAQ-13](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-13), [FAQ-14](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-14) cho phép gửi một lần mỗi khoản trong 7 ngày tính từ Publish. SV không được mở lại đơn đã bác.
 
-**Video nghiệm thu.** Tuệ quay sáu bước trên URL HTTPS sau khi xác nhận tag
-`pa5`. Link video sẽ được bổ sung khi có bản quay.
+**Video nghiệm thu.** [Xem video C2 (6 bước trên URL HTTPS)](https://youtu.be/96WXk4runl4).
+Lưu ý minh bạch: trong bản quay này, ở bước duyệt bài của TA có thao tác nhầm
+chọn Pass cho bài có vi phạm; các bước còn lại (nộp bài, khiếu nại sớm `409`,
+Publish, xem điểm, khiếu nại và chặn truy cập chéo `403`) thực hiện đúng kịch
+bản trong [docs/video-c2-pa5.md](docs/video-c2-pa5.md).
 
 ## C3 · Quan sát hệ thống
 

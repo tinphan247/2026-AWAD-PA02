@@ -49,7 +49,11 @@ Dừng worker mới. Kiểm khả năng đọc dữ liệu và giữ nguyên hi�
 - [FAQ-09](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-09), [FAQ-10](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-10), [FAQ-12](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-12) quy định TA duyệt, lấy mẫu, Publish và lịch sử đổi điểm.
 - [FAQ-13](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-13), [FAQ-14](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-14) cho phép gửi một lần mỗi khoản trong 7 ngày tính từ Publish. SV không được mở lại đơn đã bác.
 
-**Video nghiệm thu.** Chưa gắn link video quay (đã ghi nhận trừ điểm trong [SELF_ASSESSMENT_REPORT.md](SELF_ASSESSMENT_REPORT.md)). Kịch bản 6 bước và dữ liệu mẫu nằm tại [docs/video-c2-pa5.md](docs/video-c2-pa5.md) và [demo/pa5/](demo/pa5/).
+**Video nghiệm thu.** [Xem video C2 (6 bước trên URL HTTPS)](https://youtu.be/96WXk4runl4).
+Lưu ý minh bạch: trong bản quay này, ở bước duyệt bài của TA có thao tác nhầm
+chọn Pass cho bài có vi phạm; các bước còn lại (nộp bài, khiếu nại sớm `409`,
+Publish, xem điểm, khiếu nại và chặn truy cập chéo `403`) thực hiện đúng kịch
+bản trong [docs/video-c2-pa5.md](docs/video-c2-pa5.md).
 
 ## C3 · Quan sát hệ thống
 

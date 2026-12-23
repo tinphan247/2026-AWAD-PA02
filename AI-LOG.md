@@ -2330,3 +2330,17 @@
 - Verify: `node --test test/web/human-gate.test.js test/unit/review-queue.test.js test/web/flow.test.js`
   passed 19/19. ESLint, Prettier and TypeScript checks passed. The live
   walkthrough remains to be performed on the PA6 demo deployment.
+
+## 2026-12-24 — Tín — Codex (GPT-6) — PA6 F9 published scores and appeals
+
+- Prompt: after approving PR #73, Tín asked to verify published scores and
+  appeals for F9 and open a separate PR for review.
+- Changed: added [the F9 checklist](docs/pa6/tin-f9-scores-appeals.md) and
+  extended the Postgres walkthrough. It checks when the owner sees evidence,
+  authorisation, the score after each decision, and the actor, time, reason
+  and score change stored for each appeal.
+- Rejected: checking only the final score. The test now proves a rejection
+  leaves the score at 3 and a separate acceptance restores it to 7.
+- Verify: `node --test test/web/postgres-store.test.js test/web/appeals.test.js test/web/human-gate.test.js`
+  passed 19/19. ESLint, TypeScript and Prettier passed. The F9 walkthrough
+  still needs a new lab and submissions on the PA6 demo deployment.

@@ -589,6 +589,7 @@ test('C2 walkthrough: two students, queued jobs, Publish, separate appeals and a
   const appeal = bad + '/appeals';
   const body = { constraintId: String(a.constraintId), explanation: 'I wrote this myself.' };
   assert.match(await form(appeal, second, body, 409), /lab-not-published/);
+  assert.deepEqual(await store.listAppeals(id), []);
   for (const v of await store.listVerdictsForLab(labId)) {
     await form(
       '/ta/verdicts/' + v.id,
@@ -598,26 +599,67 @@ test('C2 walkthrough: two students, queued jobs, Publish, separate appeals and a
         : { decision: 'pass' },
     );
   }
+  const unpublished = await read(bad, second);
+  assert.match(unpublished, /Chờ công bố/);
+  assert.doesNotMatch(unpublished, /class="evidence-item"|Line 1 violates this rule\./);
+
   time += 4 * 60000;
   await form('/ta/labs/' + labId + '/publish', ta, {});
-  assert.match(await read(good, first), /10 \/ 10/);
-  assert.match(await read(bad, second), /3 \/ 10/);
-  for (const [v, decision] of /** @type {const} */ ([
-    [a, 'rejected'],
-    [b, 'accepted'],
+  const publishedGood = await read(good, first);
+  assert.match(publishedGood, /Điểm constraint: <strong>10 \/ 10<\/strong>/);
+  assert.doesNotMatch(publishedGood, /Line 1 violates this rule\./);
+  const publishedBad = await read(bad, second);
+  assert.match(publishedBad, /Điểm constraint: <strong>3 \/ 10<\/strong>/);
+  assert.match(publishedBad, /class="evidence-line">dòng 1:<\/span> <code>example B<\/code>/);
+  assert.match(publishedBad, /Line 1 violates this rule\./);
+
+  const foreign = await fetch(base + bad, { headers: { cookie: first } });
+  assert.equal(foreign.status, 403);
+  assert.doesNotMatch(await foreign.text(), /class="evidence-item"|Line 1 violates this rule\./);
+
+  const reviewer = store.findUserByToken('ta1-token');
+  assert.ok(reviewer);
+  for (const [v, decision, label, score] of /** @type {const} */ ([
+    [a, 'rejected', 'Đã bác', 3],
+    [b, 'accepted', 'Đã chấp nhận', 7],
   ])) {
     assert.equal(
       await form(appeal, second, { ...body, constraintId: String(v.constraintId) }),
       bad,
     );
     const current = (await store.listAppeals(id)).at(-1);
-    await form('/ta/appeals/' + current.id + '/decision', ta, {
-      decision,
-      reason: 'Review was ' + decision,
-    });
-    assert.ok((await read(bad, second)).includes('Review was ' + decision));
+    assert.ok(current);
+    assert.equal(current.constraintId, v.constraintId);
+    assert.deepEqual(current.events, []);
+    const pending = await read(bad, second);
+    assert.match(pending, /Chờ phản hồi/);
+    assert.match(pending, /Điểm constraint: <strong>3 \/ 10<\/strong>/);
+
+    time += 60_000;
+    const reason = 'Review was ' + decision;
+    await form('/ta/appeals/' + current.id + '/decision', ta, { decision, reason });
+    const saved = await store.findAppeal(current.id);
+    assert.deepEqual(saved?.events, [
+      {
+        action: decision,
+        actorId: reviewer.id,
+        reason,
+        decidedAt: new Date(time).toISOString(),
+        before: 3,
+        after: score,
+      },
+    ]);
+    const decided = await read(bad, second);
+    assert.ok(decided.includes(`<strong>${label}</strong>`));
+    assert.ok(decided.includes(reason));
+    assert.ok(decided.includes(`Điểm constraint: <strong>${score} / 10</strong>`));
   }
-  assert.match(await read(bad, second), /7 \/ 10/);
+  const decidedAppeals = await store.listAppeals(id);
+  assert.equal(decidedAppeals.length, 2);
   assert.match(await form(appeal, first, body, 403), /forbidden/);
-  assert.equal((await store.listAppeals(id)).length, 2);
+  assert.deepEqual(await store.listAppeals(id), decidedAppeals);
+  const reloaded = await read('/student/labs/' + labId, second);
+  assert.match(reloaded, /Điểm constraint: <strong>7 \/ 10<\/strong>/);
+  assert.match(reloaded, /Review was rejected/);
+  assert.match(reloaded, /Review was accepted/);
 });

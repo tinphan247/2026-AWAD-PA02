@@ -2236,3 +2236,27 @@
   no log ties it to the CI errors. It is listed as unconfirmed.
 - Not done by the assistant: the C4 run on the deployment and the C2 video.
   Both need private tokens and a person at the screen.
+
+## 2026-12-23 — Tuệ — Claude Code (Claude Opus 5.5) — PA5 C4 run 1 and C2 recording script
+
+- Prompt (Tuệ's own words): “… vô đường dẫn này lấy token”, then “chưa có db
+  làm nx việc có thể làm trc”.
+- Changed: ran the load runner on the public URL, 5 accounts and then 80, with
+  the tokens from the handover `ACCESS.md` passed only through the child
+  process environment. Wrote [load/RESULT.md](load/RESULT.md) and saved the
+  token-free report in `load/results/`. Added
+  [docs/video-c2-pa5.md](docs/video-c2-pa5.md) and two sample solutions in
+  `demo/pa5/`, both compiled with g++ and passing the four fixture tests.
+- Wrong first diagnosis, caught by evidence: the assistant first said the
+  server clock ran 7 hours ahead, because the runner's report showed 06:25Z
+  and the server showed 13:25Z. The Cloudflare `Date` header (13:31:29 GMT)
+  showed the server was right. The laptop clock had been 7 hours behind and
+  was corrected in the middle of the session. The 80-account run started after
+  the correction and its timestamps agree with the server.
+- Rejected: calling run 1 a C4 result. It received 80/80 but judged 0/80. The
+  empty `heartbeats`, the restarted IDs and `ACCESS.md` show that Render runs
+  the in-memory store without `DATABASE_URL`. That configuration belongs to
+  Tín, and run 2 waits for it.
+- Verified: `npm run lint`, `format:check`, `typecheck`, `npm test`
+  (503 pass, 0 fail, 12 Docker tests skipped). `grep -ci token` on the saved
+  report returns 0.

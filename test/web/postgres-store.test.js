@@ -104,6 +104,76 @@ test('a lab round-trips through the postgres store', async () => {
   await db.close();
 });
 
+test('a TA-created lab retains its statement, test pairs and constraints after reload', async (t) => {
+  const db = await createTestDb();
+  t.after(() => db.close());
+  const store = await createPostgresWebStore({ db });
+  const now = new Date('2027-01-07T01:00:00Z');
+  const srv = await start(createApp({ webStore: store, clock: { now: () => now } }));
+  t.after(() => srv.close());
+  const ta = await login(srv.base, 'ta1-token');
+  const student = await login(srv.base, 'sv1-token');
+
+  const form = new FormData();
+  form.set('title', 'F2 rehearsal lab');
+  form.set('statement', 'Read n integers and print them in non-decreasing order.');
+  form.set('deadline', '2027-01-07T08:05');
+  form.set('constraints', 'Do not call `std::sort`. | 3\nUse a stable sorting algorithm. | 4');
+  const tests = [
+    { name: '01', input: '3\n3 1 2\n', output: '1 2 3\n' },
+    { name: '02', input: '2\n4 4\n', output: '4 4\n' },
+  ];
+  for (const { name, input, output } of tests) {
+    form.append('tests', new Blob([input]), `${name}.in`);
+    form.append('tests', new Blob([output]), `${name}.out`);
+  }
+  const created = await fetch(`${srv.base}/ta/labs`, {
+    method: 'POST',
+    headers: { cookie: ta },
+    body: form,
+    redirect: 'manual',
+  });
+  assert.equal(created.status, 303);
+  const review = created.headers.get('location') ?? '';
+  assert.match(review, /^\/ta\/labs\/\d+\/review$/);
+  const id = Number(review.split('/')[3]);
+
+  for (const action of ['open', 'reload']) {
+    const taPage = await fetch(srv.base + review, { headers: { cookie: ta } });
+    assert.equal(taPage.status, 200, action);
+    const taHtml = await taPage.text();
+    assert.match(taHtml, /<h1>F2 rehearsal lab<\/h1>/, action);
+    assert.match(taHtml, /Bộ test<\/div><div class="kpi-value">2<\/div>/, action);
+
+    const page = await fetch(`${srv.base}/student/labs/${id}`, { headers: { cookie: student } });
+    assert.equal(page.status, 200, action);
+    const html = await page.text();
+    assert.match(html, /Read n integers and print them in non-decreasing order\./, action);
+    assert.match(html, /Do not call `std::sort`\.<\/td>\s*<td><strong>trừ 3<\/strong>/, action);
+    assert.match(
+      html,
+      /Use a stable sorting algorithm\.<\/td>\s*<td><strong>trừ 4<\/strong>/,
+      action,
+    );
+  }
+
+  /** @type {import('../../src/domain/labs.js').Lab | null} */
+  const saved = await store.findLab(id);
+  const owner = store.findUserByToken('ta1-token');
+  assert.ok(saved && owner);
+  assert.equal(saved.classId, owner.classId);
+  assert.equal(saved.createdBy, owner.id);
+  assert.equal(saved.deadlineAt, '2027-01-07T01:05:00.000Z');
+  assert.deepEqual(saved.tests, tests);
+  assert.deepEqual(
+    saved.constraints.map(({ text, deduction, kind }) => ({ text, deduction, kind })),
+    [
+      { text: 'Do not call `std::sort`.', deduction: 3, kind: 'ban_list' },
+      { text: 'Use a stable sorting algorithm.', deduction: 4, kind: 'semantic' },
+    ],
+  );
+});
+
 test('createSubmission flips is_counted and enqueues a job', async () => {
   const db = await createTestDb();
   const store = await createPostgresWebStore({ db });

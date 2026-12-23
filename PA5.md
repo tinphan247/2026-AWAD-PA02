@@ -78,15 +78,15 @@ docker run --rm -e LOAD_BASE_URL -e LOAD_TA_TOKEN -e LOAD_ACCOUNTS \
   -e LOAD_OBSERVER_TOKEN leetkob-load > report.json
 ```
 
-Xem [hướng dẫn và trường dữ liệu](load/README.md). PR #65 ghi nhận lần chạy
-container local nhận 80/80 bài trong 9 997 ms, không trùng và không có 5xx.
-Server local chạy trong bộ nhớ, vì vậy số bài đã chấm, p95, thời gian hàng
-đợi và chi phí cần được đo trên deployment có worker. Tuệ bàn giao
-`load/RESULT.md`, ảnh dashboard và commit cải thiện sau lần chạy.
+Xem [hướng dẫn và trường dữ liệu](load/README.md). Kết quả các lần chạy trên
+URL public, thành phần nghẽn và ảnh dashboard nằm trong
+[load/RESULT.md](load/RESULT.md).
 
 ## C5–C6 · Báo cáo và bằng chứng
 
-Tuệ bàn giao post-mortem trong `docs/postmortem/`. Cả nhóm đối chiếu
+Post-mortem C5:
+[Eval gate trên tag `pa4` thất bại vì Gemini trả 503](docs/postmortem/2026-12-02-pa4-tag-eval-503.md).
+Cả nhóm đối chiếu
 [AI-LOG.md](AI-LOG.md), model thực chạy và chi phí đo trên một lab.
 Dùng [báo cáo tự chấm PA5](SELF_ASSESSMENT_REPORT.md) để tổng hợp bằng chứng
 và chốt điểm trước khi làm ZIP theo [checklist](PA5_TIN_SPEC.md#t4).

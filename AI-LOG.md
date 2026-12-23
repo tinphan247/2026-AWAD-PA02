@@ -2217,3 +2217,63 @@
   - Result: `/ops/api/slo` recorded `status: "breached"`, `sliRatio: 0`, `eligibleCount: 1`, `badIds: [23]`, and fired alert `id: 1` (`state: "firing"`, `firedAt: "2026-12-18T09:21:11.848Z"`), matching `ops_logs` entry `id: 21` (`ts: "2026-12-18T09:21:11.991Z"`, `event: "slo.alert.fired"`).
 - Rejected: setting `MODEL_PROVIDER=fit-ai,gemini` in `/etc/leetkob/worker.env` before `FIT_AI_API_KEY` was filled in, because `resolveModelClient` fails closed when a listed provider has no key.
 - Verified: `/ops/api/slo` shows both `web-1` and `azure-1` on `buildSha: "22a1775078dc"`, `observer-token` read-only access works on `/ops/dashboard`, `/ops/traces/22`, `/ops/api/slo`, and `/ops/api/logs`.
+
+## 2026-12-23 — Tuệ — Claude Code (Claude Opus 5.5) — PA5 C5 post-mortem
+
+- Prompt (Tuệ's own words): “fetch code mới và xem việc tôi cần làm”, then
+  “tự làm hết cho tôi”.
+- Changed: wrote
+  [docs/postmortem/2026-12-02-pa4-tag-eval-503.md](docs/postmortem/2026-12-02-pa4-tag-eval-503.md)
+  on the plan's suggested incident (CI at `2c356ca` passed on `main` and
+  failed on tag `pa4`). Every timeline row links a commit, PR or CI run.
+- Evidence read with `gh run view --log`: the failed run has 127 model errors,
+  all `503 … high demand` and no 429. The `main` run 44 minutes earlier had 3.
+  Four `main` runs after `1cb8893` judged with Qwen-27B: 0 model errors,
+  recall 97.3%.
+- Rejected: “the key ran out of quota” as the cause. The plan warns against
+  inferring quota from `model_error`, and the log shows only 503. Also
+  rejected counting the 21:24 parallel container trial as a cause, because
+  no log ties it to the CI errors. It is listed as unconfirmed.
+- Not done by the assistant: the C4 run on the deployment and the C2 video.
+  Both need private tokens and a person at the screen.
+
+## 2026-12-23 — Tuệ — Claude Code (Claude Opus 5.5) — PA5 C4 run 1 and C2 recording script
+
+- Prompt (Tuệ's own words): “… vô đường dẫn này lấy token”, then “chưa có db
+  làm nx việc có thể làm trc”.
+- Changed: ran the load runner on the public URL, 5 accounts and then 80, with
+  the tokens from the handover `ACCESS.md` passed only through the child
+  process environment. Wrote [load/RESULT.md](load/RESULT.md) and saved the
+  token-free report in `load/results/`. Added
+  [docs/video-c2-pa5.md](docs/video-c2-pa5.md) and two sample solutions in
+  `demo/pa5/`, both compiled with g++ and passing the four fixture tests.
+- Wrong first diagnosis, caught by evidence: the assistant first said the
+  server clock ran 7 hours ahead, because the runner's report showed 06:25Z
+  and the server showed 13:25Z. The Cloudflare `Date` header (13:31:29 GMT)
+  showed the server was right. The laptop clock had been 7 hours behind and
+  was corrected in the middle of the session. The 80-account run started after
+  the correction and its timestamps agree with the server.
+- Rejected: calling run 1 a C4 result. It received 80/80 but judged 0/80. The
+  empty `heartbeats`, the restarted IDs and `ACCESS.md` show that Render runs
+  the in-memory store without `DATABASE_URL`. That configuration belongs to
+  Tín, and run 2 waits for it.
+- Verified: `npm run lint`, `format:check`, `typecheck`, `npm test`
+  (503 pass, 0 fail, 12 Docker tests skipped). `grep -ci token` on the saved
+  report returns 0.
+
+## 2026-12-23 — Tuệ — Claude Code (Claude Opus 5.5) — PA5 C4 run 2 and dashboard screenshots
+
+- Prompt (Tuệ's own words): “Tín deploy xong rồi, chạy lại 80 bài đi”, then
+  “tự điều khiển chrome và chụp cho mình”.
+- Before the run, checked `/ops/api/slo`: `web-1` and `azure-1` both on
+  `f5a6244f622e`, one submission already judged. Ran the exact container command from
+  `PA5.md`, with the tokens passed only through the environment.
+- Result: 80/80 judged AC, queue drained in 301 s, $0.0358 of model spend, 0
+  duplicates. One lost response was reconciled against the history before
+  the single resubmission, and the server still counted 80.
+- The Chrome extension was not connected in this session, so the assistant
+  took the screenshots with headless Chrome over the DevTools protocol,
+  logged in as the read-only observer.
+- Rejected: reporting run 2 as meeting the SLO. The end-to-end p50 was 159 s
+  and the SLO alert fired. Recorded `WORKER_CONCURRENCY` as the next
+  improvement instead of claiming one.

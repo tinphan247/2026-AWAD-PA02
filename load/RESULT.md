@@ -8,7 +8,7 @@ nằm trong [results/](results/) và không chứa token hay mã nguồn.
 | Lần | Thời điểm | Bản | Tiếp nhận | Chấm xong | p50 / p95 | Hết hàng đợi | Chi phí model |
 |---|---|---|---:|---:|---|---|---:|
 | 1 · chẩn đoán | 23/12 13:31Z (20:31) | `f5a6244`, web không có DB | 80/80 | **0/80** | — | không | $0 / $1 |
-| 2 · sau sửa | _chờ_ | _chờ_ | | | | | |
+| 2 · sau sửa | 23/12 14:07Z (21:07) | `f5a6244`, web nối Supabase, worker `azure-1` | 80/80 | **80/80 AC** | 158,6 s / 281,3 s | 301 s | $0,0358 / $1 |
 
 ## Lần 1 · Chẩn đoán trên URL public
 
@@ -72,14 +72,81 @@ không mất, không trùng, không 5xx.
 
 ### Sửa
 
-Đặt `DATABASE_URL` (Neon) và `MARKING_ACCOUNTS` cho Render Web Service theo
+Đặt `DATABASE_URL` (Postgres) và `MARKING_ACCOUNTS` cho Render Web Service theo
 [PA5.md § C1](../PA5.md#c1--xem-phiên-bản-và-triển-khai), deploy lại đúng
 SHA, rồi kiểm heartbeat `azure-1` cùng SHA trên `/ops/dashboard`. Việc này là
 sửa cấu hình, không sửa code: không tắt sandbox, không bỏ qua model, giữ trần
 chi phí.
 
-## Lần 2 · Sau sửa
+## Lần 2 · Sau khi nối DB
 
-_Chờ Render nối Neon. Lần này cần chạy đủ 80 bài, chụp `/ops/dashboard` trong
-lúc chạy và ghi lại số bài chấm xong, p50/p95, `drainMs` /
-`queueDrainedAt`, `distinctModelSubmissions`, `costUsd` so với `costCapUsd`._
+- **URL:** https://two026-awad-pa02.onrender.com
+- **SHA:** `f5a6244`. Heartbeat `web-1` và `azure-1` cùng SHA. Worker chạy
+  provider `fit-ai,gemini` (Qwen-27B), `concurrency: 1`.
+- **Sửa so với lần 1:** Tín đặt `DATABASE_URL` cho Render. Lab #1 của DB mới
+  tên "Verify Supabase + Azure worker". Không sửa code: sandbox và trần chi phí
+  vẫn bật.
+- **Lab:** lab mới số 2. Không tài khoản nào có bài nộp từ trước.
+- **Lệnh:** đúng lệnh container trong [PA5.md § C4](../PA5.md#c4--chạy-tải),
+  token truyền qua `-e NAME`:
+
+  ```sh
+  docker build -t leetkob-load load
+  docker run --rm -e LOAD_BASE_URL -e LOAD_TA_TOKEN -e LOAD_ACCOUNTS \
+    -e LOAD_OBSERVER_TOKEN leetkob-load > report.json
+  ```
+
+- **Output:**
+  [stderr](results/2026-12-23-run2-public-supabase.stderr.txt) ·
+  [report.json](results/2026-12-23-run2-public-supabase.json)
+
+```text
+Created fresh lab 2 ("Load run 2026-12-23T14:07:30Z")
+first request 2026-12-23T14:07:49.939Z, last first request after 9996 ms
+accepted 80/80, judged 80, error 0, pending 0, lost 0, duplicates 0
+latency p50 158627 ms, p95 281259 ms, drained in 300987 ms
+5xx 0, network errors 10, 429 retries 0
+```
+
+| Chỉ số C4 | Giá trị | Nguồn |
+|---|---|---|
+| Server tiếp nhận | 80/80. Server đếm `receivedCount` = 80 | `accepted`, `serverSummary.body.receivedCount` |
+| Cửa sổ gửi | 9 996 ms (14:07:49.939Z → 14:07:59.935Z) | `sendWindowMs` |
+| Có kết quả judge cuối | **80/80, cả 80 bài AC**. 0 `error` | `judged`, `verdicts`, `serverSummary.body.judgedCount` |
+| Thất bại theo trạng thái / mất / trùng / còn chờ | không có / 0 / 0 / 0 | `failedByStatus`, `lost`, `duplicates`, `pending` |
+| p50 / p95 từ lúc gửi đến khi có kết quả | Runner đo 158 627 / 281 259 ms (max 292 535). Server đo 157 094 / 273 814 ms | `latencyMs`, `serverSummary.body.e2eLatencyMs` |
+| Thời gian hết hàng đợi | 301 s tính từ request đầu. Server ghi `queueDrainedAt` 14:12:50.548Z | `drainMs`, `serverSummary.body.queueDrainedAt` |
+| Bài đến model / lời gọi | 80 bài, 80 lời gọi, 80 có trả lời, 0 lỗi, 0 timeout, 0 `unsure` | `serverSummary.body` |
+| Chi phí model | **$0,03584** so với trần $1 (3,6%). Trần không chặn bài nào | `costUsd`, `costCapUsd` |
+| 5xx / thử lại 429 | 0 / 0 | `requests` |
+| Request thử lại tách khỏi bài thật | 81 request nộp cho 80 bài. Một phản hồi bị mất, runner đọc lịch sử thấy chưa có bài mới rồi mới nộp lại một lần (`retriesAfterReconcile: 1`). Server vẫn đếm đúng 80 bài, nên không có bài trùng | `requests.submissionsBeyondFirst`, `retriesAfterReconcile` |
+| Lỗi mạng | 10, khi hỏi trạng thái bài. `load69` không đọc lại được lịch sử ở bước đối soát cuối, nhưng bài của nó nằm trong 80 bài server đã chấm | `requests.networkErrors`, `historyUnchecked` |
+
+### Ảnh dashboard trong lúc chạy
+
+Ảnh chụp `/ops/dashboard` bằng tài khoản observer (chỉ đọc) qua Chrome headless:
+
+| Thời điểm | Ảnh | Thấy gì |
+|---|---|---|
+| 14:09:09Z | ![dashboard 1](results/2026-12-23-run2-dashboard-1.png) | 66 bài chờ, 1 đang chấm, 0 lỗi. Bài chờ lâu nhất 69 s. Judge p50/p95 2,6 / 9,5 s. Cảnh báo SLO `firing` từ 14:08:52Z. `web-1` và `azure-1` cùng `f5a6244f622e` |
+| 14:12:30Z | ![dashboard 2](results/2026-12-23-run2-dashboard-2.png) | Còn 8 bài chờ, 1 đang chấm. Bài chờ lâu nhất 263 s. 72 lời gọi model, 0 lỗi. Lab 2 chi $0,0318 (3,2% trần) |
+| 14:15:44Z | ![dashboard 3](results/2026-12-23-run2-dashboard-3.png) | Hàng đợi 0/0/0. Lab 2: 80 bài, 80 bài gọi model, $0,035840 / $1 (3,6%). E2E p50/p95 157 094 / 273 814 ms, khớp với runner. SLO 13,6% (11/81), cảnh báo vẫn `firing` |
+
+### Thành phần nghẽn thứ hai: worker chấm từng bài một
+
+Mục tiêu C4 đạt: 80/80 có kết quả trong 15 phút, 0 trùng, 0 5xx. SLO 60 giây
+thì không đạt: e2e p50 là 159 s.
+
+- Riêng phần chấm chỉ mất 2,6 s (p50) đến 9,5 s (p95), trong đó lời gọi
+  model p95 khoảng 5,1 s. Các con số này lấy từ dashboard 1.
+- Thời gian còn lại là thời gian bài nằm chờ trong hàng đợi. Worker
+  `azure-1` khai báo `concurrency: 1` trong heartbeat, nên 80 bài được chấm
+  nối tiếp nhau, khoảng 3,8 s mỗi bài (301 s / 80).
+- Cảnh báo SLO `judge_e2e_60s_95pct_15m` bắn lúc 14:08:52Z, sau khi gửi
+  khoảng 60 s. Như vậy cảnh báo C3 phát hiện đúng tình trạng này.
+
+**Hướng cải thiện:** đặt `WORKER_CONCURRENCY` (tối đa 8, các worker lấy việc
+bằng `FOR UPDATE SKIP LOCKED`, xem
+[docs/worker-ops.md](../docs/worker-ops.md)) trong `/etc/leetkob/worker.env`
+rồi khởi động lại worker. Đây là thay đổi cấu hình, không có commit code. Nếu
+chạy lần 3 sau khi đổi, kết quả sẽ được ghi thêm ở đây.

@@ -2260,3 +2260,20 @@
 - Verified: `npm run lint`, `format:check`, `typecheck`, `npm test`
   (503 pass, 0 fail, 12 Docker tests skipped). `grep -ci token` on the saved
   report returns 0.
+
+## 2026-12-23 — Tuệ — Claude Code (Claude Opus 5.5) — PA5 C4 run 2 and dashboard screenshots
+
+- Prompt (Tuệ's own words): “Tín deploy xong rồi, chạy lại 80 bài đi”, then
+  “tự điều khiển chrome và chụp cho mình”.
+- Before the run, checked `/ops/api/slo`: `web-1` and `azure-1` both on
+  `f5a6244f622e`, one submission already judged. Ran the exact container command from
+  `PA5.md`, with the tokens passed only through the environment.
+- Result: 80/80 judged AC, queue drained in 301 s, $0.0358 of model spend, 0
+  duplicates. One lost response was reconciled against the history before
+  the single resubmission, and the server still counted 80.
+- The Chrome extension was not connected in this session, so the assistant
+  took the screenshots with headless Chrome over the DevTools protocol,
+  logged in as the read-only observer.
+- Rejected: reporting run 2 as meeting the SLO. The end-to-end p50 was 159 s
+  and the SLO alert fired. Recorded `WORKER_CONCURRENCY` as the next
+  improvement instead of claiming one.

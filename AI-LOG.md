@@ -2217,3 +2217,22 @@
   - Result: `/ops/api/slo` recorded `status: "breached"`, `sliRatio: 0`, `eligibleCount: 1`, `badIds: [23]`, and fired alert `id: 1` (`state: "firing"`, `firedAt: "2026-12-18T09:21:11.848Z"`), matching `ops_logs` entry `id: 21` (`ts: "2026-12-18T09:21:11.991Z"`, `event: "slo.alert.fired"`).
 - Rejected: setting `MODEL_PROVIDER=fit-ai,gemini` in `/etc/leetkob/worker.env` before `FIT_AI_API_KEY` was filled in, because `resolveModelClient` fails closed when a listed provider has no key.
 - Verified: `/ops/api/slo` shows both `web-1` and `azure-1` on `buildSha: "22a1775078dc"`, `observer-token` read-only access works on `/ops/dashboard`, `/ops/traces/22`, `/ops/api/slo`, and `/ops/api/logs`.
+
+## 2026-12-23 — Tuệ — Claude Code (Claude Opus 5.5) — PA5 C5 post-mortem
+
+- Prompt (Tuệ's own words): “fetch code mới và xem việc tôi cần làm”, then
+  “tự làm hết cho tôi”.
+- Changed: wrote
+  [docs/postmortem/2026-12-02-pa4-tag-eval-503.md](docs/postmortem/2026-12-02-pa4-tag-eval-503.md)
+  on the plan's suggested incident (CI at `2c356ca` passed on `main` and
+  failed on tag `pa4`). Every timeline row links a commit, PR or CI run.
+- Evidence read with `gh run view --log`: the failed run has 127 model errors,
+  all `503 … high demand` and no 429. The `main` run 44 minutes earlier had 3.
+  Four `main` runs after `1cb8893` judged with Qwen-27B: 0 model errors,
+  recall 97.3%.
+- Rejected: “the key ran out of quota” as the cause. The plan warns against
+  inferring quota from `model_error`, and the log shows only 503. Also
+  rejected counting the 21:24 parallel container trial as a cause, because
+  no log ties it to the CI errors. It is listed as unconfirmed.
+- Not done by the assistant: the C4 run on the deployment and the C2 video.
+  Both need private tokens and a person at the screen.

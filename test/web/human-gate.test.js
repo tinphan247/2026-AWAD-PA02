@@ -208,12 +208,14 @@ test('human gate: Publish rejects student (403) and other-class TA (403), and al
       headers: { cookie: sv1 },
     });
     assert.equal(pubStudent.status, 403);
+    assert.equal((await app.testing.webStore.findLab(labId))?.publishedAt, null);
 
     const pubOtherTa = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
       method: 'POST',
       headers: { cookie: ta2 },
     });
     assert.equal(pubOtherTa.status, 403);
+    assert.equal((await app.testing.webStore.findLab(labId))?.publishedAt, null);
 
     const pubRightTa = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
       method: 'POST',
@@ -234,43 +236,53 @@ test('human gate: Publish rejects before deadline (400), while queued (409), or 
   try {
     const ta1 = await login(srv.base, 'ta1-token');
     const sv1 = await login(srv.base, 'sv1-token');
+    const sv2 = await login(srv.base, 'sv2-token');
     const labId = await createLabWithDeadline(srv.base, ta1, '2026-12-01T11:00:00Z');
+    const reviewUrl = `${srv.base}/ta/labs/${labId}/review`;
+    const store = app.testing.webStore;
+    const publish = () =>
+      fetch(`${srv.base}/ta/labs/${labId}/publish`, {
+        method: 'POST',
+        headers: { cookie: ta1 },
+        redirect: 'manual',
+      });
 
-    const subRes = await submitSolution(srv.base, sv1, labId, 'int main() { return 0; }');
-    assert.equal(subRes.status, 303);
-    const subId = Number(
-      /\/student\/submissions\/(\d+)/.exec(subRes.headers.get('location') ?? '')?.[1],
-    );
+    const source = 'int main() { return 0; }';
+    const submissionIds = [];
+    for (const student of [sv1, sv2]) {
+      const res = await submitSolution(srv.base, student, labId, source);
+      assert.equal(res.status, 303);
+      const match = /^\/student\/submissions\/(\d+)$/.exec(res.headers.get('location') ?? '');
+      assert.ok(match);
+      submissionIds.push(Number(match[1]));
+    }
+    const [subId, passingSubId] = submissionIds;
+    assert.ok(subId && passingSubId);
 
-    const pubEarly = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
-      method: 'POST',
-      headers: { cookie: ta1 },
-    });
+    const pubEarly = await publish();
     assert.equal(pubEarly.status, 400);
 
     clock.advanceBy(2 * 60 * 60 * 1000);
 
-    const pubQueued = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
-      method: 'POST',
-      headers: { cookie: ta1 },
-    });
+    const pubQueued = await publish();
     assert.equal(pubQueued.status, 409);
 
-    const store = app.testing.webStore;
     const lab = await store.findLab(labId);
     assert.ok(lab);
     const [c1, c2] = lab.constraints;
     assert.ok(c1 && c2);
-    const submission = await store.findSubmission(subId);
-    assert.ok(submission);
-    submission.status = 'judged';
-    submission.tests = [{ name: '01', verdict: 'AC' }];
+    for (const id of submissionIds) {
+      const submission = await store.findSubmission(id);
+      assert.ok(submission);
+      submission.status = 'judged';
+      submission.tests = [{ name: '01', verdict: 'AC' }];
+    }
 
     const v1 = await store.addVerdict({
       submissionId: subId,
       constraintId: c1.id,
       verdict: 'violation',
-      evidence: [{ line: 1, text: 'int main() { return 0; }' }],
+      evidence: [{ line: 1, text: source }],
       decidedBy: 'model',
       unsureReason: null,
     });
@@ -283,30 +295,68 @@ test('human gate: Publish rejects before deadline (400), while queued (409), or 
       unsureReason: 'timeout',
     });
 
-    const pubPending = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
-      method: 'POST',
-      headers: { cookie: ta1 },
-    });
+    const passes = [];
+    for (const constraint of [c1, c2]) {
+      passes.push(
+        await store.addVerdict({
+          submissionId: passingSubId,
+          constraintId: constraint.id,
+          verdict: 'pass',
+          evidence: [],
+          decidedBy: 'model',
+          unsureReason: null,
+        }),
+      );
+    }
+
+    const pubPending = await publish();
     assert.equal(pubPending.status, 409);
+    assert.match(await pubPending.text(), /Còn mục chưa được trợ giảng quyết định/);
+    assert.equal((await store.findLab(labId))?.publishedAt, null);
+    assert.ok((await store.listVerdictsForLab(labId)).every((entry) => entry.taDecision === null));
+
+    const reloadedQueue = await fetch(reviewUrl, { headers: { cookie: ta1 } });
+    assert.equal(reloadedQueue.status, 200);
+    const queueHtml = await reloadedQueue.text();
+    assert.match(queueHtml, /Chờ TA duyệt<\/div><div class="kpi-value">3 mục<\/div>/);
+    const inQueue = new Set(
+      Array.from(queueHtml.matchAll(/action="\/ta\/verdicts\/(\d+)"/g), (match) =>
+        Number(match[1]),
+      ),
+    );
+    assert.equal(inQueue.size, 3);
+    assert.ok(inQueue.has(v1.id) && inQueue.has(v2.id));
+    const sampled = passes.find((entry) => inQueue.has(entry.id));
+    const unsampled = passes.find((entry) => !inQueue.has(entry.id));
+    assert.ok(sampled && unsampled);
 
     await store.decideVerdict(v1.id, 'pass', []);
-    await store.decideVerdict(v2.id, 'violation', [{ line: 1, text: 'int main() { return 0; }' }]);
+    await store.decideVerdict(v2.id, 'violation', [{ line: 1, text: source }]);
+    const pubSamplePending = await publish();
+    assert.equal(pubSamplePending.status, 409);
+    assert.equal((await store.findLab(labId))?.publishedAt, null);
 
-    const pubOk = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
+    const decision = await fetch(`${srv.base}/ta/verdicts/${sampled.id}`, {
       method: 'POST',
       headers: { cookie: ta1 },
+      body: new URLSearchParams({ decision: 'pass' }),
       redirect: 'manual',
     });
+    assert.equal(decision.status, 303);
+
+    const pubOk = await publish();
     assert.equal(pubOk.status, 303);
+    assert.equal(pubOk.headers.get('location'), `/ta/labs/${labId}/review`);
+    assert.equal(
+      (await store.listVerdictsForLab(labId)).find((entry) => entry.id === unsampled.id)
+        ?.taDecision,
+      null,
+    );
 
     const publishedLab = await store.findLab(labId);
     assert.ok(publishedLab?.publishedAt);
 
-    const pubAgain = await fetch(`${srv.base}/ta/labs/${labId}/publish`, {
-      method: 'POST',
-      headers: { cookie: ta1 },
-      redirect: 'manual',
-    });
+    const pubAgain = await publish();
     assert.equal(pubAgain.status, 303);
     assert.equal((await store.findLab(labId))?.publishedAt, publishedLab.publishedAt);
   } finally {

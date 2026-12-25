@@ -2317,3 +2317,16 @@
 - Verify: `node --test test/web/postgres-store.test.js test/web/flow.test.js test/web/human-gate.test.js`
   passed 21/21. ESLint, Prettier, and TypeScript checks passed. The live
   walkthrough still needs the PA6 demo SHA.
+
+## 2026-12-24 — Tín — Codex (GPT-6) — PA6 F8 review queue and Publish
+
+- Prompt: resume Tín's PA6 work, keeping each item on its own reviewable PR.
+- Changed: added [the F8 demo checklist](docs/pa6/tin-f8-review-publish.md)
+  and extended the HTTP tests to check queue membership after a refused
+  Publish, the sampled pass gate, and unchanged publication state after 403
+  or 409 responses. Publish succeeds with the unsampled pass undecided.
+- Rejected: counting a 409 while judging as evidence for the review gate.
+  The tests check pending review after judging completes and the deadline passes.
+- Verify: `node --test test/web/human-gate.test.js test/unit/review-queue.test.js test/web/flow.test.js`
+  passed 19/19. ESLint, Prettier and TypeScript checks passed. The live
+  walkthrough remains to be performed on the PA6 demo deployment.

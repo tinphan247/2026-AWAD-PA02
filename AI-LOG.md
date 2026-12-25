@@ -2303,3 +2303,17 @@
 - Verify: `node --test test/web/flow.test.js test/web/human-gate.test.js`
   passed all 11 tests on Node.js 24. The public account mapping and live
   responses still need verification.
+
+## 2026-12-24 — Tín — Codex (GPT-6) — PA6 F2 lab creation and reload
+
+- Prompt: after Tín approved the scope of PR #71, verify lab creation and
+  reload for F2, then open a separate PR for his review.
+- Changed: added [the F2 demo checklist](docs/pa6/tin-f2-lab.md) and an
+  HTTP/Postgres integration test for the existing lab form. The test checks
+  TA and student pages on repeated GETs and reads the stored test pairs,
+  deadline, owner, and constraints back from PGlite.
+- Rejected: relying on a test count alone to prove persistence. Verify the
+  actual input/output contents and both constraint deductions as well.
+- Verify: `node --test test/web/postgres-store.test.js test/web/flow.test.js test/web/human-gate.test.js`
+  passed 21/21. ESLint, Prettier, and TypeScript checks passed. The live
+  walkthrough still needs the PA6 demo SHA.

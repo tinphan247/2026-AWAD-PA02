@@ -2288,5 +2288,15 @@
   CI steps as a gate. The workflow runs those steps only on manual dispatch
   and treats their failures as report-only. The PA6 plan records the F10 gap
   for review.
+- Oral prep follow-up (2026-12-25, Tín — Codex GPT-6):
+  - Prompt: prepare oral questions, short answers and evidence for F1, F2,
+    F8, F9 and W1 in a separate PR.
+  - Changed: added [Tín's practice sheet](docs/pa6/tin-oral-prep.md) with
+    code-reading questions, expected outcomes, test references and cross-review
+    exercises for the queue, polling and semantic guardrails.
+  - Rejected: treating local fixtures as live deployment evidence or predicting
+    a semantic model verdict before observing its response.
+  - Verify: checked route outcomes, scoring examples and evidence links against
+    the source at `d32a0ed` and the commits reviewed in PRs #76–#78.
 - Verify: compare the checklist to the PA6 rubric, the submitted commit
   `157696c`, the PA5 evidence files and `.github/workflows/ci.yml`.

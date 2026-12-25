@@ -2290,3 +2290,16 @@
   for review.
 - Verify: compare the checklist to the PA6 rubric, the submitted commit
   `157696c`, the PA5 evidence files and `.github/workflows/ci.yml`.
+
+## 2026-12-24 — Tín — Codex (GPT-6) — PA6 F1 role rehearsal
+
+- Prompt: start Tín's PA6 work and split it into small commits and separately
+  reviewable PRs.
+- Changed: prepared the [F1 runbook](docs/pa6/tin-f1-roles.md) with separate
+  role sessions, expected HTTP responses, and public deployment evidence to
+  collect. Checked role and class behavior against the current web routes.
+- Rejected: using the PA5 login results or the local login fixture as proof
+  that the TA class 2 account works on the PA6 deployment.
+- Verify: `node --test test/web/flow.test.js test/web/human-gate.test.js`
+  passed all 11 tests on Node.js 24. The public account mapping and live
+  responses still need verification.

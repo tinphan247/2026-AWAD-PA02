@@ -155,7 +155,7 @@
   until then.
 - Evidence: the pull request that adds `test/contract/`.
 
-## 2026-11-10 — TA-n — OpenCode (DeepSeek V4.1 Flash Free): submissions endpoint
+## 2026-11-10 — Tín — OpenCode (DeepSeek V4.1 Flash Free): submissions endpoint
 
 - Task: implement `POST /v1/labs/{labId}/submissions` against the frozen
   contract and the test seam in `test/contract/helpers.js`, on branch
@@ -185,7 +185,7 @@
   would be blocked; contract §6 says only a 201 is stored, so the key is freed.
 - Evidence: the pull request from `feat/submissions-endpoint`.
 
-## 2026-11-10 — TA-n — OpenCode (DeepSeek V4.1 Flash Free): idempotency tests
+## 2026-11-10 — Tín — OpenCode (DeepSeek V4.1 Flash Free): idempotency tests
 
 - Task: write `test/contract/submissions.idempotency.test.js` from contract §6
   on branch `test/idempotency`, taken from merged `main` (`59e058e`).
@@ -207,7 +207,7 @@
   checked.
 - Evidence: the pull request from `test/idempotency`.
 
-## 2026-11-10 — TA-n — OpenCode (DeepSeek V4.1 Flash Free): idempotency follow-up
+## 2026-11-10 — Tín — OpenCode (DeepSeek V4.1 Flash Free): idempotency follow-up
 
 - Task: address the three optional suggestions Tuệ left on PR #5, on branch
   `test/idempotency-followup` from merged `main` (`09280f7`).
@@ -221,7 +221,7 @@
 - Result (checks): `npm test` passes 97/97; lint, format and typecheck pass.
 - Evidence: the follow-up pull request from `test/idempotency-followup`.
 
-## 2026-11-10 — TA-n — OpenCode (DeepSeek V4.1 Flash Free): release documents
+## 2026-11-10 — Tín — OpenCode (DeepSeek V4.1 Flash Free): release documents
 
 - Task: prepare Tín's W9 release work — `PA2.md`, the self-assessment report,
   the README status and layout, and a current-status block in
@@ -1962,7 +1962,7 @@
   `npm run typecheck` and `npm test` passed (439 passed, 12 Docker tests
   skipped, 0 failed). No production database or real model was used locally.
 
-## 2026-12-12 — Codex (GPT-6) — PA#5 planning
+## 2026-12-12 — Tín — Codex (GPT-6) — PA#5 planning
 
 - Task: turn the PA#5 rubric into a balanced plan for three team members.
 - Changed: drafted [PA5_PLAN.md](PA5_PLAN.md) with four work packages per
@@ -2277,3 +2277,16 @@
 - Rejected: reporting run 2 as meeting the SLO. The end-to-end p50 was 159 s
   and the SLO alert fired. Recorded `WORKER_CONCURRENCY` as the next
   improvement instead of claiming one.
+
+## 2026-12-24 — Tín — Codex (GPT-6) — PA6 planning
+
+- Prompt: use the current repo and PA6 rubric to plan the demo, team
+  self-assessment and individual oral, with equal work for the three members.
+- Changed: added [PA6_SPEC.md](PA6_SPEC.md) with a choreography, feature
+  owners, workflow evidence candidates, cross-review and internal deadlines.
+- Rejected: carrying the PA5 score forward and counting the current own-case
+  CI steps as a gate. The workflow runs those steps only on manual dispatch
+  and treats their failures as report-only. The PA6 plan records the F10 gap
+  for review.
+- Verify: compare the checklist to the PA6 rubric, the submitted commit
+  `157696c`, the PA5 evidence files and `.github/workflows/ci.yml`.

@@ -2024,6 +2024,26 @@
   alert history and the tagged recording still require deployment evidence.
   No real model, deployment credentials or production database were used locally.
 
+### PA6 W1 FAQ-04 brief and review evidence
+
+- 2026-12-25 — Tín — Codex (GPT-6): assembled the
+  [W1 evidence](docs/pa6/tin-w1-faq04.md) from the original PA5 scope,
+  the user decision, the before/after commits and the PR review.
+- Prompt (original PA5 decision from Tín): “Giữ test cũ, áp dụng FAQ-04 trên
+  luồng production và web, thêm test mới”. See the
+  [approved T1 scope at `2b271a3`](https://github.com/tinphan247/2026-AWAD-PA02/blob/2b271a3/PA5_TIN_SPEC.md#L39).
+- Changed in [`c574551`](https://github.com/tinphan247/2026-AWAD-PA02/commit/c574551):
+  enable `acceptedOnly` in the production worker, keep sandbox test results,
+  and display 0/10 after Publish for a non-AC judge verdict.
+- Rejected by Tín: applying the gate to the default diagnostic path or
+  replacing the existing CE test. The worker opts in and the CE regression
+  for diagnostic callers stays intact. Tùng approved the implementation in
+  [PR #64](https://github.com/tinphan247/2026-AWAD-PA02/pull/64#pullrequestreview-6326004378)
+  and separately noted the `error` state with a null judge verdict.
+- Verify: on 25/12, three targeted tests passed against a clean export of
+  `c574551` on Node 24. The command and the historical integrated CI result
+  are linked from the W1 evidence.
+
 ## 2026-12-12 — Tùng — Antigravity (Gemini 4 Hydrogen): PA#5 G1 structured logs, redaction, and read-only observer
 
 - Prompt (Tùng's own words): "bắt đầu triển khai theo plan đi" (after reviewing `PA5_PLAN.md` and `PA5_TUNG_PLAN.md`).

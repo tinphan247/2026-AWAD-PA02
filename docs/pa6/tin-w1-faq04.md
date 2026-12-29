@@ -24,7 +24,7 @@ git diff 2b271a3 c574551 -- src/judge/pipeline.js worker/index.js src/web/routes
 git diff 2b271a3 c574551 -- test/judge/pipeline.test.js test/web/postgres-store.test.js
 ```
 
-Đọc diff theo ba bước. Pipeline trả sớm khi `acceptedOnly` được bật và verdict khác `AC`. Worker truyền `acceptedOnly: true`. Hai store đưa verdict tổng tới web để route hiển thị 0/10 và tránh đọc verdict ràng buộc cho bài không AC. Hai file test thêm assertion mới, giữ nguyên test CE cũ.
+Đọc diff theo ba bước. Pipeline trả sớm khi `acceptedOnly` được bật và verdict khác `AC`. Worker truyền `acceptedOnly: true`. Route trên web dựa vào verdict tổng để hiển thị 0/10 và không đọc verdict ràng buộc của bài không AC. Hai store lọc `listVerdictsForLab`, nên hàng đợi review và Publish chỉ xét bài được tính có verdict `AC` hoặc chưa có verdict tổng. Hai file test thêm assertion mới, giữ nguyên test CE cũ.
 
 ## W1.3 · Kiểm thử và kết quả
 

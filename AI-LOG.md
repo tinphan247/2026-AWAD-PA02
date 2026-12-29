@@ -2043,6 +2043,10 @@
 - Verify: on 25/12, three targeted tests passed against a clean export of
   `c574551` on Node 24. The command and the historical integrated CI result
   are linked from the W1 evidence.
+- Review follow-up (2026-12-29, Tuệ — Claude Code, Claude Opus 5.6): prompt
+  "clone về và review PR của tue và sửa chữa". Corrected the diff walkthrough:
+  the two stores filter `listVerdictsForLab`, while the route reads the judge
+  verdict to show 0/10. Re-ran the three tests on `c574551`: 3/3 passed.
 
 ## 2026-12-12 — Tùng — Antigravity (Gemini 4 Hydrogen): PA#5 G1 structured logs, redaction, and read-only observer
 

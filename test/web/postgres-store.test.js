@@ -104,6 +104,76 @@ test('a lab round-trips through the postgres store', async () => {
   await db.close();
 });
 
+test('a TA-created lab retains its statement, test pairs and constraints after reload', async (t) => {
+  const db = await createTestDb();
+  t.after(() => db.close());
+  const store = await createPostgresWebStore({ db });
+  const now = new Date('2027-01-07T01:00:00Z');
+  const srv = await start(createApp({ webStore: store, clock: { now: () => now } }));
+  t.after(() => srv.close());
+  const ta = await login(srv.base, 'ta1-token');
+  const student = await login(srv.base, 'sv1-token');
+
+  const form = new FormData();
+  form.set('title', 'F2 rehearsal lab');
+  form.set('statement', 'Read n integers and print them in non-decreasing order.');
+  form.set('deadline', '2027-01-07T08:05');
+  form.set('constraints', 'Do not call `std::sort`. | 3\nUse a stable sorting algorithm. | 4');
+  const tests = [
+    { name: '01', input: '3\n3 1 2\n', output: '1 2 3\n' },
+    { name: '02', input: '2\n4 4\n', output: '4 4\n' },
+  ];
+  for (const { name, input, output } of tests) {
+    form.append('tests', new Blob([input]), `${name}.in`);
+    form.append('tests', new Blob([output]), `${name}.out`);
+  }
+  const created = await fetch(`${srv.base}/ta/labs`, {
+    method: 'POST',
+    headers: { cookie: ta },
+    body: form,
+    redirect: 'manual',
+  });
+  assert.equal(created.status, 303);
+  const review = created.headers.get('location') ?? '';
+  assert.match(review, /^\/ta\/labs\/\d+\/review$/);
+  const id = Number(review.split('/')[3]);
+
+  for (const action of ['open', 'reload']) {
+    const taPage = await fetch(srv.base + review, { headers: { cookie: ta } });
+    assert.equal(taPage.status, 200, action);
+    const taHtml = await taPage.text();
+    assert.match(taHtml, /<h1>F2 rehearsal lab<\/h1>/, action);
+    assert.match(taHtml, /Bộ test<\/div><div class="kpi-value">2<\/div>/, action);
+
+    const page = await fetch(`${srv.base}/student/labs/${id}`, { headers: { cookie: student } });
+    assert.equal(page.status, 200, action);
+    const html = await page.text();
+    assert.match(html, /Read n integers and print them in non-decreasing order\./, action);
+    assert.match(html, /Do not call `std::sort`\.<\/td>\s*<td><strong>trừ 3<\/strong>/, action);
+    assert.match(
+      html,
+      /Use a stable sorting algorithm\.<\/td>\s*<td><strong>trừ 4<\/strong>/,
+      action,
+    );
+  }
+
+  /** @type {import('../../src/domain/labs.js').Lab | null} */
+  const saved = await store.findLab(id);
+  const owner = store.findUserByToken('ta1-token');
+  assert.ok(saved && owner);
+  assert.equal(saved.classId, owner.classId);
+  assert.equal(saved.createdBy, owner.id);
+  assert.equal(saved.deadlineAt, '2027-01-07T01:05:00.000Z');
+  assert.deepEqual(saved.tests, tests);
+  assert.deepEqual(
+    saved.constraints.map(({ text, deduction, kind }) => ({ text, deduction, kind })),
+    [
+      { text: 'Do not call `std::sort`.', deduction: 3, kind: 'ban_list' },
+      { text: 'Use a stable sorting algorithm.', deduction: 4, kind: 'semantic' },
+    ],
+  );
+});
+
 test('createSubmission flips is_counted and enqueues a job', async () => {
   const db = await createTestDb();
   const store = await createPostgresWebStore({ db });
@@ -519,6 +589,7 @@ test('C2 walkthrough: two students, queued jobs, Publish, separate appeals and a
   const appeal = bad + '/appeals';
   const body = { constraintId: String(a.constraintId), explanation: 'I wrote this myself.' };
   assert.match(await form(appeal, second, body, 409), /lab-not-published/);
+  assert.deepEqual(await store.listAppeals(id), []);
   for (const v of await store.listVerdictsForLab(labId)) {
     await form(
       '/ta/verdicts/' + v.id,
@@ -528,26 +599,67 @@ test('C2 walkthrough: two students, queued jobs, Publish, separate appeals and a
         : { decision: 'pass' },
     );
   }
+  const unpublished = await read(bad, second);
+  assert.match(unpublished, /Chờ công bố/);
+  assert.doesNotMatch(unpublished, /class="evidence-item"|Line 1 violates this rule\./);
+
   time += 4 * 60000;
   await form('/ta/labs/' + labId + '/publish', ta, {});
-  assert.match(await read(good, first), /10 \/ 10/);
-  assert.match(await read(bad, second), /3 \/ 10/);
-  for (const [v, decision] of /** @type {const} */ ([
-    [a, 'rejected'],
-    [b, 'accepted'],
+  const publishedGood = await read(good, first);
+  assert.match(publishedGood, /Điểm constraint: <strong>10 \/ 10<\/strong>/);
+  assert.doesNotMatch(publishedGood, /Line 1 violates this rule\./);
+  const publishedBad = await read(bad, second);
+  assert.match(publishedBad, /Điểm constraint: <strong>3 \/ 10<\/strong>/);
+  assert.match(publishedBad, /class="evidence-line">dòng 1:<\/span> <code>example B<\/code>/);
+  assert.match(publishedBad, /Line 1 violates this rule\./);
+
+  const foreign = await fetch(base + bad, { headers: { cookie: first } });
+  assert.equal(foreign.status, 403);
+  assert.doesNotMatch(await foreign.text(), /class="evidence-item"|Line 1 violates this rule\./);
+
+  const reviewer = store.findUserByToken('ta1-token');
+  assert.ok(reviewer);
+  for (const [v, decision, label, score] of /** @type {const} */ ([
+    [a, 'rejected', 'Đã bác', 3],
+    [b, 'accepted', 'Đã chấp nhận', 7],
   ])) {
     assert.equal(
       await form(appeal, second, { ...body, constraintId: String(v.constraintId) }),
       bad,
     );
     const current = (await store.listAppeals(id)).at(-1);
-    await form('/ta/appeals/' + current.id + '/decision', ta, {
-      decision,
-      reason: 'Review was ' + decision,
-    });
-    assert.ok((await read(bad, second)).includes('Review was ' + decision));
+    assert.ok(current);
+    assert.equal(current.constraintId, v.constraintId);
+    assert.deepEqual(current.events, []);
+    const pending = await read(bad, second);
+    assert.match(pending, /Chờ phản hồi/);
+    assert.match(pending, /Điểm constraint: <strong>3 \/ 10<\/strong>/);
+
+    time += 60_000;
+    const reason = 'Review was ' + decision;
+    await form('/ta/appeals/' + current.id + '/decision', ta, { decision, reason });
+    const saved = await store.findAppeal(current.id);
+    assert.deepEqual(saved?.events, [
+      {
+        action: decision,
+        actorId: reviewer.id,
+        reason,
+        decidedAt: new Date(time).toISOString(),
+        before: 3,
+        after: score,
+      },
+    ]);
+    const decided = await read(bad, second);
+    assert.ok(decided.includes(`<strong>${label}</strong>`));
+    assert.ok(decided.includes(reason));
+    assert.ok(decided.includes(`Điểm constraint: <strong>${score} / 10</strong>`));
   }
-  assert.match(await read(bad, second), /7 \/ 10/);
+  const decidedAppeals = await store.listAppeals(id);
+  assert.equal(decidedAppeals.length, 2);
   assert.match(await form(appeal, first, body, 403), /forbidden/);
-  assert.equal((await store.listAppeals(id)).length, 2);
+  assert.deepEqual(await store.listAppeals(id), decidedAppeals);
+  const reloaded = await read('/student/labs/' + labId, second);
+  assert.match(reloaded, /Điểm constraint: <strong>7 \/ 10<\/strong>/);
+  assert.match(reloaded, /Review was rejected/);
+  assert.match(reloaded, /Review was accepted/);
 });

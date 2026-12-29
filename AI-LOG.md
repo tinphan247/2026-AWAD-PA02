@@ -2298,5 +2298,8 @@
     a semantic model verdict before observing its response.
   - Verify: checked route outcomes, scoring examples and evidence links against
     the source at `d32a0ed` and the commits reviewed in PRs #76–#78.
+  - Review follow-up (2026-12-29, Tuệ — Claude Code, Claude Opus 5.6): prompt
+    "clone về và review PR của tue và sửa chữa". Corrected three line links
+    (status route, polling loop, appeal transaction).
 - Verify: compare the checklist to the PA6 rubric, the submitted commit
   `157696c`, the PA5 evidence files and `.github/workflows/ci.yml`.

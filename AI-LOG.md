@@ -2290,3 +2290,57 @@
   for review.
 - Verify: compare the checklist to the PA6 rubric, the submitted commit
   `157696c`, the PA5 evidence files and `.github/workflows/ci.yml`.
+
+## 2026-12-24 — Tín — Codex (GPT-6) — PA6 F1 role rehearsal
+
+- Prompt: start Tín's PA6 work and split it into small commits and separately
+  reviewable PRs.
+- Changed: prepared the [F1 runbook](docs/pa6/tin-f1-roles.md) with separate
+  role sessions, expected HTTP responses, and public deployment evidence to
+  collect. Checked role and class behavior against the current web routes.
+- Rejected: using the PA5 login results or the local login fixture as proof
+  that the TA class 2 account works on the PA6 deployment.
+- Verify: `node --test test/web/flow.test.js test/web/human-gate.test.js`
+  passed all 11 tests on Node.js 24. The public account mapping and live
+  responses still need verification.
+
+## 2026-12-24 — Tín — Codex (GPT-6) — PA6 F2 lab creation and reload
+
+- Prompt: after Tín approved the scope of PR #71, verify lab creation and
+  reload for F2, then open a separate PR for his review.
+- Changed: added [the F2 demo checklist](docs/pa6/tin-f2-lab.md) and an
+  HTTP/Postgres integration test for the existing lab form. The test checks
+  TA and student pages on repeated GETs and reads the stored test pairs,
+  deadline, owner, and constraints back from PGlite.
+- Rejected: relying on a test count alone to prove persistence. Verify the
+  actual input/output contents and both constraint deductions as well.
+- Verify: `node --test test/web/postgres-store.test.js test/web/flow.test.js test/web/human-gate.test.js`
+  passed 21/21. ESLint, Prettier, and TypeScript checks passed. The live
+  walkthrough still needs the PA6 demo SHA.
+
+## 2026-12-24 — Tín — Codex (GPT-6) — PA6 F8 review queue and Publish
+
+- Prompt: resume Tín's PA6 work, keeping each item on its own reviewable PR.
+- Changed: added [the F8 demo checklist](docs/pa6/tin-f8-review-publish.md)
+  and extended the HTTP tests to check queue membership after a refused
+  Publish, the sampled pass gate, and unchanged publication state after 403
+  or 409 responses. Publish succeeds with the unsampled pass undecided.
+- Rejected: counting a 409 while judging as evidence for the review gate.
+  The tests check pending review after judging completes and the deadline passes.
+- Verify: `node --test test/web/human-gate.test.js test/unit/review-queue.test.js test/web/flow.test.js`
+  passed 19/19. ESLint, Prettier and TypeScript checks passed. The live
+  walkthrough remains to be performed on the PA6 demo deployment.
+
+## 2026-12-24 — Tín — Codex (GPT-6) — PA6 F9 published scores and appeals
+
+- Prompt: after approving PR #73, Tín asked to verify published scores and
+  appeals for F9 and open a separate PR for review.
+- Changed: added [the F9 checklist](docs/pa6/tin-f9-scores-appeals.md) and
+  extended the Postgres walkthrough. It checks when the owner sees evidence,
+  authorisation, the score after each decision, and the actor, time, reason
+  and score change stored for each appeal.
+- Rejected: checking only the final score. The test now proves a rejection
+  leaves the score at 3 and a separate acceptance restores it to 7.
+- Verify: `node --test test/web/postgres-store.test.js test/web/appeals.test.js test/web/human-gate.test.js`
+  passed 19/19. ESLint, TypeScript and Prettier passed. The F9 walkthrough
+  still needs a new lab and submissions on the PA6 demo deployment.

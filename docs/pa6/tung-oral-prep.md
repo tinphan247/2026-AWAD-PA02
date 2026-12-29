@@ -5,7 +5,7 @@ Khung ôn tập bám theo 4 kiểu câu hỏi trong [PA6_SPEC.md](../../PA6_SPEC
 ## 1. Đọc code (Entry point → Input/Output → Điều kiện dừng)
 
 - **F3 · Queue & Worker:** mở [claim.js](../../src/queue/claim.js) (`enqueueJob`, `claimJob`) và [worker.js](../../src/queue/worker.js) (`processNextJob`).
-  - *Điểm chốt:* `enqueueJob` chống trùng theo `submission_id`; `claimJob` dùng lease (`lease_expires_at`) để nhiều worker không claim cùng một job. Nếu bỏ lease, worker chết giữa chừng sẽ làm job kẹt ở `judging`; nếu bỏ giới hạn `attempts`, job lỗi liên tục sẽ lặp vô hạn.
+  - *Điểm chốt:* `enqueueJob` chống trùng theo `submission_id`; `claimJob` dùng lease (`lease_until`) để nhiều worker không claim cùng một job. Nếu bỏ lease, worker chết giữa chừng sẽ làm job kẹt ở `judging`; nếu bỏ giới hạn `attempts`, job lỗi liên tục sẽ lặp vô hạn.
 - **F4 · Sandbox:** mở [run.js](../../src/sandbox/run.js) (`resolveLimits`, `buildDockerArgs`).
   - *Điểm chốt:* biên dịch và chạy đều nằm trong container (`--network=none`, `--read-only`, `--user=1000:1000`, `--cap-drop=ALL`, `--memory-swap=${memoryMb}m`, `--pids-limit`). Nếu biên dịch ngoài host, bài nộp có thể dùng `#include` để đọc file/secret trên máy worker.
 - **F11 · Observability:** mở [trace.js](../../src/obs/trace.js), [slo.js](../../src/obs/slo.js), [redact.js](../../src/obs/redact.js).
@@ -18,9 +18,9 @@ Khung ôn tập bám theo 4 kiểu câu hỏi trong [PA6_SPEC.md](../../PA6_SPEC
 
 ## 3. Đưa bằng chứng & giới hạn của bằng chứng
 
-- **F3:** [exactly-once.test.js](../../test/queue/exactly-once.test.js) chứng minh crash/restart không chấm 2 lần. *Giới hạn:* test cục bộ dùng PGlite + `countingJudge` giả lập; luồng thật được kiểm chứng qua `/ops/traces/:id` trên Render + Azure VM.
+- **F3:** [exactly-once.test.js](../../test/queue/exactly-once.test.js) chứng minh chỉ một bộ verdict được lưu khi worker phục hồi và worker mất lease bị từ chối nếu ghi kết quả muộn. *Giới hạn:* test cục bộ dùng PGlite + `countingJudge` giả lập; luồng thật được kiểm chứng qua `/ops/traces/:id` trên Render + Azure VM.
 - **F4:** [attacks.test.js](../../test/sandbox/attacks.test.js) + CI job `sandbox`. *Giới hạn:* `npm test` mặc định skip 12 test Docker để chạy offline; chỉ `npm run test:sandbox` trên môi trường có Docker mới chạy 9 ca tấn công thật.
-- **W3:** chuỗi [8c5cad5](https://github.com/tinphan247/2026-AWAD-PA02/commit/8c5cad5) (PR #1) → [6b13da4](https://github.com/tinphan247/2026-AWAD-PA02/commit/6b13da4) (`AGENTS.md`) → CI chặn `Format check` trên PR #68 ([302f5aa](https://github.com/tinphan247/2026-AWAD-PA02/commit/302f5aa)).
+- **W3:** chuỗi [8c5cad5](https://github.com/tinphan247/2026-AWAD-PA02/commit/8c5cad5) (PR #1) → [6b13da4](https://github.com/tinphan247/2026-AWAD-PA02/commit/6b13da4) (`AGENTS.md`) → các đợt thêm dependency [363e976](https://github.com/tinphan247/2026-AWAD-PA02/commit/363e976) và [e42cc84](https://github.com/tinphan247/2026-AWAD-PA02/commit/e42cc84) đều kiểm `npm audit: 0`; ở bước CI, `Format check` chặn PR #68 trước khi sửa ở [c0fceb3](https://github.com/tinphan247/2026-AWAD-PA02/commit/c0fceb3).
 
 ## 4. Dự đoán một input của giám khảo
 

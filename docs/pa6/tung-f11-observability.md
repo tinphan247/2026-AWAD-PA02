@@ -7,7 +7,7 @@ Tùng phụ trách chứng minh khả năng quan sát hệ thống ngay trong sl
 Dùng token `Observer chỉ đọc` trong `ACCESS.md` (hoặc tài khoản observer của bản demo PA6):
 
 1. Lấy `SUBMISSION_ID` của bài SV vừa nộp trong slot.
-2. **Logs:** mở `/ops/logs?q=SUBMISSION_ID` — chứng minh log có cấu trúc (`level`, `time`, `service`, `submissionId`), không chứa secret hay danh tính SV trong prompt gửi model.
+2. **Logs:** mở `/ops/logs?submissionId=SUBMISSION_ID` — chứng minh log có cấu trúc (`level`, `time`, `service`, `submissionId`), không chứa secret hay danh tính SV trong prompt gửi model.
 3. **Trace:** mở `/ops/traces/SUBMISSION_ID` — chỉ đủ chuỗi span xuyên từ HTTP request → queue → sandbox → hard rules / model call (hiển thị model, token, cost) → verdict.
 4. **Dashboard & SLO:** mở `/ops/dashboard` và `/ops/api/slo`:
    - Kiểm request rate & errors, queue depth & oldest job age, judge time, model calls (count, latency, errors/timeouts), `unsure` share, model spend vs cap.

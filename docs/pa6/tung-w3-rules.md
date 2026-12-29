@@ -21,10 +21,10 @@ Tùng phụ trách trình bày `AGENTS.md` và `CLAUDE.md` cùng **chuỗi bằn
 
 - **Thay đổi ([commit `3c59e39`](https://github.com/tinphan247/2026-AWAD-PA02/commit/3c59e39)):** cập nhật `AGENTS.md` giữ nguyên cấm log danh tính và source thô của sinh viên, nhưng ghi rõ ngoại lệ bắt buộc của PA#3 là call log lưu prompt **đã ẩn danh và bỏ comment** để đối chiếu kiểm tra.
 
-## 4. Lần kiểm tra sau đó chặn lỗi trước khi merge
+## 4. Lần quy tắc và kiểm tra CI ngăn lỗi ở các bước sau
 
-- Nhờ quy tắc bắt buộc chạy đủ 4 checks (`lint`, `format:check`, `typecheck`, `npm test`) và không merge PR đỏ trong `AGENTS.md` + CI required checks:
-  - Trên **PR #68** (`tue/pa5-postmortem`), job `Format check` (`prettier --check .`) đã chặn merge khi `load/results/2026-12-23-run2-public-supabase.json` chưa format chuẩn ([CI run 51354305721](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/51354305721/job/158657729639)), buộc sửa format ở `302f5aa` trước khi merge vào `main`.
+- **Quy tắc audit & dependency từ `6b13da4` ngăn rủi ro dependency:** sau khi `6b13da4` bổ sung quy tắc không chấp nhận dependency có lỗ hổng chưa xử lý, các đợt thêm thư viện mới ở [commit `363e976`](https://github.com/tinphan247/2026-AWAD-PA02/commit/363e976) (`pg`, `@electric-sql/pglite`) và [commit `e42cc84`](https://github.com/tinphan247/2026-AWAD-PA02/commit/e42cc84) (`web-tree-sitter@0.27.2`, `tree-sitter-cpp@0.23.4`, bỏ optional native `tree-sitter`) đều xin xác nhận trước, pin phiên bản cụ thể và kiểm `npm audit: 0 vulnerabilities` (ghi nhận trong [AI-LOG.md](../../AI-LOG.md)).
+- **Kiểm tra CI chặn lỗi trước khi merge:** trên **PR #68** (`tue/pa5-postmortem`), job `Format check` (`prettier --check .`) đã chặn merge khi `load/results/2026-12-23-run2-public-supabase.json` chưa format chuẩn ([CI run 51354305721](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/51354305721/job/158657729639)), buộc sửa format ở [commit `c0fceb3`](https://github.com/tinphan247/2026-AWAD-PA02/commit/c0fceb3) trước khi merge vào `main`.
 
 ```powershell
 git log --oneline -- AGENTS.md CLAUDE.md

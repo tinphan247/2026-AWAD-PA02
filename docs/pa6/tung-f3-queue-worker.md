@@ -25,6 +25,6 @@ Chạy kiểm tra nhanh bằng Node test runner:
 node --test test/queue/exactly-once.test.js test/queue/worker-concurrency.test.js test/web/status-client.test.js
 ```
 
-- [exactly-once.test.js](../../test/queue/exactly-once.test.js): chứng minh bài nộp khi worker dừng sẽ chờ ở `queued`, chỉ một bộ verdict được lưu khi worker khởi động lại, và worker mất lease bị từ chối nếu ghi kết quả muộn.
-- [worker-concurrency.test.js](../../test/queue/worker-concurrency.test.js): chứng minh 2 worker cùng poll không claim trùng 1 job.
+- [exactly-once.test.js](../../test/queue/exactly-once.test.js): chứng minh bài nộp khi worker dừng sẽ chờ ở `queued`, chỉ một bộ verdict được lưu khi worker khởi động lại, hai worker cùng poll không claim trùng một job, và worker mất lease bị từ chối nếu ghi kết quả muộn. *Giới hạn:* PGlite chỉ có một kết nối, nên test kiểm điều kiện SQL chứ chưa tái hiện hai phiên Postgres tranh cùng một khóa dòng.
+- [worker-concurrency.test.js](../../test/queue/worker-concurrency.test.js): chứng minh một worker chạy `concurrency: 3` chấm 8 job, mỗi job đúng một lần, và các luồng song song không vượt cost cap của lab.
 - [status-client.test.js](../../test/web/status-client.test.js): chứng minh polling tự cập nhật theo retry/CE và dừng đúng lúc.

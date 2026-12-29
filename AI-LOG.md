@@ -2317,3 +2317,12 @@
   and `test/obs/{trace-e2e,slo-alert,dashboard,ops-logs,redact}.test.js`
   passed on Node 24; CI on PR #75 passed 4/4 (`ci`, `sandbox`, `changes`,
   `eval`).
+- Review follow-up (2026-12-29, Tuệ — Claude Code, Claude Opus 5.6):
+  - Prompt (Tuệ's own words): "clone về và review PR của tue và sửa chữa".
+  - Changed: `pg` and PGlite arrived in `827bc6a`, not `363e976`, with caret
+    ranges and before Tùng had decided. The W3 sheet now separates following
+    the audit rule from a rule stopping the assistant (PR #36, HTTP 500
+    retry). Also corrected what `worker-concurrency.test.js` proves, the log
+    field names, when polling stops, hard-rule routing and the Publish `409`.
+  - Verify: compared each claim with the source and commits, and re-ran the 50
+    listed tests.

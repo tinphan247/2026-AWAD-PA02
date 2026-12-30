@@ -92,12 +92,13 @@ mạng, Docker hay database; đo ngày 2026-12-02 mất khoảng 56 giây.
   trong GitHub Secrets, sau đó chạy `node leetkob-eval/eval.mjs` (exit ≠ 0 là
   fail), kèm bước `Verify dev-set integrity` kiểm tra SHA-256 theo
   `leetkob-eval.sha256`, trigger tag `pa4`, và file [`.github/CODEOWNERS`](.github/CODEOWNERS).
-- **Xử lý PR từ fork:** Job `eval` trong PR #30 có điều kiện
-  `github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository`
-  để tránh lộ secret `GEMINI_API_KEY` cho mã nguồn chưa tin cậy từ fork. Lưu ý:
-  GitHub đánh dấu job bị skip bởi điều kiện là "Success" nên bản thân required
-  check không tự chặn được PR từ fork; lớp bảo vệ thực tế là **review của code
-  owner** kết hợp với việc code owner chạy `eval` cục bộ trước khi merge.
+- **Xử lý PR từ fork:** PR #30 ban đầu skip job `eval` với PR từ fork, nhưng
+  GitHub tính job bị skip là "Success" nên required check không chặn được.
+  [PR #40](https://github.com/tinphan247/2026-AWAD-PA02/pull/40) đã bỏ điều kiện
+  đó. Hiện job luôn chạy. PR từ fork không nhận secret, nên nếu có đổi code thì
+  bước kiểm tra key fail và required check chặn PR. Code owner review, đẩy nhánh
+  vào repo này rồi mở lại PR để chạy `eval`. PR chỉ đổi tài liệu không gọi model
+  nên không cần key.
 - **Model host (held-out run phải tới được):** `generativelanguage.googleapis.com` (`src/model/gemini.js`); model `gemini-3.1-flash-lite`.
 - **Model & nơi chạy:** `gemini-3.1-flash-lite` (Google AI Studio, free tier).
   Web chạy trên **Render** (<https://two026-awad-pa02.onrender.com/>), worker chạy

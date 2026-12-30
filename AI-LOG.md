@@ -1194,8 +1194,10 @@
   memory as the example. Local run: the own-case wrongful deduction stayed, and
   the dev set got one back (`dynamic-array/s04` C3, citing `vector<int> a;`).
   The same day the round 2 prompt gave 0 wrongful deductions on the dev set
-  locally too (recall 100%, one `timeout`), so the regression came from round
-  3, not from noise (the model runs at temperature 0). Following the plan
+  locally too (recall 100%, one `timeout`), so the regression probably came
+  from round 3. That rests on one local run per round: CI later gave 100%,
+  97.3% and 94.6% recall for the same prompt, so temperature 0 does not make
+  runs identical (Tùng's review of PR #39). Following the plan
   ("after 3 rounds keep the version with 0 wrongful deductions"), round 2 is
   kept.
 - Not verified: the own-case wrongful deduction (`bracket-check/s05` C2) is
@@ -1813,6 +1815,17 @@
   were sent to the target.
 - Not read, so the report marks it unsettled: the `sourceText` regex and
   `declaratorName`.
+- Review follow-up (2026-12-29, Tuệ — Claude Code, Claude Opus 5.6):
+  - Prompt (Tuệ's own words): "ok review lại PR của tue đã được tung hoac tin
+    review chưa và sửa".
+  - Changed: applied the open notes from Tùng's reviews. PR #57: the target
+    replaces only digit runs of 8 or more, and its tokenizer blanks a whole
+    raw string, so Attack 9b is held by the sanitizer. PR #39: softened the
+    round 3 "not from noise" claim. PR #40: `PA4.md` now describes the
+    current fork-PR behaviour of the `eval` job.
+  - Verify: read `src/checker/model.js` of the target at tag `pa3` and ran its
+    tokenizer regex locally on `c2`, `c5b` and short and long numbers. No
+    request was sent to the target's deployment.
 - Follow-up (prompt: "ok làm phần 9c đi", then "ok chạy luôn"): added Attack
   9c to test the one identifier channel the source correction left open —
   enumerator names, which `declaredNames` does not collect and the sanitizer

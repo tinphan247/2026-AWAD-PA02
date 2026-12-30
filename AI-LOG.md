@@ -2284,6 +2284,16 @@
   self-assessment and individual oral, with equal work for the three members.
 - Changed: added [PA6_SPEC.md](PA6_SPEC.md) with a choreography, feature
   owners, workflow evidence candidates, cross-review and internal deadlines.
+- Self-assessment follow-up (2026-12-25, Tín — Codex GPT-6):
+  - Prompt: draft Tín's report rows for F1, F2, F8, F9 and W1 using the
+    CQ2023/3 template and label live checks that still need a rehearsal.
+  - Changed: added [Tín's draft](docs/pa6/tin-self-assessment.md) with
+    commit-pinned evidence, proposed W1 marks and the remaining live checks.
+  - Rejected: awarding live build points from local tests or inferring a file
+    allowlist from the final diff for W1.1.
+  - Verify: checked the nine rows and their weights against the template,
+    compared the cited lines to PR #76 at `8dd8711` and PR #77 at `97f194c`,
+    and confirmed that both CI runs passed all four jobs.
 - Rejected: carrying the PA5 score forward and counting the current own-case
   CI steps as a gate. The workflow runs those steps only on manual dispatch
   and treats their failures as report-only. The PA6 plan records the F10 gap

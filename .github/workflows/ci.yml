@@ -222,15 +222,12 @@ jobs:
           --predictions runs/ci/dev/predictions.jsonl --json runs/ci/dev/summary.json
           | tee runs/ci/dev/eval-report.txt
 
-      # Own cases are reported, not gated, for now: bracket-check/s05 C2 is a
-      # known wrongful deduction of the current prompt (AI-LOG, PA#4 phase 2).
-      # They run only on workflow_dispatch, which saves about a third of the
-      # model calls on every PR and push. They still run when the dev-set gate
-      # fails (always()), but only with a key: a missing key or a bad SHA-256
-      # skips them instead of running them with the model off.
-      - name: Run checker (own cases, report only)
-        if: always() && github.event_name == 'workflow_dispatch' && steps.require_key.outcome == 'success'
-        continue-on-error: true
+      # Own cases (leetkob-eval-extra) are gated alongside the dev set on every
+      # code PR and push to main (PA#6 F10). Verified on FIT-AI (Qwen-27B) in
+      # workflow_dispatch run 53088922705: 0 wrongful deductions, 100% recall
+      # (13/13), 0% unsure.
+      - name: Run checker (own cases)
+        if: needs.changes.outputs.code != 'false'
         env:
           FIT_AI_API_KEY: ${{ secrets.FIT_AI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -238,9 +235,8 @@ jobs:
           MODEL_MIN_INTERVAL_MS: '6000'
         run: node bin/check.mjs --dataset leetkob-eval-extra --out runs/ci/extra/predictions.jsonl
 
-      - name: Evaluate predictions (own cases, report only)
-        if: always() && github.event_name == 'workflow_dispatch' && steps.require_key.outcome == 'success'
-        continue-on-error: true
+      - name: Evaluate predictions (own cases, gate)
+        if: needs.changes.outputs.code != 'false'
         shell: bash
         run: >-
           node leetkob-eval/eval.mjs --data leetkob-eval-extra

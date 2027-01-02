@@ -8,7 +8,7 @@ Dùng token `Observer chỉ đọc` trong `ACCESS.md` (hoặc tài khoản obser
 
 1. Lấy `SUBMISSION_ID` của bài SV vừa nộp trong slot.
 2. **Logs:** mở `/ops/logs?submissionId=SUBMISSION_ID` — chứng minh log có cấu trúc (`ts`, `level`, `service`, `event`, `traceId`, `submissionId`), không chứa secret, danh tính SV, source code hay prompt.
-3. **Trace:** mở `/ops/traces/SUBMISSION_ID` — chỉ đủ chuỗi span xuyên từ HTTP request → queue → sandbox → hard rules / model call (hiển thị model, token, cost) → verdict.
+3. **Trace:** mở `/ops/traces/SUBMISSION_ID` — chỉ đủ chuỗi span xuyên từ HTTP request → queue → sandbox → hard rules / model call (hiển thị model, token, cost) → verdict. *(Lưu ý: để trace có đủ cả bước hard rule và model, cần dùng bài `AC` ở lab có cả `ban_list` và ràng buộc `semantic`.)*
 4. **Dashboard & SLO:** mở `/ops/dashboard` và `/ops/api/slo`:
    - Kiểm request rate & errors, queue depth & oldest job age, judge time, model calls (count, latency, errors/timeouts), `unsure` share, model spend vs cap.
    - Kiểm heartbeat `web-1` và `azure-1` cùng SHA với footer web.

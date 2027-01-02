@@ -26,8 +26,8 @@ Khung ôn tập bám theo 4 kiểu câu hỏi trong [PA6_SPEC.md](../../PA6_SPEC
 
 Khi nhận đề + 2 constraint (`ban_list` và `semantic`) + code C++ từ giám khảo:
 
-1. **Sandbox verdict (`AC`/`WA`/`TLE`/`MLE`/`RE`/`CE`):** theo FAQ-04, bài không `AC` nhận **0** điểm và **bỏ qua** semantic/model.
-2. **Hard rule ([ban-list.js](../../src/checker/hard-rules/ban-list.js)):** constraint đọc được thành ban list luôn do hard rule quyết định và **không gọi model**, dù kết quả là `pass`, `violation` hay `unsure`.
+1. **Sandbox verdict (`AC`/`WA`/`TLE`/`MLE`/`RE`/`CE`):** theo FAQ-04, worker production bật `acceptedOnly: true` nên bài không `AC` nhận **0** điểm và **bỏ qua cả hard rule lẫn model** (`verdicts: []`).
+2. **Hard rule ([ban-list.js](../../src/checker/hard-rules/ban-list.js)):** với bài `AC`, constraint đọc được thành ban list luôn do hard rule quyết định và **không gọi model**, dù kết quả là `pass`, `violation` hay `unsure`.
 3. **Model & Guardrails ([pipeline.js](../../src/judge/pipeline.js)):** nếu gọi model, kiểm tra schema verdict, dòng evidence khớp source gốc, cost cap và timeout; vi phạm guardrail sẽ fallback về `unsure`.
 4. **Review queue & TA:** `violation`, `unsure` và mẫu 10% `pass` vào hàng đợi để TA quyết định điểm cuối.
 

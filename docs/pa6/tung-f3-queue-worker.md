@@ -5,7 +5,7 @@ Tùng phụ trách đối chứng luồng **nộp bài → hàng đợi Postgres
 ## 1. Kiểm chứng trên deployment thật trong slot
 
 1. Trong phiên SV1 hoặc SV2, nộp bài C++ cho lab vừa tạo (`POST /student/labs/:labId/submit` → `303` về `/student/submissions/:id`).
-2. **Không tải lại trang (no reload):** quan sát UI tự chuyển `queued` → `judging` → `judged` nhờ polling trong [status-client.js](../../src/web/status-client.js) (`GET /student/submissions/:id/status`).
+2. **Không tải lại trang (no reload):** quan sát UI tự chuyển `queued` → `judging` → `judged` nhờ polling trong [status-client.js](../../src/web/status-client.js) (`GET /student/submissions/:id/status`). *(Lưu ý: khi worker rảnh, nhịp poll giãn tối đa 30 giây theo `WORKER_MAX_IDLE_MS=30000` trong `deploy/worker.env.example`, nên bài đầu tiên trong demo có thể nằm ở `queued` gần 30 giây bình thường chứ không phải lỗi.)*
 3. Đối chiếu worker đang hoạt động trên `/ops/dashboard`: heartbeat `azure-1` khớp `BUILD_SHA` của web và có span chấm bài mới.
 
 ## 2. Cơ chế và code cần mở khi vấn đáp

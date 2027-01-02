@@ -2441,6 +2441,23 @@
   - Verify: compared each claim with the source and commits, and re-ran the 50
     listed tests.
 
+## 2026-12-30 — Tùng — Antigravity — PA6 self-assessment draft and PR reviews
+
+- Prompt:
+  - "kiểm tra xem có plan pa06 chưa và tùng còn gì phải làm thêm nữa ko"
+  - "Review & approve PR #77 và PR #79 giúp Tín. Viết bản nháp tự chấm phần Tùng"
+- Changed:
+  - Reviewed and approved [PR #77](https://github.com/tinphan247/2026-AWAD-PA02/pull/77)
+    (Tín's W1 evidence) and [PR #79](https://github.com/tinphan247/2026-AWAD-PA02/pull/79)
+    (Tín's oral prep) after verifying diffs and 4/4 CI checks.
+  - Added [docs/pa6/tung-self-assessment.md](docs/pa6/tung-self-assessment.md)
+    following `docs/pa6/tin-self-assessment.md` (CQ2023/3 format) for F3 (7),
+    F4 (8), F11 (4) and W3 (6), keeping Build scores pending live verification
+    on the post-30 Dec PA6 demo SHA.
+- Rejected: claiming final Build marks for F3/F4/F11 before re-verifying on the
+  PA6 demo deployment after the PA5 marking window closes.
+- Verify: `npm run lint`, `npm run format:check`, and `npm run typecheck` pass.
+
 ## 2027-01-01 — Tùng — Antigravity — PA6 F10 promote own cases to CI gate
 
 - Prompt:

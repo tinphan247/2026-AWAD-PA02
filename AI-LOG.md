@@ -2404,3 +2404,24 @@
 - Verify: `node --test test/web/postgres-store.test.js test/web/appeals.test.js test/web/human-gate.test.js`
   passed 19/19. ESLint, TypeScript and Prettier passed. The F9 walkthrough
   still needs a new lab and submissions on the PA6 demo deployment.
+
+## 2027-01-01 — Tùng — Antigravity — PA6 F10 promote own cases to CI gate
+
+- Prompt:
+  - "có thể thử làm local tển máy để check trước khi đẩy lên repo để tránh rủi ro ko" -> "cách 1"
+  - "tạo pr và báo tín với tuệ (1 trong 2 approve là dc)"
+- Changed:
+  - Triggered `workflow_dispatch` on `main` (`21e2b36`, [run 53088922705](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/53088922705))
+    using `FIT-AI (Qwen-27B)` before modifying any code: `dev set` passed
+    (0 wrongful, 97.3% recall 36/37, 2.0% unsure) and `own cases`
+    (`leetkob-eval-extra`) passed with 0 wrongful deductions, 100% recall
+    (13/13), and 0% unsure without changing the prompt.
+  - Updated `.github/workflows/ci.yml` so `leetkob-eval-extra` runs and gates
+    on every code PR and push to `main` (removed `workflow_dispatch`-only guard
+    and `continue-on-error: true`), requesting team approval from Tín/Tuệ per
+    `AGENTS.md` (*Ask first* for CI changes).
+- Rejected: modifying the semantic prompt when `Qwen-27B` already passes both
+  `leetkob-eval` and `leetkob-eval-extra` cleanly, avoiding regression risk on
+  the dev set.
+- Verify: `npm run lint`, `npm run format:check`, `npm run typecheck`, plus
+  live `eval` job on this PR verifying both dev set and own cases gate.

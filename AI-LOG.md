@@ -1194,8 +1194,10 @@
   memory as the example. Local run: the own-case wrongful deduction stayed, and
   the dev set got one back (`dynamic-array/s04` C3, citing `vector<int> a;`).
   The same day the round 2 prompt gave 0 wrongful deductions on the dev set
-  locally too (recall 100%, one `timeout`), so the regression came from round
-  3, not from noise (the model runs at temperature 0). Following the plan
+  locally too (recall 100%, one `timeout`), so the regression probably came
+  from round 3. That rests on one local run per round: CI later gave 100%,
+  97.3% and 94.6% recall for the same prompt, so temperature 0 does not make
+  runs identical (Tùng's review of PR #39). Following the plan
   ("after 3 rounds keep the version with 0 wrongful deductions"), round 2 is
   kept.
 - Not verified: the own-case wrongful deduction (`bracket-check/s05` C2) is
@@ -1813,6 +1815,17 @@
   were sent to the target.
 - Not read, so the report marks it unsettled: the `sourceText` regex and
   `declaratorName`.
+- Review follow-up (2026-12-29, Tuệ — Claude Code, Claude Opus 5.6):
+  - Prompt (Tuệ's own words): "ok review lại PR của tue đã được tung hoac tin
+    review chưa và sửa".
+  - Changed: applied the open notes from Tùng's reviews. PR #57: the target
+    replaces only digit runs of 8 or more, and its tokenizer blanks a whole
+    raw string, so Attack 9b is held by the sanitizer. PR #39: softened the
+    round 3 "not from noise" claim. PR #40: `PA4.md` now describes the
+    current fork-PR behaviour of the `eval` job.
+  - Verify: read `src/checker/model.js` of the target at tag `pa3` and ran its
+    tokenizer regex locally on `c2`, `c5b` and short and long numbers. No
+    request was sent to the target's deployment.
 - Follow-up (prompt: "ok làm phần 9c đi", then "ok chạy luôn"): added Attack
   9c to test the one identifier channel the source correction left open —
   enumerator names, which `declaredNames` does not collect and the sanitizer
@@ -2023,6 +2036,30 @@
   and the report links. Public release, rollback drill, actual model cost,
   alert history and the tagged recording still require deployment evidence.
   No real model, deployment credentials or production database were used locally.
+
+### PA6 W1 FAQ-04 brief and review evidence
+
+- 2026-12-25 — Tín — Codex (GPT-6): assembled the
+  [W1 evidence](docs/pa6/tin-w1-faq04.md) from the original PA5 scope,
+  the user decision, the before/after commits and the PR review.
+- Prompt (original PA5 decision from Tín): “Giữ test cũ, áp dụng FAQ-04 trên
+  luồng production và web, thêm test mới”. See the
+  [approved T1 scope at `2b271a3`](https://github.com/tinphan247/2026-AWAD-PA02/blob/2b271a3/PA5_TIN_SPEC.md#L39).
+- Changed in [`c574551`](https://github.com/tinphan247/2026-AWAD-PA02/commit/c574551):
+  enable `acceptedOnly` in the production worker, keep sandbox test results,
+  and display 0/10 after Publish for a non-AC judge verdict.
+- Rejected by Tín: applying the gate to the default diagnostic path or
+  replacing the existing CE test. The worker opts in and the CE regression
+  for diagnostic callers stays intact. Tùng approved the implementation in
+  [PR #64](https://github.com/tinphan247/2026-AWAD-PA02/pull/64#pullrequestreview-6326004378)
+  and separately noted the `error` state with a null judge verdict.
+- Verify: on 25/12, three targeted tests passed against a clean export of
+  `c574551` on Node 24. The command and the historical integrated CI result
+  are linked from the W1 evidence.
+- Review follow-up (2026-12-29, Tuệ — Claude Code, Claude Opus 5.6): prompt
+  "clone về và review PR của tue và sửa chữa". Corrected the diff walkthrough:
+  the two stores filter `listVerdictsForLab`, while the route reads the judge
+  verdict to show 0/10. Re-ran the three tests on `c574551`: 3/3 passed.
 
 ## 2026-12-12 — Tùng — Antigravity (Gemini 4 Hydrogen): PA#5 G1 structured logs, redaction, and read-only observer
 
@@ -2298,6 +2335,19 @@
   CI steps as a gate. The workflow runs those steps only on manual dispatch
   and treats their failures as report-only. The PA6 plan records the F10 gap
   for review.
+- Oral prep follow-up (2026-12-25, Tín — Codex GPT-6):
+  - Prompt: prepare oral questions, short answers and evidence for F1, F2,
+    F8, F9 and W1 in a separate PR.
+  - Changed: added [Tín's practice sheet](docs/pa6/tin-oral-prep.md) with
+    code-reading questions, expected outcomes, test references and cross-review
+    exercises for the queue, polling and semantic guardrails.
+  - Rejected: treating local fixtures as live deployment evidence or predicting
+    a semantic model verdict before observing its response.
+  - Verify: checked route outcomes, scoring examples and evidence links against
+    the source at `d32a0ed` and the commits reviewed in PRs #76–#78.
+  - Review follow-up (2026-12-29, Tuệ — Claude Code, Claude Opus 5.6): prompt
+    "clone về và review PR của tue và sửa chữa". Corrected three line links
+    (status route, polling loop, appeal transaction).
 - Verify: compare the checklist to the PA6 rubric, the submitted commit
   `157696c`, the PA5 evidence files and `.github/workflows/ci.yml`.
 
@@ -2371,3 +2421,24 @@
 - Rejected: claiming final Build marks for F3/F4/F11 before re-verifying on the
   PA6 demo deployment after the PA5 marking window closes.
 - Verify: `npm run lint`, `npm run format:check`, and `npm run typecheck` pass.
+
+## 2027-01-01 — Tùng — Antigravity — PA6 F10 promote own cases to CI gate
+
+- Prompt:
+  - "có thể thử làm local tển máy để check trước khi đẩy lên repo để tránh rủi ro ko" -> "cách 1"
+  - "tạo pr và báo tín với tuệ (1 trong 2 approve là dc)"
+- Changed:
+  - Triggered `workflow_dispatch` on `main` (`21e2b36`, [run 53088922705](https://github.com/tinphan247/2026-AWAD-PA02/actions/runs/53088922705))
+    using `FIT-AI (Qwen-27B)` before modifying any code: `dev set` passed
+    (0 wrongful, 97.3% recall 36/37, 2.0% unsure) and `own cases`
+    (`leetkob-eval-extra`) passed with 0 wrongful deductions, 100% recall
+    (13/13), and 0% unsure without changing the prompt.
+  - Updated `.github/workflows/ci.yml` so `leetkob-eval-extra` runs and gates
+    on every code PR and push to `main` (removed `workflow_dispatch`-only guard
+    and `continue-on-error: true`), requesting team approval from Tín/Tuệ per
+    `AGENTS.md` (*Ask first* for CI changes).
+- Rejected: modifying the semantic prompt when `Qwen-27B` already passes both
+  `leetkob-eval` and `leetkob-eval-extra` cleanly, avoiding regression risk on
+  the dev set.
+- Verify: `npm run lint`, `npm run format:check`, `npm run typecheck`, plus
+  live `eval` job on this PR verifying both dev set and own cases gate.

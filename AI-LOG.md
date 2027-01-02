@@ -2405,6 +2405,42 @@
   passed 19/19. ESLint, TypeScript and Prettier passed. The F9 walkthrough
   still needs a new lab and submissions on the PA6 demo deployment.
 
+## 2026-12-25 — Tùng — Antigravity — PA6 F3, F4, F11, W3 preparation
+
+- Prompt:
+  - "đọc các pr mới của tín xem có plan về pa06 chưa"
+  - "review đi" -> "ok"
+  - "merge luon các pr đi rồi bắt đầu làm phần tùng"
+  - "phần tùng còn thiếu gì nữa ko"
+- AI Output & Changed:
+  - Reviewed and approved PRs #70–#74 against `PA6_SPEC.md` and the PA5
+    deployment freeze rule, then merged `#70`–`#74`.
+  - Added Tung's PA6 runbooks without touching runtime code (`src/`, `db/`,
+    `worker/`) so the `pa5` tagged deployment stays unchanged until 30 Dec:
+    [F3 queue/worker](docs/pa6/tung-f3-queue-worker.md),
+    [F4 sandbox](docs/pa6/tung-f4-sandbox.md),
+    [F11 observability](docs/pa6/tung-f11-observability.md),
+    [W3 assistant rules](docs/pa6/tung-w3-rules.md), and
+    [oral exam prep](docs/pa6/tung-oral-prep.md).
+- Rejected: modifying Render `MARKING_ACCOUNTS` (`ta2-token`) or deploying new
+  commits during the 24–30 Dec PA5 marking window; deferred live deployment
+  changes to 31 Dec–02 Jan per `PA6_SPEC.md`.
+- Verify: `npm run lint`, `npm run format:check`, `npm run typecheck`, and
+  50/50 tests across `test/queue/{exactly-once,worker-concurrency}.test.js`,
+  `test/web/status-client.test.js`, `test/sandbox/{docker-args,parse}.test.js`,
+  and `test/obs/{trace-e2e,slo-alert,dashboard,ops-logs,redact}.test.js`
+  passed on Node 24; CI on PR #75 passed 4/4 (`ci`, `sandbox`, `changes`,
+  `eval`).
+- Review follow-up (2026-12-29, Tuệ — Claude Code, Claude Opus 5.6):
+  - Prompt (Tuệ's own words): "clone về và review PR của tue và sửa chữa".
+  - Changed: `pg` and PGlite arrived in `827bc6a`, not `363e976`, with caret
+    ranges and before Tùng had decided. The W3 sheet now separates following
+    the audit rule from a rule stopping the assistant (PR #36, HTTP 500
+    retry). Also corrected what `worker-concurrency.test.js` proves, the log
+    field names, when polling stops, hard-rule routing and the Publish `409`.
+  - Verify: compared each claim with the source and commits, and re-ran the 50
+    listed tests.
+
 ## 2026-12-30 — Tùng — Antigravity — PA6 self-assessment draft and PR reviews
 
 - Prompt:
